@@ -1,0 +1,25 @@
+# Virtual uv workspace root for the scheduler services.
+# Each directory under services/ is a workspace member with its own pyproject.toml.
+
+[tool.uv.workspace]
+members = ["services/*"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["api"]
+
+[tool.pytest.ini_options]
+testpaths = ["services"]
