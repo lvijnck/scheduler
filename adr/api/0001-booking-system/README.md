@@ -18,6 +18,8 @@ Guests can book an activity at a location. The API checks the opening slots and 
 | Who books           | Everyone, also without an account                                                              |
 | Choosing a resource | The API picks the smallest free one that fits                                                  |
 | Opening             | Weekly slots that may span days. The whole booking must fit in one                             |
+| Recurrence          | Opening slots repeat every week; closing slots happen once. Other recurrences can come later   |
+| Closing             | Closing slots always override opening slots                                                    |
 | Start time          | Any time that fits; fixed start times can come later                                           |
 | Rate limits         | Set in `api.yaml`. Generation fails if guests can write without one                            |
 
@@ -165,6 +167,7 @@ With `before_save`, the generator no longer reports required fields that are mis
 
 ## Not included
 
+- A calendar of opening and closing slots, and choosing the recurrence of a slot. A `recurrence` field can be added when a second kind is needed.
 - Showing free times. Guests only find out by trying; this is the logical next step.
 - One-off openings, listing bookings by date range, minimum group size, cleaning time between bookings, confirmation emails, and guests cancelling their own booking.
 - Activities that pause at night, such as a 3-day camp from 09:00 to 17:00.
