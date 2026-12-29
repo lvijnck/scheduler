@@ -125,12 +125,14 @@ services/api/
     generated/              do not edit
       __init__.py           the combined router; imports every model
       FILES                 list of generated files
+      base.py               shared columns: id, created_at, last_updated_at
+      auth.py               the signed-in user as a dependency
       scopes.py             scope objects and their dependencies
       tenant/
         model.py            SQLModel class
       project/
         model.py            SQLModel class
-        schemas.py          ProjectCreate, ProjectUpdate, ProjectRead, ProjectFilters
+        schemas.py          ProjectCreate, ProjectUpdate, ProjectRead
         routes.py           the endpoints
       task/
         model.py
