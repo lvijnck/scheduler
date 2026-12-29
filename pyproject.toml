@@ -19,6 +19,9 @@ line-length = 100
 extend-exclude = ["generated"]
 force-exclude = true
 
+[tool.ruff.format]
+exclude = ["*.md"] # prettier formats these
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 

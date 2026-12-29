@@ -1,0 +1,11 @@
+**
+!pyproject.toml
+!uv.lock
+!packages
+!services
+**/.venv
+**/__pycache__
+**/.*_cache
+**/.env*
+**/node_modules
+**/tests

@@ -1,0 +1,86 @@
+# The scheduler with Postgres and a local sign-in provider (Keycloak).
+# Start it with `make up`. For hot reload, see docker-compose.dev.yml.
+#
+# For local use only: the passwords are public and Keycloak runs in development mode.
+# In production, point the OIDC_* settings at the real provider.
+name: scheduler
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during first-time setup, Postgres only listens on its socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "scheduler"]
+      interval: 2s
+      retries: 30
+
+  # Applies new migrations, then exits.
+  migrate:
+    build: &build
+      context: ..
+      dockerfile: services/api/Dockerfile
+    image: scheduler-api
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: &database-url postgresql+asyncpg://scheduler:scheduler@db:5432/scheduler
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: *build
+    image: scheduler-api
+    environment:
+      DATABASE_URL: *database-url
+      # Tokens name the address that you use; the API itself needs the internal one.
+      OIDC_ISSUER: http://localhost:8180/realms/scheduler
+      OIDC_DISCOVERY_URL: http://keycloak:8080/realms/scheduler/.well-known/openid-configuration
+      OIDC_AUDIENCE: scheduler-api
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)
+      interval: 5s
+      retries: 12
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8180
+      # Gives containers internal addresses for the signing keys.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      # Imported when the container is created. Changes made in the admin console are not kept.
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image has no curl, so ask the management port with bash.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"
+      interval: 5s
+      timeout: 5s
+      retries: 36
+
+volumes:
+  db-data:

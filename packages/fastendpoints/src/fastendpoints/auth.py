@@ -14,17 +14,25 @@ ALGORITHMS = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES
 
 
 class OIDCAuth:
-    def __init__(self, issuer: str, audience: str):
+    """Checks tokens from one provider.
+
+    Set discovery_url when the API reaches the provider at another address than the issuer
+    URL in the tokens, such as inside a Docker network.
+    """
+
+    def __init__(self, issuer: str, audience: str, discovery_url: str | None = None):
         self.issuer = issuer
         self.audience = audience
+        self.discovery_url = (
+            discovery_url or issuer.rstrip("/") + "/.well-known/openid-configuration"
+        )
         self._keys: jwt.PyJWKClient | None = None
         self._lock = threading.Lock()
 
     def _key_client(self) -> jwt.PyJWKClient:
         with self._lock:
             if self._keys is None:
-                url = self.issuer.rstrip("/") + "/.well-known/openid-configuration"
-                with urllib.request.urlopen(url, timeout=5) as response:
+                with urllib.request.urlopen(self.discovery_url, timeout=5) as response:
                     config = json.load(response)
                 if config["issuer"] != self.issuer:
                     raise ValueError(f"provider reports issuer {config['issuer']!r}")

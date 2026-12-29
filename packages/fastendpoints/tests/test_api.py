@@ -212,6 +212,14 @@ def test_bad_token(client, issuer, claims) -> None:
     assert client.get("/teams", headers={"Authorization": "Bearer junk"}).status_code == 401
 
 
+def test_discovery_url_does_not_change_the_expected_issuer(issuer) -> None:
+    url = f"{issuer.url}/.well-known/openid-configuration"
+    auth = OIDCAuth(issuer.url, issuer.audience, discovery_url=url)
+    assert auth.verify(issuer.token("someone"))["sub"] == "someone"
+    with pytest.raises(ValueError, match="provider reports issuer"):
+        OIDCAuth("https://other.example", issuer.audience, discovery_url=url).verify("x")
+
+
 def test_openapi_describes_the_api(client) -> None:
     schema = client.get("/openapi.json").json()
     title = schema["components"]["schemas"]["ItemCreate"]["properties"]["title"]

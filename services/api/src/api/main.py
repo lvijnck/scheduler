@@ -14,7 +14,11 @@ from fastendpoints import FastEndpoints, OIDCAuth
 app = FastAPI(title="scheduler-api")
 FastEndpoints(
     engine=create_async_engine(os.environ["DATABASE_URL"]),
-    auth=OIDCAuth(issuer=os.environ["OIDC_ISSUER"], audience=os.environ["OIDC_AUDIENCE"]),
+    auth=OIDCAuth(
+        issuer=os.environ["OIDC_ISSUER"],
+        audience=os.environ["OIDC_AUDIENCE"],
+        discovery_url=os.environ.get("OIDC_DISCOVERY_URL"),
+    ),
 ).install(app)
 app.include_router(router)
 

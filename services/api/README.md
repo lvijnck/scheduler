@@ -7,13 +7,15 @@ from it, so do not edit that by hand.
 
 ## Run
 
-The service needs Postgres and an OpenID Connect provider:
+The easiest way is `make up` in the repository root, which starts everything the service needs.
+To run it yourself, it needs Postgres and an OpenID Connect provider:
 
-| Variable | Example |
-|---|---|
-| `DATABASE_URL` | `postgresql+asyncpg://user:password@localhost:5432/scheduler` |
-| `OIDC_ISSUER` | The provider's issuer URL, exactly as the provider reports it |
-| `OIDC_AUDIENCE` | The audience the provider puts in access tokens for this API |
+| Variable             | Example                                                                           |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `DATABASE_URL`       | `postgresql+asyncpg://user:password@localhost:5432/scheduler`                     |
+| `OIDC_ISSUER`        | The provider's issuer URL, exactly as the provider reports it                     |
+| `OIDC_AUDIENCE`      | The audience the provider puts in access tokens for this API                      |
+| `OIDC_DISCOVERY_URL` | Optional. Only if the API reaches the provider at another address than the issuer |
 
 From the repository root:
 
