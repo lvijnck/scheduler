@@ -40,13 +40,13 @@
   --soft: color-mix(in srgb, var(--foreground) 80%, var(--panel));
 }
 /* Nothing is lighter than white, so here the panel is darker. */
-:root,
 [data-color="white"] {
   --background: #fff;
   --foreground: #232b49;
   --panel: color-mix(in srgb, var(--foreground) 6%, #fff);
   --raised: #fff;
 }
+:root,
 [data-color="sand"] {
   --background: #e3d7c7;
   --foreground: #232b49;
