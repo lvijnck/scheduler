@@ -14,12 +14,27 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from fastendpoints import FastEndpoints, OIDCAuth
 from fastendpoints.generate import render
 from fastendpoints.spec import load
+
+# Handwritten code that sample.yaml refers to. It imports a generated model, like real hooks do.
+HOOKS = """
+from fastapi import HTTPException
+
+from sample_api.models.visit import Visit
+
+
+async def summarise(db, visit: Visit, item, tag) -> None:
+    if visit.starts.hour < 6:
+        raise HTTPException(422, "Too early")
+    if visit.starts.hour < 23:  # later, it forgets to fill the field
+        visit.summary = f"{item.title} {tag.name if tag else '-'}"
+"""
 
 
 @pytest.fixture(scope="module")
@@ -28,6 +43,7 @@ def client(new_database, issuer, tmp_path_factory) -> Iterator[TestClient]:
     for path, content in render(load(Path(__file__).with_name("sample.yaml"))).items():
         (root / "sample_api" / path).parent.mkdir(parents=True, exist_ok=True)
         (root / "sample_api" / path).write_text(content)
+    (root / "sample_hooks.py").write_text(HOOKS)
     sys.path.insert(0, str(root))
     package = importlib.import_module("sample_api")
     sys.path.remove(str(root))
@@ -184,6 +200,114 @@ def test_references_and_conflicts(client, items, boss) -> None:
     assert [i["id"] for i in listed["items"]] == [item["id"]]
     in_use = client.delete(f"/countries/{country['id']}", headers=boss)
     assert in_use.status_code == 409
+
+
+@pytest.fixture
+def visitor(client) -> TestClient:
+    """A client with its own IP address, so its own rate limit."""
+    return TestClient(client.app, client=(str(uuid.uuid4()), 1), raise_server_exceptions=False)
+
+
+def add_item(client, items: str, tag: str | None = None, headers=None) -> tuple[str, str | None]:
+    """The URL of a new item, and the id of a new tag."""
+    item = client.post(items, json={"title": "Paint"}).json()["id"]
+    if tag:
+        tags = items.replace("/items", "/tags")
+        tag = client.post(tags, json={"name": tag}, headers=headers).json()["id"]
+    return f"{items}/{item}", tag
+
+
+def test_parent_is_in_the_path(client, visitor, items, boss) -> None:
+    (first, _), (second, _) = add_item(client, items), add_item(client, items)
+    visit = visitor.post(f"{first}/visits", json={"starts": "10:00"})
+    assert visit.status_code == 201, visit.text
+    visit = visit.json()
+    assert visit["item_id"] == first.split("/")[-1] and visit["starts"] == "10:00:00"
+    assert client.get(f"{first}/visits", headers=boss).json()["total"] == 1
+    assert client.get(f"{second}/visits", headers=boss).json()["total"] == 0
+    for method, body in (("GET", None), ("PATCH", {"starts": "11:00"}), ("DELETE", None)):
+        wrong = client.request(method, f"{second}/visits/{visit['id']}", json=body, headers=boss)
+        assert wrong.status_code == 404
+        right = client.request(method, f"{first}/visits/{visit['id']}", json=body, headers=boss)
+        assert right.status_code in (200, 204), right.text
+
+
+def test_parent_and_references_stay_in_the_scope(client, visitor, items, boss, issuer) -> None:
+    other_boss = issuer.headers(f"other-{uuid.uuid4()}")
+    other = client.post("/teams", json={"name": "B"}, headers=other_boss).json()["id"]
+    mine, tag = add_item(client, items, "red", boss)
+    theirs, their_tag = add_item(client, f"/teams/{other}/items", "blue", other_boss)
+    their_item = theirs.split("/")[-1]
+
+    through_my_team = f"{items}/{their_item}/visits"
+    assert client.get(through_my_team, headers=boss).status_code == 404
+    assert visitor.post(through_my_team, json={"starts": "10:00"}).status_code == 404
+    body = {"starts": "10:00", "tag_id": their_tag}
+    assert visitor.post(f"{mine}/visits", json=body).status_code == 422
+    visit = visitor.post(f"{mine}/visits", json={**body, "tag_id": tag}).json()
+    url = f"{mine}/visits/{visit['id']}"
+    assert client.patch(url, json={"tag_id": their_tag}, headers=boss).status_code == 422
+    links = items.replace("/items", "/item_tags")
+    body = {"item_id": their_item, "tag_id": tag}
+    assert client.post(links, json=body, headers=boss).status_code == 422
+
+
+def test_database_refuses_references_across_scopes(client, items, boss, issuer) -> None:
+    other_boss = issuer.headers(f"other-{uuid.uuid4()}")
+    other = client.post("/teams", json={"name": "B"}, headers=other_boss).json()["id"]
+    mine, tag = add_item(client, items, "red", boss)
+
+    async def insert() -> None:
+        async with client.app.state.fastendpoints.engine.begin() as connection:
+            await connection.execute(
+                text(
+                    "INSERT INTO item_tags (id, team_id, item_id, tag_id) VALUES (:i, :o, :m, :t)"
+                ),
+                {"i": uuid.uuid4(), "o": other, "m": mine.split("/")[-1], "t": tag},
+            )
+
+    with pytest.raises(IntegrityError, match="foreign key"):
+        asyncio.run(insert())
+
+
+def test_relations_are_returned(client, items, boss) -> None:
+    item, tag = add_item(client, items, "red", boss)
+    add_item(client, items, "unused", boss)
+    assert client.post(items, json={"title": "Paint"}).json()["tags"] == []
+    body = {"item_id": item.split("/")[-1], "tag_id": tag}
+    links = items.replace("/items", "/item_tags")
+    assert client.post(links, json=body, headers=boss).status_code == 201
+    changed = client.patch(item, json={"count": 0}, headers=boss).json()
+    listed = client.get(items, headers=boss).json()["items"][0]
+    for shown in (client.get(item, headers=boss).json(), changed, listed):
+        assert [t["name"] for t in shown["tags"]] == ["red"]
+
+
+def test_before_save(client, visitor, items, boss) -> None:
+    item, tag = add_item(client, items, "red", boss)
+    visit = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})
+    assert visit.json()["summary"] == "Paint red"
+    early = visitor.post(f"{item}/visits", json={"starts": "05:00"})
+    assert early.status_code == 422 and early.json()["detail"] == "Too early"
+    # A function that forgets a field is our bug, not a conflict that the visitor can solve.
+    assert visitor.post(f"{item}/visits", json={"starts": "23:00"}).status_code == 500
+    assert client.get(f"{item}/visits", headers=boss).json()["total"] == 1
+
+
+def test_time_has_no_offset(client, visitor, items) -> None:
+    item, _ = add_item(client, items)
+    for starts in ("10:00+02:00", "25:00"):
+        assert visitor.post(f"{item}/visits", json={"starts": starts}).status_code == 422
+
+
+def test_rate_limit(client, visitor, items) -> None:
+    item, _ = add_item(client, items)
+    statuses = [visitor.post(f"{item}/visits", json={}).status_code for _ in range(3)]
+    assert statuses == [422] * 3  # refused requests count too
+    response = visitor.post(f"{item}/visits", json={"starts": "10:00"})
+    assert response.status_code == 429 and 0 < int(response.headers["Retry-After"]) <= 86400
+    another = TestClient(client.app, client=(str(uuid.uuid4()), 1))
+    assert another.post(f"{item}/visits", json={"starts": "10:00"}).status_code == 201
 
 
 def test_also_create_is_all_or_nothing(client, boss) -> None:

@@ -51,11 +51,27 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 - The first `sort` field is the default order; prefix it with `-` in a request to reverse it.
 - Lists are paged: 50 rows by default and at most 100. Change that per list with
   `paging: { size: 250, max_size: 250 }`, for example to load all options of a dropdown at once.
+- Models in the same scope can refer to each other. The foreign key includes the scope, so Postgres also
+  refuses references to another tenant's rows.
+- `parent: location` on a resource puts that reference in the path:
+  `/tenants/{tenant_id}/locations/{location_id}/bookings`. It limits every query and is set on new rows.
+  The parent needs a resource of its own, and only one level is supported.
+- `relations: { resources: { model: Resource, through: ActivityResource } }` on a model loads the linked
+  rows with it, as `activity.resources`, and adds them to responses. Everyone who can read the activity
+  sees them. Read-only: change the links through a resource for `ActivityResource`.
+- `rate_limit: { requests: 10, seconds: 3600 }` on an operation limits each IP address, per endpoint.
+  Generating fails if guests can create, update or delete without one. Requests are counted in memory,
+  so each process counts separately.
+- `before_save: my_service.bookings:schedule` on a `create` calls your async function just before saving,
+  in the same transaction. It gets the session, the new row, and every row that the request refers to by
+  name: `schedule(db, booking, location, activity)`. It may fill fields or raise an `HTTPException`. The
+  generator no longer reports required fields missing from `fields`; if your function forgets one, the
+  request fails with a 500.
+- A `time` is a time of day, without a date or UTC offset.
 - `user` inside a scope does not require membership. Use roles for that.
 
 ## Not supported yet
 
-- References between two models in the same scope. The generator refuses them.
-- `json` fields, the audit log, and custom logic in generated endpoints.
+- `json` fields, the audit log, and custom logic in generated endpoints other than `before_save`.
 
 `fastendpoints.testing.TokenIssuer` is a small sign-in provider for tests.

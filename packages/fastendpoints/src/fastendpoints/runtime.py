@@ -1,6 +1,9 @@
 """Shared code that generated endpoints import."""
 
-from collections.abc import AsyncIterator
+import time
+from collections import Counter
+from collections.abc import AsyncIterator, Awaitable, Callable
+from math import ceil
 from typing import Annotated, Any, NoReturn
 from uuid import UUID
 
@@ -19,6 +22,7 @@ NAMING_CONVENTION = {
     "fk": "fk_%(table_name)s_%(column_0_N_name)s",
     "pk": "pk_%(table_name)s",
 }
+NOT_NULL_VIOLATION = "23502"
 UNIQUE_VIOLATION = "23505"
 
 
@@ -57,7 +61,10 @@ async def flush(db: AsyncSession) -> None:
         await db.flush()
     except IntegrityError as error:
         await db.rollback()
-        if getattr(error.orig, "sqlstate", None) == UNIQUE_VIOLATION:
+        state = getattr(error.orig, "sqlstate", None)
+        if state == NOT_NULL_VIOLATION:
+            raise  # requests are validated, so this is a bug, such as in a before_save function
+        if state == UNIQUE_VIOLATION:
             raise HTTPException(409, "Already exists") from error
         raise HTTPException(409, "A related row is missing or still in use") from error
 
@@ -68,10 +75,39 @@ async def save(db: AsyncSession, row: SQLModel) -> None:
     await db.refresh(row)  # loads values set by the database
 
 
-async def require_ref(db: AsyncSession, model: Any, id: UUID | None, field: str) -> None:
-    if id is not None and await db.get(model, id) is None:
+def rate_limit(requests: int, seconds: int) -> Callable[[Request], Awaitable[None]]:
+    """Dependency that limits how many requests each IP address may make per window."""
+    # shortcut: counts per process and per full address. Use shared storage such as Redis when
+    # running several processes, and group IPv6 by /64 if someone rotates addresses.
+    counts: Counter[str] = Counter()
+    window = 0
+
+    async def check(request: Request) -> None:
+        nonlocal window
+        now = time.monotonic()
+        if window != (window := int(now // seconds)):
+            counts.clear()
+        client = request.client.host if request.client else ""
+        counts[client] += 1
+        if counts[client] > requests:
+            wait = {"Retry-After": str(ceil(seconds - now % seconds))}
+            raise HTTPException(429, "Too many requests", headers=wait)
+
+    return check
+
+
+async def require_ref(
+    db: AsyncSession, model: Any, id: UUID | None, field: str, **scope: UUID
+) -> Any:
+    """The row that a request refers to, which must be in the given scope."""
+    if id is None:
+        return None
+    limits = [getattr(model, name) == value for name, value in scope.items()]
+    row = (await db.exec(select(model).where(model.id == id, *limits))).first()
+    if row is None:
         error = {"type": "unknown_reference", "loc": ("body", field), "msg": "Does not exist"}
         raise RequestValidationError([{**error, "input": str(id)}])
+    return row
 
 
 def ordered(query: Any, model: Any, sort: str) -> Any:

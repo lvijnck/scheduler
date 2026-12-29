@@ -25,8 +25,8 @@ DEFAULT_TYPES = {"string", "integer", "float", "decimal", "boolean", "timezone",
 # Names the generated modules import or define themselves.
 RESERVED_MODELS = set(
     "APIRouter Annotated Base BigInteger BaseModel Claims ConfigDict CurrentAdmin CurrentUser "
-    "Database Decimal Depends Field ListParams Literal None True False Page Params UUID "
-    "UniqueConstraint Scopes Auth".split()
+    "Database Decimal Depends Field ForeignKeyConstraint ListParams Literal "
+    "None True False Page Params Relationship UUID UniqueConstraint Scopes Auth".split()
 )
 # Roles that always exist: everyone, anyone signed in, and platform admins.
 GUEST, USER, ADMIN = "guest", "user", "admin"
@@ -53,6 +53,7 @@ class FieldSpec(Strict):
             "boolean",
             "date",
             "datetime",
+            "time",
             "timezone",
             "enum",
         ]
@@ -88,9 +89,15 @@ class FieldSpec(Strict):
         return TypeAdapter(Annotated[base, Field(**self.rules)] if self.rules else base)
 
 
+class RelationSpec(Strict):
+    model: str
+    through: str
+
+
 class ModelSpec(Strict):
     table: str
     fields: dict[str, FieldSpec]
+    relations: dict[str, RelationSpec] = {}
     unique: list[list[str]] = []
 
 
@@ -126,19 +133,28 @@ class AlsoCreate(Strict):
     set: dict[str, Any]
 
 
-class Create(Strict):
+class RateLimit(Strict):
+    requests: int = Field(ge=1)
+    seconds: int = Field(ge=1)
+
+
+class Operation(Strict):
     access: list[str]
+    rate_limit: RateLimit | None = None
+
+
+class Create(Operation):
     fields: list[str]
     also_create: list[AlsoCreate] = []
+    before_save: str | None = Field(default=None, pattern=r"^[a-z_]\w*(\.[a-z_]\w*)*:[a-z_]\w*$")
 
 
-class Update(Strict):
-    access: list[str]
+class Update(Operation):
     fields: list[str]
 
 
-class Get(Strict):
-    access: list[str]
+class Get(Operation):
+    pass
 
 
 class Paging(Strict):
@@ -146,15 +162,14 @@ class Paging(Strict):
     max_size: int = Field(100, ge=1)
 
 
-class List(Strict):
-    access: list[str]
+class List(Operation):
     filters: list[str] = []
     sort: list[str] = []
     paging: Paging = Paging()
 
 
-class Delete(Strict):
-    access: list[str]
+class Delete(Operation):
+    pass
 
 
 class Operations(Strict):
@@ -171,6 +186,7 @@ class Operations(Strict):
 class ResourceSpec(Strict):
     model: str
     scope: str
+    parent: str | None = None
     operations: Operations
 
 
@@ -184,6 +200,24 @@ class Spec(Strict):
         """Fields of a model that reference any scope's model."""
         targets = {s.model for s in self.scopes.values()}
         return [f for f, field in self.models[model].fields.items() if field.ref in targets]
+
+    def tied_by(self, model: str) -> str | None:
+        """The field that ties a model to its scope, if it has exactly one and it is required."""
+        refs = self.scope_refs(model)
+        if len(refs) != 1 or model in {s.model for s in self.scopes.values()}:
+            return None
+        return None if self.models[model].fields[refs[0]].optional else refs[0]
+
+    def same_scope(self, model: str, other: str) -> bool:
+        """Whether rows of both models always belong to one row of the same scope."""
+        ties = [(m, self.tied_by(m)) for m in (model, other)]
+        if not all(field for _, field in ties):
+            return False
+        return len({self.models[m].fields[field].ref for m, field in ties}) == 1
+
+    def published(self, model: str) -> str | None:
+        """The name of the resource that publishes a model."""
+        return next((n for n, r in self.resources.items() if r.model == model), None)
 
     def scope_field(self, resource: ResourceSpec) -> str | None:
         """The field that ties a resource to its scope; None for global and self resources."""
@@ -200,6 +234,9 @@ class Spec(Strict):
         resource = self.resources[name]
         if resource.scope == "none":
             return f"/{name}"
+        if resource.parent:
+            parent = self.models[resource.model].fields[resource.parent].ref
+            return f"{self.base_path(self.published(parent))}/{{{snake(parent)}_id}}/{name}"
         path = self.scopes[resource.scope].path
         return path.rsplit("/", 1)[0] if self.is_self(resource) else f"{path}/{name}"
 
@@ -278,6 +315,8 @@ class _Checker:
             identifier(model.table, "models", name, "table")
             for field in model.fields:
                 identifier(field, "models", name, "fields", field)
+            for relation in model.relations:
+                identifier(relation, "models", name, "relations", relation)
         for section in ("scopes", "resources"):
             for name in getattr(self.spec, section):
                 identifier(name, section, name)
@@ -309,6 +348,25 @@ class _Checker:
                 if not group or len(set(group)) != len(group):
                     self.add(*at, "unique", i, message="must list different fields")
                 self.known(group, model, *at, "unique", i)
+            for relation_name, relation in model.relations.items():
+                loc = (*at, "relations", relation_name)
+                if relation_name in columns or hasattr(SQLModel, relation_name):
+                    self.add(*loc, message=f"'{relation_name}' is reserved or in use")
+                self.relation(name, relation, *loc)
+
+    def relation(self, model: str, relation: RelationSpec, *at: Any) -> None:
+        for key in ("model", "through"):
+            other = self.spec.models.get(getattr(relation, key))
+            if other is None:
+                return self.add(*at, key, message=f"unknown model '{getattr(relation, key)}'")
+            if other.relations:  # keeps the generated modules free of circular imports
+                self.add(*at, key, message="a model with relations of its own is not supported")
+        refs = [f.ref for f in self.spec.models[relation.through].fields.values()]
+        if relation.model == model or refs.count(model) != 1 or refs.count(relation.model) != 1:
+            self.add(*at, "through", message=(
+                f"{relation.through} needs exactly one reference to {model} "
+                f"and one to {relation.model}"
+            ))  # fmt: skip
 
     def field(self, field: FieldSpec, *at: Any) -> None:
         if (field.type is None) == (field.ref is None):
@@ -409,10 +467,14 @@ class _Checker:
     def references(self) -> None:
         for name, model in self.spec.models.items():
             for field_name, field in model.fields.items():
-                if field.ref and self.spec.scope_refs(field.ref):
+                if (
+                    field.ref
+                    and self.spec.scope_refs(field.ref)
+                    and not self.spec.same_scope(name, field.ref)
+                ):
                     self.add("models", name, "fields", field_name, "ref", message=(
-                        f"{field.ref} belongs to a scope; references to such models "
-                        "are not supported yet"
+                        f"{field.ref} belongs to a scope, so only models with exactly one "
+                        "required reference to that same scope can refer to it"
                     ))  # fmt: skip
 
     def resources(self) -> None:
@@ -427,7 +489,12 @@ class _Checker:
                 other = used[resource.model]
                 self.add(*at, "model", message=f"already published by '{other}'")
             used[resource.model] = name
-            if self.resource_scope(resource, *at):
+            for relation_name, relation in self.spec.models[resource.model].relations.items():
+                if self.spec.published(relation.model) is None:
+                    self.add("models", resource.model, "relations", relation_name, "model",
+                             message=f"{relation.model} needs a resource, "
+                                     "because responses include it")  # fmt: skip
+            if self.resource_scope(resource, *at) and self.parent(resource, *at):
                 path = self.spec.base_path(name)
                 if path in paths:
                     self.add(*at, message=f"path '{path}' is already used by '{paths[path]}'")
@@ -459,11 +526,36 @@ class _Checker:
                 self.add(*at, message="scope and model need different names")
         return len(self.problems) == before
 
+    def parent(self, resource: ResourceSpec, *at: Any) -> bool:
+        if resource.parent is None:
+            return True
+        spec, message = self.spec, None
+        field = spec.models[resource.model].fields.get(resource.parent)
+        if field is None or not field.ref or field.optional:
+            message = f"must be a required reference of {resource.model}"
+        elif not spec.same_scope(resource.model, field.ref):
+            message = f"{field.ref} must belong to the same scope"
+        elif (name := spec.published(field.ref)) is None:
+            message = f"{field.ref} needs a resource, which gives it a path"
+        elif spec.resources[name].parent:
+            message = f"'{name}' has a parent itself; only one level is supported"
+        elif spec.resources[name].scope != resource.scope:
+            message = f"'{name}' must have the same scope"
+        if message:
+            self.add(*at, "parent", message=message)
+        return message is None
+
     def operation(self, resource: ResourceSpec, name: str, op: Any, *at: Any) -> None:
         spec, model = self.spec, self.spec.models[resource.model]
         self.access(resource, name, op, *at, "access")
         if name == "list" and op.paging.size > op.paging.max_size:
             self.add(*at, "paging", message="'size' is larger than 'max_size'")
+
+        if GUEST in op.access and name not in ("get", "list") and op.rate_limit is None:
+            self.add(*at, message=(
+                "needs a 'rate_limit' because guests may use it, such as "
+                "{ requests: 10, seconds: 3600 }"
+            ))  # fmt: skip
 
         scope_field = spec.scope_field(resource)
         for key in ("fields", "filters", "sort"):
@@ -480,6 +572,8 @@ class _Checker:
                     self.add(*at, key, message=f"'{field_name}' can only be set in the database")
                 elif field_name == scope_field:
                     self.add(*at, key, message=f"'{field_name}' is set by the scope")
+                elif field_name == resource.parent:
+                    self.add(*at, key, message=f"'{field_name}' is set by the path")
                 elif key != "fields" and field.hidden:
                     self.add(*at, key, message=f"'{field_name}' is hidden")
                 elif key == "filters" and field_name in RESERVED_PARAMS and not field.ref:
@@ -487,8 +581,10 @@ class _Checker:
         if name in ("create", "update") and not op.fields:
             self.add(*at, "fields", message="must name at least one field")
         if name == "create":
+            given = {*op.fields, scope_field, resource.parent}
             for field_name, field in model.fields.items():
-                if field.required and field_name not in op.fields and field_name != scope_field:
+                # The before_save function may fill the others.
+                if field.required and field_name not in given and not op.before_save:
                     self.add(*at, "fields", message=f"required field '{field_name}' is missing")
             for i, extra in enumerate(op.also_create):
                 self.also_create(resource, op, extra, *at, "also_create", i)
