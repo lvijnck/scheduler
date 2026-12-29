@@ -26,7 +26,8 @@ def tenant_scope(access: list[str]) -> Callable[..., Awaitable[TenantScope]]:
     """Dependency that loads the tenant in the path and checks the user's access to it."""
 
     async def guest(tenant_id: UUID, db: Database) -> TenantScope:
-        row = await one_or_404(db, select(Tenant).where(Tenant.id == tenant_id))
+        query = select(Tenant).where(Tenant.id == tenant_id, Tenant.deleted.is_(False))
+        row = await one_or_404(db, query)
         return TenantScope(tenant=row, user=None, role=None)
 
     async def signed_in(tenant_id: UUID, user: CurrentUser, db: Database) -> TenantScope:
@@ -37,9 +38,10 @@ def tenant_scope(access: list[str]) -> Callable[..., Awaitable[TenantScope]]:
                 and_(
                     Membership.tenant_id == Tenant.id,
                     Membership.user_id == user.id,
+                    Membership.deleted.is_(False),
                 ),
             )
-            .where(Tenant.id == tenant_id)
+            .where(Tenant.id == tenant_id, Tenant.deleted.is_(False))
         )
         row, role = await one_or_404(db, query)
         if "user" not in access and not user.is_admin:

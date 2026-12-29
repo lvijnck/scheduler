@@ -96,7 +96,7 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.Column("role", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("role", sa.Enum("owner", "manager", "staff", name="role_enum"), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.ForeignKeyConstraint(
@@ -121,6 +121,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_memberships_user_id"), table_name="memberships")
     op.drop_index(op.f("ix_memberships_tenant_id"), table_name="memberships")
     op.drop_table("memberships")
+    op.execute("DROP TYPE role_enum")
     op.drop_index(op.f("ix_locations_tenant_id"), table_name="locations")
     op.drop_table("locations")
     op.drop_table("users")

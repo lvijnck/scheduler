@@ -12,28 +12,35 @@ Guests can book an activity at a location. The API checks the opening slots and 
 
 ## Decisions
 
-| Topic               | Decision                                                                  |
-| ------------------- | ------------------------------------------------------------------------- |
-| Capacity            | One booking takes the whole resource. The group must fit its `max_people` |
-| Who books           | Everyone, also without an account                                         |
-| Choosing a resource | The API picks the smallest free one that fits                             |
-| Opening             | Weekly slots that may span days. The whole booking must fit in one        |
-| Start time          | Any time that fits; fixed start times can come later                      |
-| Rate limits         | Set in `api.yaml`. Generation fails if guests can write without one       |
+| Topic               | Decision                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capacity            | One booking takes the whole resource. The group must fit its `min_capacity` and `max_capacity`                                                                                              |
+| Who books           | Everyone, also without an account                                                                                                                                                           |
+| Choosing a resource | The API picks the smallest free one that fits                                                                                                                                               |
+| Opening             | Weekly slots that may span days. The whole booking must fit in one                                                                                                                          |
+| Recurrence          | Slots store their first period and a `frequency`, as in iCalendar (RFC 5545): `once`, `daily`, `weekly`, `monthly` or `yearly`. Opening slots are `weekly` by default, closing slots `once` |
+| Closing             | Closing slots always override opening slots                                                                                                                                                 |
+| Start time          | Any time that fits; fixed start times can come later                                                                                                                                        |
+| Rate limits         | Set in `api.yaml`. Generation fails if guests can write without one                                                                                                                         |
 
 ## Models
 
-All belong to a tenant. Everyone can read the first four; owners and managers can change them.
+All belong to a tenant. Everyone can read all but the bookings; owners and managers can change them.
 
-| Model              | Fields                                                                |
-| ------------------ | --------------------------------------------------------------------- |
-| `Resource`         | location, name, max_people                                            |
-| `Activity`         | name, duration_minutes                                                |
-| `ActivityResource` | activity, resource: where an activity may take place                  |
-| `OpeningSlot`      | location, opens_day, opens_at, closes_day, closes_at                  |
-| `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email |
+| Model              | Fields                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `Resource`         | location, name, min_capacity, max_capacity                                              |
+| `Activity`         | name, duration_minutes                                                                  |
+| `ActivityResource` | activity, resource: where an activity may take place                                    |
+| `OpeningSlot`      | location, starts_at, ends_at, frequency                                                 |
+| `ClosingSlot`      | location, starts_at, ends_at, frequency                                                 |
+| `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email, phone (optional) |
 
-Guests create bookings. Owners, managers and staff can read and cancel them. A booking cannot be changed: cancel it and book again.
+A `ClosingSlot` closes a location from one moment to another, such as for a holiday, whatever its opening slots say. No booking may overlap it. Bookings that already exist stay.
+
+**Deleting** never touches bookings. Activities and resources are only marked as deleted: they take no new bookings, and existing bookings keep referring to them. The link between an activity and a resource is really removed, which the database refuses while any booking uses it (409).
+
+Guests create bookings. Owners, managers and staff can read and cancel them. Owners can also list the bookings of all locations at once, at `/tenants/{tenant_id}/bookings`. A booking cannot be changed: cancel it and book again.
 
 Resources, opening slots and bookings belong to a location, so the location is in their path, like the tenant:
 
@@ -43,6 +50,7 @@ Resources, opening slots and bookings belong to a location, so the location is i
 | `/tenants/{tenant_id}/activity_resources`                    | Which activity may use which resource |
 | `/tenants/{tenant_id}/locations/{location_id}/resources`     | Resources                             |
 | `/tenants/{tenant_id}/locations/{location_id}/opening_slots` | Opening slots                         |
+| `/tenants/{tenant_id}/locations/{location_id}/closing_slots` | Closing slots                         |
 | `/tenants/{tenant_id}/locations/{location_id}/bookings`      | Bookings                              |
 
 Lists under a location only show that location, so there is no single list of bookings across all locations.
@@ -56,37 +64,46 @@ Examples of opening slots, in the location's timezone:
 - Monday 09:00 to Monday 17:00: a normal day
 - Friday 18:00 to Saturday 02:00: a night
 - Friday 18:00 to Sunday 20:00: a weekend, so a 48-hour activity fits
-- Monday 00:00 to Monday 00:00: always open
+- Monday 00:00 to the next Monday 00:00: always open
+
+A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It does not apply before its first date. Dates that do not exist, such as 31 April for a monthly slot, are skipped. Later dates are calculated, not stored. The frequency is a Postgres enum, `frequency_enum`, shared by both kinds of slot.
 
 ## What happens when someone books
 
-A guest sends the activity, start time, number of people, name and email to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
+A guest sends the activity, start time, number of people, name, email and optionally a phone number to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
 
 1. Checks the rate limit (429).
-2. Calculates the end from the activity's duration. The start must be in the future (422).
-3. Checks that the booking fits in an opening slot (422). Slots that touch count as one.
+2. Calculates the end from the activity's duration. The start must be within the tenant's `max_days_ahead` (422), which is 365 by default and set by the owner.
+3. Checks that the booking fits in an opening slot and overlaps no closing slot (422). Slots that touch count as one.
 4. Finds resources there that allow the activity and fit the group (422 if none).
-5. Locks them, so two simultaneous requests cannot get the same one, and takes the first that is free (409 if none).
+5. Locks the location, so two simultaneous requests cannot get the same resource, and takes the smallest that is free (409 if none).
 6. Saves the booking and returns the full created object, including the chosen resource and the end time.
 
 ## What `fastendpoints` needs first
 
 - **References within a tenant.** A resource points to a location. This is already planned in the [`fastendpoints` ADR](../../fastendpoints/0001-yaml-defined-apis/README.md). The foreign key includes the tenant, so rows of different tenants can never be linked.
 - **`parent: location`** on a resource, which puts the location in the path. The generated code checks that the location belongs to the tenant (404), limits every query to it, and sets it on new rows. It cannot be sent in the body.
-- **`relations`** on a model, so an activity knows the resources where it can take place:
+- **`relations`** on a model, so an activity knows the resources where it can take place, and a location its timezone and opening slots:
 
   ```yaml
+  Location:
+    fields: ...
+    relations:
+      timezone: { model: Timezone }
+      opening_slots: { model: OpeningSlot }
+      closing_slots: { model: ClosingSlot }
   Activity:
     fields: ...
     relations:
       resources: { model: Resource, through: ActivityResource }
   ```
 
-  The resources load together with the activity, as `activity.resources`. Getting or listing activities returns them too. The relation is read-only; links are changed through `activity_resources`.
+  They load together with the row, such as `activity.resources` and `location.timezone`, and are part of its responses. They are read-only; links between activities and resources are changed through `activity_resources`.
 
-- **A `time` type.** "Every Friday 18:00" has no date, so `datetime` does not fit.
 - **`rate_limit: { requests: 10, seconds: 3600 }`** on an operation. It counts per IP address and endpoint, and is required when guests can create, update or delete.
 - **`before_save`**, explained below.
+- **A `deleted` column** on every model, which all endpoints filter on (lists show deleted rows with `?deleted=true`), and **`soft: true`** on a `delete` to set it instead of removing the row.
+- **`index`** on a model, for a database index.
 
 Rate limits are counted in memory, so each API process counts separately. Several processes would need shared storage such as Redis. Behind a proxy, uvicorn must trust the forwarded address (`FORWARDED_ALLOW_IPS`), or all visitors share one limit.
 
@@ -125,21 +142,21 @@ A generated `create` only checks the fields and saves the row. It cannot do step
 create:
   access: [guest]
   rate_limit: { requests: 10, seconds: 3600 }
-  fields: [activity, starts_at, people, name, email]
+  fields: [activity, starts_at, people, name, email, phone]
   before_save: api.bookings:schedule
 ```
 
-The generated code has already loaded the location from the path and the activity from the body, so it passes them along:
+The generated code has already loaded the tenant and location from the path and the activity from the body, so it passes them along:
 
 ```python
 async def schedule(
-    db: Database, booking: Booking, location: Location, activity: Activity
+    db: Database, booking: Booking, tenant: Tenant, location: Location, activity: Activity
 ) -> None: ...
 ```
 
 `schedule` fills in `resource` and `ends_at`, or refuses the booking.
 
-The resources where the activity can take place come with it, as `activity.resources`. `schedule` keeps those at this location that fit the group, locks them and picks a free one.
+The resources where the activity can take place come with it, as `activity.resources`. `schedule` keeps those at this location that fit the group, and picks a free one. The timezone and opening slots come with the location.
 
 With `before_save`, the generator no longer reports required fields that are missing from `fields`, because the function may fill them. If it forgets one, saving fails, so its tests must cover this.
 
@@ -151,8 +168,9 @@ With `before_save`, the generator no longer reports required fields that are mis
 
 ## Not included
 
+- A calendar of opening and closing slots, an end date for repeating slots, and rules such as "every second Friday". The frequencies match iCalendar, so a full rule (`RRULE`) can replace them if needed.
 - Showing free times. Guests only find out by trying; this is the logical next step.
-- Holidays and one-off openings, listing bookings by date range, minimum group size, cleaning time between bookings, confirmation emails, and guests cancelling their own booking.
+- One-off openings, listing bookings by date range, minimum group size, cleaning time between bookings, confirmation emails, and guests cancelling their own booking.
 - Activities that pause at night, such as a 3-day camp from 09:00 to 17:00.
 
 ## Testing

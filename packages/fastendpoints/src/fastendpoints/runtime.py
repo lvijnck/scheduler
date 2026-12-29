@@ -103,7 +103,9 @@ async def require_ref(
     if id is None:
         return None
     limits = [getattr(model, name) == value for name, value in scope.items()]
-    row = (await db.exec(select(model).where(model.id == id, *limits))).first()
+    row = (
+        await db.exec(select(model).where(model.id == id, model.deleted.is_(False), *limits))
+    ).first()
     if row is None:
         error = {"type": "unknown_reference", "loc": ("body", field), "msg": "Does not exist"}
         raise RequestValidationError([{**error, "input": str(id)}])

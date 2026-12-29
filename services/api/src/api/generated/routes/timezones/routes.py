@@ -24,6 +24,7 @@ async def list_timezones(
     db: Database,
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
+    deleted: bool = False,
 ) -> Page[TimezoneRead]:
-    query = select(Timezone)
+    query = select(Timezone).where(Timezone.deleted == deleted)
     return await apaginate(db, ordered(query, Timezone, sort), params)

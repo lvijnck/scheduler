@@ -24,6 +24,8 @@ MISTAKES = [
     ("{ type: date, optional", "{ type: date, ge: 1, optional", "not possible on date"),
     ("values: [open, done], ", "", "'values' is required for enum"),
     ("default: open", "default: closed", "invalid value 'closed'"),
+    ("      due_at:", "      role: { type: enum, values: [helper, boss] }\n      due_at:",
+     "another model has 'role' with other values"),
     ("count: { type: integer, default: 1", "count: { type: integer, default: -1", "invalid value"),
     ("title: { type: string,", 'title: { type: string, pattern: "(",', "invalid rule"),
     ("[[user, team]]", "[[user, group]]", "unknown field 'group'"),
@@ -67,6 +69,9 @@ MISTAKES = [
     ("    model: Tag\n    scope: team", "    model: Tag\n    scope: team\n    parent: team",
      "Team must belong to the same scope"),
     ("fields: [tag, starts]\n", "fields: [item, starts]\n", "'item' is set by the path"),
+    ("      list: { access: [boss] }\n", "      list_all: { access: [boss] }\n",
+     "needs a 'parent'"),
+    ("filters: [item], sort", "filters: [team], sort", "'team' is set by the scope"),
     ("        rate_limit: { requests: 3, seconds: 86400 }\n", "", "needs a 'rate_limit'"),
     ("requests: 3,", "requests: 0,", "create.rate_limit.requests"),
     ("sample_hooks:summarise", "sample_hooks.summarise", "create.before_save"),
@@ -74,9 +79,17 @@ MISTAKES = [
     ("{ model: Tag, through: ItemTag }", "{ model: Label, through: ItemTag }", "'Label'"),
     ("{ model: Tag, through: ItemTag }", "{ model: Tag, through: Launch }",
      "Launch needs exactly one reference to Item and one to Tag"),
+    ("country: { model: Country }", "country: { model: Launch }",
+     "Item and Launch need exactly one reference between them"),
+    ("country: { model: Country }", "country: { model: Item }", "relations of its own"),
     ("      tags: { model", "      count: { model", "'count' is reserved or in use"),
-    ("  tags:\n    model: Tag\n    scope: team\n    operations:\n"
-     "      create: { access: [boss], fields: [name] }\n", "", "Tag needs a resource"),
+    ("  LaunchSlot:\n", "    relations: { slots: { model: LaunchSlot } }\n  LaunchSlot:\n",
+     "LaunchSlot needs a resource"),
+    ("index: [[item, starts]]", "index: [[item, ends]]", "unknown field 'ends'"),
+    ("      summary: { type: string }", "      deleted: { type: string }", "'deleted' is reserved"),
+    ("sort: [count, created_at]", "sort: [deleted]", "unknown field 'deleted'"),
+    ("resources:\n", "resources:\n  users:\n    model: User\n    scope: none\n    operations:\n"
+     "      delete: { access: [admin], soft: true }\n", "they could still sign in"),
     ("  Team:\n", "  User:\n", "duplicate key"),
     ("max_size: 250", "max_size: 199", "'size' is larger than 'max_size'"),
     ("size: 200,", "size: 0,", "list.paging.size"),
@@ -112,7 +125,7 @@ def test_message_has_the_line(tmp_path: Path) -> None:
 def test_all_problems_are_reported_together(tmp_path: Path) -> None:
     path = tmp_path / "api.yaml"
     path.write_text(
-        SAMPLE.replace("ref: Country", "ref: Land").replace("default: open", "default: x")
+        SAMPLE.replace("ref: Country", "ref: Land").replace("default: open", "default: x", 1)
     )
     with pytest.raises(SpecError) as error:
         load(path)

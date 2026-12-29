@@ -42,8 +42,9 @@ async def list_memberships(
     params: Annotated[ListParams, Depends()],
     role: Literal['manager', 'owner', 'staff'] | None = None,
     sort: Annotated[Literal["created_at", "-created_at"], Query()] = "created_at",
+    deleted: bool = False,
 ) -> Page[MembershipRead]:
-    query = select(Membership).where(Membership.tenant_id == scope.tenant.id)
+    query = select(Membership).where(Membership.tenant_id == scope.tenant.id).where(Membership.deleted == deleted)
     if role is not None:
         query = query.where(Membership.role == role)
     return await apaginate(db, ordered(query, Membership, sort), params)
@@ -56,7 +57,7 @@ async def update_membership(
     scope: Annotated[TenantScope, Depends(tenant_scope(["owner"]))],
     db: Database,
 ) -> Membership:
-    query = select(Membership).where(Membership.id == membership_id, Membership.tenant_id == scope.tenant.id).with_for_update()
+    query = select(Membership).where(Membership.id == membership_id, Membership.tenant_id == scope.tenant.id, Membership.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)
@@ -71,7 +72,7 @@ async def delete_membership(
     scope: Annotated[TenantScope, Depends(tenant_scope(["owner"]))],
     db: Database,
 ) -> None:
-    query = select(Membership).where(Membership.id == membership_id, Membership.tenant_id == scope.tenant.id).with_for_update()
+    query = select(Membership).where(Membership.id == membership_id, Membership.tenant_id == scope.tenant.id, Membership.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     await db.delete(row)
     await flush(db)
