@@ -1,5 +1,5 @@
 # The scheduler with Postgres and a local sign-in provider (Keycloak).
-# Start it with `make up`. For hot reload, see docker-compose.dev.yml.
+# `make up` starts it together with docker-compose.dev.yml, for hot reload and test data.
 #
 # For local use only: the passwords are public and Keycloak runs in development mode.
 # In production, point the OIDC_* settings at the real provider.

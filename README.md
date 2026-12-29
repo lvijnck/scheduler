@@ -25,7 +25,7 @@ You need Docker, and for development also uv, Python 3.12 and Node.js 26 or newe
 command.
 
 ```sh
-make up       # start everything in the background
+make up       # start everything in the background, with hot reload
 make down     # stop, and keep the database
 ```
 
@@ -49,12 +49,8 @@ SELECT DISTINCT tenant_id FROM resources WHERE NOT deleted;
 The ports are fixed in `deploy/docker-compose.yml`. To use another database password, set `DB_PASSWORD`
 (letters and digits) before the first `make up`. Postgres only reads it when it creates the database.
 
-For hot reload, add the development file. Saved code changes then show up in the
-API and the frontend:
-
-```sh
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build
-```
+Saved code changes show up in the API and the frontend by themselves. Run `make up` again after changing
+dependencies or adding a migration.
 
 ### Try the API
 
@@ -90,8 +86,6 @@ make client
 # 3. only if a model changed:
 make migration m="add phone"      # review the new file
 make migrate
-# 4. only without hot reload:
-make up
 ```
 
 Run `make lint`, `make test` and `make test-api` before you push.
