@@ -1,5 +1,6 @@
 """Turn a validated spec into Python source files."""
 
+import keyword
 import re
 from typing import Any
 
@@ -33,22 +34,31 @@ TYPES = {
 
 def render(spec: Spec) -> dict[str, str]:
     """Return every generated file as {relative path: content}."""
-    files = {"base.py": _base()}
+    files = {"base.py": _base(), "models/__init__.py": HEADER}
     for name in sorted(spec.models):
-        files[f"{snake(name)}/__init__.py"] = HEADER
-        files[f"{snake(name)}/model.py"] = _model(spec, name)
+        files[f"models/{snake(name)}.py"] = _model(spec, name)
     if spec.auth:
         files["auth.py"] = _auth(spec)
     if spec.scopes:
         files["scopes.py"] = _scopes(spec)
     for name in sorted(spec.resources):
-        directory = snake(spec.resources[name].model)
+        parts = _directory(spec, name)
+        for depth in range(1, len(parts) + 1):
+            files["/".join([*parts[:depth], "__init__.py"])] = HEADER
+        directory = "/".join(parts)
         files[f"{directory}/schemas.py"] = _schemas(spec, name)
         files[f"{directory}/routes.py"] = _routes(spec, name)
     files = {path: _without_unused_imports(content) for path, content in files.items()}
     files["__init__.py"] = _package(spec)
     files[MANIFEST] = "".join(f"{path}\n" for path in sorted([*files, MANIFEST]))
     return files
+
+
+def _directory(spec: Spec, name: str) -> list[str]:
+    """Where a resource's routes go: nested like its path, without the ids."""
+    segments = [s for s in spec.base_path(name).split("/") if s and not s.startswith("{")]
+    names = [s.replace("-", "_") for s in segments]
+    return ["routes", *(f"{n}_" if keyword.iskeyword(n) else n for n in names)]
 
 
 def _without_unused_imports(source: str) -> str:
@@ -195,7 +205,7 @@ from fastapi import Depends, HTTPException
 from fastendpoints.auth import Claims
 from fastendpoints.runtime import Database, find_or_create_user, text_claim
 
-from .{snake(user.model)}.model import {user.model}
+from .models.{snake(user.model)} import {user.model}
 
 
 async def current_user(claims: Claims, db: Database) -> {user.model}:
@@ -217,11 +227,11 @@ def _scope_class(name: str) -> str:
 def _scopes(spec: Spec) -> str:
     user, admin = spec.auth.user.model, spec.auth.user.admin
     not_admin = f" and not user.{admin}" if admin else ""
-    imports = [(f".{snake(user)}.model", user)]
+    imports = [(f".models.{snake(user)}", user)]
     parts = []
     for name, scope in sorted(spec.scopes.items()):
         member, model = scope.membership, scope.model
-        imports += [(f".{snake(m)}.model", m) for m in (model, member.model)]
+        imports += [(f".models.{snake(m)}", m) for m in (model, member.model)]
         cls, param = _scope_class(name), f"{name}_id"
         parts.append(f'''
 
@@ -351,11 +361,18 @@ class _Routes:
         field = spec.scope_field(self.resource)
         self.scope_column = f"{field}_id" if field else None
         self.param = f"{self.scope if self.own else self.item}_id"
-        self.imports = [(".model", self.model)]
+        self.root = "." * (len(_directory(spec, name)) + 1)  # the generated package
+        self.imports: list[tuple[str, str]] = []
+        self.import_model(self.model)
         if spec.auth:
-            self.imports.append(("..auth", "CurrentAdmin, CurrentUser"))
+            self.imports.append((f"{self.root}auth", "CurrentAdmin, CurrentUser"))
         if self.scope:
-            self.imports.append(("..scopes", f"{_scope_class(self.scope)}, {self.scope}_scope"))
+            self.imports.append(
+                (f"{self.root}scopes", f"{_scope_class(self.scope)}, {self.scope}_scope")
+            )
+
+    def import_model(self, model: str) -> None:
+        self.imports.append((f"{self.root}models.{snake(model)}", model))
 
     def render(self) -> str:
         parts = [getattr(self, name)(op) for name, op in self.resource.operations.items()]
@@ -421,7 +438,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         for name in sorted(names):
             field = self.fields[name]
             if field.ref:
-                self.imports.append((f"..{snake(field.ref)}.model", field.ref))
+                self.import_model(field.ref)
                 col = f"{name}_id"
                 check = f'await require_ref(db, {field.ref}, body.{col}, "{col}")'
                 guard = f'    if "{col}" in body.model_fields_set:\n    ' if sent_only else ""
@@ -439,8 +456,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         body += f"    row = {self.model}(**body.model_dump(){scope})\n    await save(db, row)\n"
         for extra in op.also_create:
             fields = self.spec.models[extra.model].fields
-            if extra.model != self.model:
-                self.imports.append((f"..{snake(extra.model)}.model", extra.model))
+            self.import_model(extra.model)
             user = "scope.user.id" if self.scope and not self.own else "user.id"
             special = {"$user": user, "$created": "row.id"}
             values = ", ".join(
@@ -477,7 +493,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         query, only_own = f"select({self.model})", ""
         if self.own:
             member = self.spec.scopes[self.scope].membership
-            self.imports.append((f"..{snake(member.model)}.model", member.model))
+            self.import_model(member.model)
             admin = self.spec.auth.user.admin
             only_own = (f"    if not user.{admin}:\n    " if admin else "") + (
                 f"    query = query.join({member.model}, "
@@ -541,11 +557,12 @@ def _routes(spec: Spec, name: str) -> str:
 
 def _package(spec: Spec) -> str:
     # Every model is imported, so Alembic sees its table.
-    models = "".join(f"from .{snake(m)}.model import {m} as {m}\n" for m in sorted(spec.models))
-    resources = {n: snake(r.model) for n, r in sorted(spec.resources.items())}
-    routers = "".join(f"from .{d}.routes import router as {n}_router\n"
-                      for n, d in resources.items())  # fmt: skip
-    includes = "".join(f"router.include_router({n}_router)\n" for n in resources)
+    models = "".join(f"from .models.{snake(m)} import {m} as {m}\n" for m in sorted(spec.models))
+    routers = "".join(
+        f"from .{'.'.join(_directory(spec, n))}.routes import router as {n}_router\n"
+        for n in sorted(spec.resources)
+    )
+    includes = "".join(f"router.include_router({n}_router)\n" for n in sorted(spec.resources))
     return f"""{HEADER}
 from fastapi import APIRouter
 

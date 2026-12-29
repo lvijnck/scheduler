@@ -10,9 +10,9 @@ from sqlmodel import and_, select
 from fastendpoints.runtime import Database, not_found, one_or_404
 
 from .auth import CurrentUser
-from .membership.model import Membership
-from .tenant.model import Tenant
-from .user.model import User
+from .models.membership import Membership
+from .models.tenant import Tenant
+from .models.user import User
 
 
 @dataclass(frozen=True)

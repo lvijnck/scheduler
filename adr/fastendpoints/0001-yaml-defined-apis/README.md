@@ -113,7 +113,7 @@ To generate from the workspace root, run `uv run --directory services/api fasten
 
 ### 3. Generated layout
 
-Each model gets its own directory:
+Models and routes get separate directories. Models are flat; routes are nested like their paths:
 
 ```text
 services/api/
@@ -128,19 +128,21 @@ services/api/
       base.py               shared columns: id, created_at, last_updated_at
       auth.py               the signed-in user as a dependency
       scopes.py             scope objects and their dependencies
-      tenant/
-        model.py            SQLModel class
-      project/
-        model.py            SQLModel class
-        schemas.py          ProjectCreate, ProjectUpdate, ProjectRead
-        routes.py           the endpoints
-      task/
-        model.py
-        schemas.py
-        routes.py
+      models/
+        tenant.py           SQLModel class
+        project.py
+        task.py
+      routes/
+        tenants/
+          projects/
+            routes.py       the endpoints
+            schemas.py      ProjectCreate, ProjectUpdate, ProjectRead
+          tasks/
+            routes.py
+            schemas.py
 ```
 
-A model without a resource, such as `tenant` here, only gets `model.py`. In the first version a model has at most one resource.
+A model without a resource, such as `Tenant` here, only gets a file in `models`. In the first version a model has at most one resource.
 
 ### 4. Models
 
@@ -284,7 +286,7 @@ class TenantScope:
 Every generated endpoint in the scope receives the full object and filters by it:
 
 ```python
-# generated/project/routes.py
+# generated/routes/tenants/projects/routes.py
 @router.get("/tenants/{tenant_id}/projects/{project_id}", response_model=ProjectRead)
 async def get_project(
     project_id: UUID,

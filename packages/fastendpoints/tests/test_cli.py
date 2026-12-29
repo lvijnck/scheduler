@@ -42,11 +42,20 @@ def test_output_does_not_depend_on_yaml_order(run) -> None:
     assert contents() == before
 
 
+def test_layout_follows_the_paths(run) -> None:
+    run("generate")
+    assert Path("out/models/item.py").is_file()
+    for directory in ("countries", "teams", "teams/items", "teams/members"):
+        assert {"routes.py", "schemas.py"} <= {
+            p.name for p in Path("out/routes", directory).iterdir()
+        }
+
+
 def test_check_finds_edits(run) -> None:
     run("generate")
     run("check")
-    Path("out/item/routes.py").write_text("# edited")
-    run("check", fails_with=r"item/routes\.py")
+    Path("out/routes/teams/items/routes.py").write_text("# edited")
+    run("check", fails_with=r"routes/teams/items/routes\.py")
 
 
 def test_dry_run_changes_nothing(run) -> None:
@@ -61,10 +70,10 @@ def test_files_of_removed_models_are_deleted(run) -> None:
     text = text[:start] + text[end:]
     start, end = text.index("  Launch:"), text.index("auth:")
     Path("api.yaml").write_text(text[:start] + text[end:])
-    Path("out/launch/mine.txt").write_text("not generated")
-    run("check", fails_with=r"launch/routes\.py")
+    Path("out/routes/launches/mine.txt").write_text("not generated")
+    run("check", fails_with=r"routes/launches/routes\.py")
     run("generate")
-    assert [p.name for p in Path("out/launch").iterdir()] == ["mine.txt"]
+    assert [p.name for p in Path("out/routes/launches").iterdir()] == ["mine.txt"]
 
 
 def test_foreign_directory_is_not_overwritten(run) -> None:

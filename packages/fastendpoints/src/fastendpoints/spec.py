@@ -281,6 +281,8 @@ class _Checker:
         for section in ("scopes", "resources"):
             for name in getattr(self.spec, section):
                 identifier(name, section, name)
+        for name in {"routes", "schemas"} & self.spec.resources.keys():
+            self.add("resources", name, message=f"'{name}' is reserved for a generated file")
         if "none" in self.spec.scopes:
             self.add("scopes", "none", message="'none' is reserved")
         for kind, names in (
@@ -383,7 +385,7 @@ class _Checker:
             for loc, model in ((("model",), scope.model), (("membership", "model"), member.model)):
                 if model not in self.spec.models:
                     return self.add(*at, *loc, message=f"unknown model '{model}'")
-            if not re.fullmatch(rf"(/[a-z0-9_-]+)+/\{{{name}_id\}}", scope.path):
+            if not re.fullmatch(rf"(/[a-z][a-z0-9_-]*)+/\{{{name}_id\}}", scope.path):
                 self.add(*at, "path", message=f"must look like '/{name}s/{{{name}_id}}'")
             model = self.spec.models[member.model]
             at = (*at, "membership")

@@ -3,17 +3,17 @@
 from fastapi import APIRouter
 
 from .base import metadata as metadata
-from .country.model import Country as Country
-from .location.model import Location as Location
-from .membership.model import Membership as Membership
-from .tenant.model import Tenant as Tenant
-from .timezone.model import Timezone as Timezone
-from .user.model import User as User
-from .country.routes import router as countries_router
-from .location.routes import router as locations_router
-from .membership.routes import router as memberships_router
-from .tenant.routes import router as tenants_router
-from .timezone.routes import router as timezones_router
+from .models.country import Country as Country
+from .models.location import Location as Location
+from .models.membership import Membership as Membership
+from .models.tenant import Tenant as Tenant
+from .models.timezone import Timezone as Timezone
+from .models.user import User as User
+from .routes.countries.routes import router as countries_router
+from .routes.tenants.locations.routes import router as locations_router
+from .routes.tenants.memberships.routes import router as memberships_router
+from .routes.tenants.routes import router as tenants_router
+from .routes.timezones.routes import router as timezones_router
 
 router = APIRouter()
 router.include_router(countries_router)

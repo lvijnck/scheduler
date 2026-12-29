@@ -10,9 +10,9 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, flush, one_or_404, ordered, require_ref, save
 
-from ..scopes import TenantScope, tenant_scope
-from ..user.model import User
-from .model import Membership
+from ....models.membership import Membership
+from ....models.user import User
+from ....scopes import TenantScope, tenant_scope
 from .schemas import MembershipCreate, MembershipRead, MembershipUpdate
 
 router = APIRouter(prefix="/tenants/{tenant_id}/memberships", tags=["memberships"])

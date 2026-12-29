@@ -60,6 +60,7 @@ MISTAKES = [
     ("        access: [user]\n        fields: [name]\n        also_create:\n"
      "          - model: TeamMember", "        access: [guest]\n        fields: [name]\n"
      "        also_create:\n          - model: TeamMember", "not possible for guests"),
+    ("  items:\n    model", "  routes:\n    model", "'routes' is reserved for a generated file"),
     ("  Team:\n", "  User:\n", "duplicate key"),
     ("max_size: 250", "max_size: 199", "'size' is larger than 'max_size'"),
     ("size: 200,", "size: 0,", "list.paging.size"),
