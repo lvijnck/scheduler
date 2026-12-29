@@ -7,7 +7,7 @@ from fastapi import Depends, HTTPException
 from fastendpoints.auth import Claims
 from fastendpoints.runtime import Database, find_or_create_user, text_claim
 
-from .user.model import User
+from .models.user import User
 
 
 async def current_user(claims: Claims, db: Database) -> User:

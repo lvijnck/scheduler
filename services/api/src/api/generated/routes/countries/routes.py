@@ -9,21 +9,21 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, ordered
 
-from .model import Timezone
-from .schemas import TimezoneRead
+from ...models.country import Country
+from .schemas import CountryRead
 
-router = APIRouter(prefix="/timezones", tags=["timezones"])
+router = APIRouter(prefix="/countries", tags=["countries"])
 
 
 class ListParams(Params):
     size: int = Query(250, ge=1, le=250)
 
 
-@router.get("", response_model=Page[TimezoneRead])
-async def list_timezones(
+@router.get("", response_model=Page[CountryRead])
+async def list_countries(
     db: Database,
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
-) -> Page[TimezoneRead]:
-    query = select(Timezone)
-    return await apaginate(db, ordered(query, Timezone, sort), params)
+) -> Page[CountryRead]:
+    query = select(Country)
+    return await apaginate(db, ordered(query, Country, sort), params)

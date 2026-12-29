@@ -11,10 +11,10 @@ from sqlmodel import select
 from fastendpoints import types
 from fastendpoints.runtime import Database, one_or_404, ordered, require_ref, save
 
-from ..country.model import Country
-from ..scopes import TenantScope, tenant_scope
-from ..timezone.model import Timezone
-from .model import Location
+from ....models.country import Country
+from ....models.location import Location
+from ....models.timezone import Timezone
+from ....scopes import TenantScope, tenant_scope
 from .schemas import LocationCreate, LocationRead, LocationUpdate
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations", tags=["locations"])

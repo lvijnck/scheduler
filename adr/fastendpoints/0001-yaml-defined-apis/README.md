@@ -29,9 +29,9 @@ We want to declare that work once and generate the rest.
 
 **Non-goals for the first version**
 
-- Custom logic in generated endpoints: checks, handlers and background jobs
+- Custom logic in generated endpoints, except one function before a new row is saved (`before_save`)
 - Conditions, arithmetic, loops or templates in YAML
-- Joins and computed fields
+- Computed fields, and joins other than `relations`
 - A PyPI release
 
 ## Decision
@@ -113,7 +113,7 @@ To generate from the workspace root, run `uv run --directory services/api fasten
 
 ### 3. Generated layout
 
-Each model gets its own directory:
+Models and routes get separate directories. Models are flat; routes are nested like their paths:
 
 ```text
 services/api/
@@ -128,19 +128,21 @@ services/api/
       base.py               shared columns: id, created_at, last_updated_at
       auth.py               the signed-in user as a dependency
       scopes.py             scope objects and their dependencies
-      tenant/
-        model.py            SQLModel class
-      project/
-        model.py            SQLModel class
-        schemas.py          ProjectCreate, ProjectUpdate, ProjectRead
-        routes.py           the endpoints
-      task/
-        model.py
-        schemas.py
-        routes.py
+      models/
+        tenant.py           SQLModel class
+        project.py
+        task.py
+      routes/
+        tenants/
+          projects/
+            routes.py       the endpoints
+            schemas.py      ProjectCreate, ProjectUpdate, ProjectRead
+          tasks/
+            routes.py
+            schemas.py
 ```
 
-A model without a resource, such as `tenant` here, only gets `model.py`. In the first version a model has at most one resource.
+A model without a resource, such as `Tenant` here, only gets a file in `models`. In the first version a model has at most one resource.
 
 ### 4. Models
 
@@ -173,7 +175,7 @@ models:
       - [project, title]
 ```
 
-- **Types:** `string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `timezone` (an IANA name such as `Europe/Amsterdam`), `enum` and `json`.
+- **Types:** `string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `timezone` (an IANA name such as `Europe/Amsterdam`), `enum` and `json`.
 - **References:** `project: { ref: Project }` creates an indexed `project_id` column with a foreign key. `on_delete` is `restrict` by default.
 - **Automatic fields:** every model gets `id` (UUID), `created_at` and `last_updated_at`. Clients cannot set them.
 - **Hidden fields:** `hidden: true` leaves a field out of every response.
@@ -284,7 +286,7 @@ class TenantScope:
 Every generated endpoint in the scope receives the full object and filters by it:
 
 ```python
-# generated/project/routes.py
+# generated/routes/tenants/projects/routes.py
 @router.get("/tenants/{tenant_id}/projects/{project_id}", response_model=ProjectRead)
 async def get_project(
     project_id: UUID,
@@ -346,7 +348,10 @@ Every operation must state its `access`: the roles that may use it. There is no 
 For example, visitors could submit a request without an account, while only staff can read them:
 
 ```yaml
-create: { access: [guest], fields: [name, message] }
+create:
+  access: [guest]
+  rate_limit: { requests: 10, seconds: 3600 }
+  fields: [name, message]
 list: { access: [owner] }
 ```
 
@@ -357,7 +362,7 @@ With `scope: none` there is no membership, so only the built-in roles are possib
 Two things to know about operations for guests:
 
 - A `get` or `list` for guests shows all of that tenant's rows in the resource, with the same fields staff see, except hidden ones.
-- Rate limiting and spam protection are not part of this library. A `create` for guests needs them in front of the app.
+- A `create`, `update` or `delete` for guests must have a `rate_limit`. It counts per IP address in the memory of each process. Other spam protection is not part of this library.
 
 > [!IMPORTANT]
 > The scope is the only row filter in the first version. "Only my own rows" is not supported yet, so signed-in customers cannot be limited to their own records by YAML alone.
@@ -411,6 +416,7 @@ Errors use FastAPI's standard format, `{ "detail": ... }`:
 | 404    | Unknown row, or a row or tenant the user has no access to                |
 | 409    | A database constraint failed, such as a duplicate                        |
 | 422    | Invalid input, or a reference to a row that does not exist in this scope |
+| 429    | More requests than the `rate_limit` allows                               |
 | 500    | Unexpected error, with details only in the log                           |
 
 **Audit:** each create, update and delete records the user if there is one, plus the resource, operation, row and changed fields, in `audit_log`. Values of hidden fields are not stored. This table belongs to the library and is the only one not defined in YAML. Refused requests go to the application log.
@@ -490,7 +496,7 @@ The library's tests generate a sample API and run it against real Postgres:
 2. Sign-in, scopes and access
 3. Generated schemas and routes for the five operations, and paging
 4. First use in `services/api`
-5. References between two models in the same scope, with foreign keys that include the tenant. Until then the generator refuses them
+5. References between two models in the same scope, with foreign keys that include the tenant, and the options for the [booking system](../../api/0001-booking-system/README.md): `parent`, `relations`, `rate_limit`, `before_save` and `time`
 6. Audit
 
 Custom logic, including checks, handlers, jobs and row locking, follows in a separate ADR.

@@ -35,6 +35,28 @@ models:
       due_at: { type: datetime, optional: true }
       zone: { type: timezone, optional: true }
       secret: { type: string, optional: true, hidden: true }
+    relations:
+      tags: { model: Tag, through: ItemTag }
+  Tag:
+    table: tags
+    fields:
+      team: { ref: Team }
+      name: { type: string }
+  ItemTag:
+    table: item_tags
+    fields:
+      team: { ref: Team }
+      item: { ref: Item, on_delete: cascade }
+      tag: { ref: Tag }
+    unique: [[item, tag]]
+  Visit:
+    table: visits
+    fields:
+      team: { ref: Team }
+      item: { ref: Item, on_delete: cascade }
+      tag: { ref: Tag, optional: true }
+      starts: { type: time }
+      summary: { type: string } # filled by before_save
   Launch:
     table: launches
     fields:
@@ -90,6 +112,7 @@ resources:
     operations:
       create:
         access: [guest]
+        rate_limit: { requests: 100000, seconds: 3600 }
         fields:
           [
             title,
@@ -112,6 +135,30 @@ resources:
           filters: [status, country, urgent],
           sort: [count, created_at],
         }
+      delete: { access: [boss] }
+  tags:
+    model: Tag
+    scope: team
+    operations:
+      create: { access: [boss], fields: [name] }
+  item_tags:
+    model: ItemTag
+    scope: team
+    operations:
+      create: { access: [boss], fields: [item, tag] }
+  visits:
+    model: Visit
+    scope: team
+    parent: item
+    operations:
+      create:
+        access: [guest]
+        rate_limit: { requests: 3, seconds: 86400 }
+        fields: [tag, starts]
+        before_save: sample_hooks:summarise
+      update: { access: [boss], fields: [tag, starts] }
+      get: { access: [boss] }
+      list: { access: [boss], filters: [tag] }
       delete: { access: [boss] }
   launches:
     model: Launch
