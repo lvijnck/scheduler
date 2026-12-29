@@ -17,7 +17,6 @@ import { cn } from "@/lib/utils";
 import { book, type Result } from "./actions";
 import { ColorPicker } from "./color-picker";
 import { Dropdown } from "./dropdown";
-import styles from "./floor.module.css";
 import { OptionGroup } from "./option-group";
 import { startTimes, type OpeningHours } from "./start-times";
 
@@ -176,10 +175,7 @@ export function BookingForm({
       data-color={color}
       className="relative min-h-svh bg-background text-foreground transition-colors duration-500"
     >
-      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-5 px-[max(5vw,20px)] py-3 lg:py-5">
-        <p className="flex min-h-12 items-center text-2xl font-medium tracking-[-0.045em] lg:min-h-14 lg:text-[1.75rem]">
-          {location.name}
-        </p>
+      <header className="absolute inset-x-0 top-0 z-10 flex justify-end px-[max(5vw,20px)] py-3 lg:py-5">
         <div className="flex items-center gap-4">
           <nav aria-label={t.language} className="flex gap-4">
             {LANGUAGES.map((language) => (
@@ -198,25 +194,10 @@ export function BookingForm({
         </div>
       </header>
 
-      <main className="grid lg:h-svh lg:grid-cols-[minmax(0,1fr)_max(440px,36vw)]">
-        <div
-          className={cn(
-            styles.scene,
-            "relative isolate h-44 overflow-hidden lg:h-svh",
-          )}
-        >
-          <div className={styles.floor} aria-hidden="true" />
-          <p className="absolute bottom-2.5 left-[max(5vw,20px)] leading-snug lg:bottom-8 lg:text-[1.0625rem]">
-            <strong className="block font-medium">
-              {activity.name}, {duration}
-            </strong>
-            {when}
-          </p>
-        </div>
-
+      <main className="pt-20 lg:pt-24">
         <div
           ref={panel}
-          className="relative z-1 mx-3 mt-4 mb-9 flex flex-col rounded-lg bg-panel px-5 py-6 transition-colors duration-500 lg:mt-24 lg:mr-[max(5vw,20px)] lg:mb-7 lg:ml-0 lg:max-h-[calc(100svh-124px)] lg:self-start lg:p-8"
+          className="mx-3 mb-9 flex flex-col rounded-lg bg-panel px-5 py-6 transition-colors duration-500 lg:mr-[max(5vw,20px)] lg:mb-7 lg:ml-auto lg:max-h-[calc(100svh-124px)] lg:w-[calc(max(440px,36vw)-max(5vw,20px))] lg:p-8"
         >
           {result.status === "booked" ? (
             <div className="grid gap-6" role="status">
