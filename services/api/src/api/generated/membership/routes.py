@@ -31,12 +31,16 @@ async def create_membership(
     return row
 
 
+class ListParams(Params):
+    size: int = Query(50, ge=1, le=100)
+
+
 @router.get("", response_model=Page[MembershipRead])
 async def list_memberships(
-    scope: Annotated[TenantScope, Depends(tenant_scope(["admin", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
-    params: Annotated[Params, Depends()],
-    role: Literal['admin', 'owner', 'staff'] | None = None,
+    params: Annotated[ListParams, Depends()],
+    role: Literal['manager', 'owner', 'staff'] | None = None,
     sort: Annotated[Literal["created_at", "-created_at"], Query()] = "created_at",
 ) -> Page[MembershipRead]:
     query = select(Membership).where(Membership.tenant_id == scope.tenant.id)

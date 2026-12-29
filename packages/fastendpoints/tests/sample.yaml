@@ -4,6 +4,7 @@ models:
     fields:
       subject: { type: string, unique: true, hidden: true }
       email: { type: string, optional: true }
+      is_admin: { type: boolean, default: false }
   Team:
     table: teams
     fields:
@@ -45,7 +46,7 @@ models:
       code: { type: string, unique: true }
 
 auth:
-  user: { model: User, claims: { subject: sub, email: email } }
+  user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
 
 scopes:
   team:
@@ -59,41 +60,67 @@ resources:
     scope: team
     operations:
       create:
-        access: authenticated
+        access: [user]
         fields: [name]
         also_create:
           - model: TeamMember
             set: { user: $user, team: $created, role: boss }
-      get: { access: authenticated }
-      list: { access: authenticated }
+      get: { access: [user] }
+      list: { access: [user] }
       delete: { access: [boss] }
   countries:
     model: Country
     scope: none
     operations:
-      create: { access: authenticated, fields: [name] }
-      list: { access: public, sort: [name] }
-      delete: { access: authenticated }
+      create: { access: [user], fields: [name] }
+      list:
+        { access: [guest], sort: [name], paging: { size: 200, max_size: 250 } }
+      update: { access: [admin], fields: [name] }
+      delete: { access: [user] }
+  members:
+    model: TeamMember
+    scope: team
+    operations:
+      create: { access: [boss], fields: [user, role] }
+      list: { access: [boss, helper] }
+      delete: { access: [boss] }
   items:
     model: Item
     scope: team
     operations:
       create:
-        access: public
+        access: [guest]
         fields:
-          [title, status, count, price, ratio, urgent, day, due_at, zone, secret, country]
+          [
+            title,
+            status,
+            count,
+            price,
+            ratio,
+            urgent,
+            day,
+            due_at,
+            zone,
+            secret,
+            country,
+          ]
       update: { access: [boss], fields: [title, count, price, secret, country] }
       get: { access: [boss, helper] }
-      list: { access: [boss], filters: [status, country, urgent], sort: [count, created_at] }
+      list:
+        {
+          access: [boss],
+          filters: [status, country, urgent],
+          sort: [count, created_at],
+        }
       delete: { access: [boss] }
   launches:
     model: Launch
     scope: none
     operations:
       create:
-        access: authenticated
+        access: [user]
         fields: [name]
         also_create:
           - model: LaunchSlot
             set: { launch: $created, code: only-one }
-      list: { access: public }
+      list: { access: [guest] }

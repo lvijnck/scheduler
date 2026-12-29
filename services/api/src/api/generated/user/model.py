@@ -8,4 +8,5 @@ from ..base import Base
 class User(Base, table=True):
     __tablename__ = "users"
     email: str | None = None
+    is_admin: bool = False
     subject: str = Field(unique=True)

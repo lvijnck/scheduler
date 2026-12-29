@@ -14,11 +14,11 @@ class Location(Base, table=True):
     )
 
     city: str
-    country: str
+    country_id: UUID = Field(foreign_key="countries.id", index=True, ondelete="RESTRICT")
     latitude: float | None = None
     longitude: float | None = None
     name: str
     postal_code: str
     street: str
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
-    timezone: str
+    timezone_id: UUID = Field(foreign_key="timezones.id", index=True, ondelete="RESTRICT")

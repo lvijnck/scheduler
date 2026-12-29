@@ -1,9 +1,17 @@
+# Who may do what is set per operation with `access`, a list of roles:
+#   guest   everyone, also without an account
+#   user    anyone who is signed in, with or without a role in the tenant
+#   admin   platform admins only. They may also do everything that needs any other role.
+#   owner, manager, staff   the user's role in the tenant from the path (see Membership)
+
 models:
   User:
     table: users
     fields:
       subject: { type: string, unique: true, hidden: true }
       email: { type: string, optional: true }
+      # Platform admin. Can only be set in the database.
+      is_admin: { type: boolean, default: false }
 
   Tenant:
     table: tenants
@@ -15,9 +23,22 @@ models:
     fields:
       user: { ref: User }
       tenant: { ref: Tenant }
-      role: { type: enum, values: [owner, admin, staff] }
+      role: { type: enum, values: [owner, manager, staff] }
     unique:
       - [user, tenant]
+
+  # Filled by a migration.
+  Country:
+    table: countries
+    fields:
+      code: { type: string, pattern: "^[A-Z]{2}$", unique: true }
+      name: { type: string, min_length: 1 }
+
+  # Filled by a migration, with the timezones of EU countries.
+  Timezone:
+    table: timezones
+    fields:
+      name: { type: timezone, unique: true }
 
   Location:
     table: locations
@@ -27,15 +48,15 @@ models:
       street: { type: string, min_length: 1 }
       postal_code: { type: string, min_length: 1 }
       city: { type: string, min_length: 1 }
-      country: { type: string, pattern: "^[A-Z]{2}$" }
-      timezone: { type: timezone }
+      country: { ref: Country }
+      timezone: { ref: Timezone }
       latitude: { type: float, optional: true, ge: -90, le: 90 }
       longitude: { type: float, optional: true, ge: -180, le: 180 }
     unique:
       - [tenant, name]
 
 auth:
-  user: { model: User, claims: { subject: sub, email: email } }
+  user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
 
 scopes:
   tenant:
@@ -49,14 +70,14 @@ resources:
     scope: tenant
     operations:
       create:
-        access: authenticated
+        access: [user]
         fields: [name]
         also_create:
           - model: Membership
             set: { user: $user, tenant: $created, role: owner }
       update: { access: [owner], fields: [name] }
-      get: { access: [owner, admin, staff] }
-      list: { access: authenticated, sort: [name] }
+      get: { access: [owner, manager, staff] }
+      list: { access: [user], sort: [name] }
 
   memberships:
     model: Membership
@@ -65,17 +86,53 @@ resources:
       create: { access: [owner], fields: [user, role] }
       update: { access: [owner], fields: [role] }
       delete: { access: [owner] }
-      list: { access: [owner, admin], filters: [role], sort: [created_at] }
+      list: { access: [owner, manager], filters: [role], sort: [created_at] }
+
+  countries:
+    model: Country
+    scope: none
+    operations:
+      list:
+        { access: [guest], sort: [name], paging: { size: 250, max_size: 250 } }
+
+  timezones:
+    model: Timezone
+    scope: none
+    operations:
+      list:
+        access: [guest]
+        sort: [name]
+        paging: { size: 250, max_size: 250 }
 
   locations:
     model: Location
     scope: tenant
     operations:
       create:
-        access: [owner, admin]
-        fields: [name, street, postal_code, city, country, timezone, latitude, longitude]
+        access: [owner, manager]
+        fields:
+          [
+            name,
+            street,
+            postal_code,
+            city,
+            country,
+            timezone,
+            latitude,
+            longitude,
+          ]
       update:
-        access: [owner, admin]
-        fields: [name, street, postal_code, city, country, timezone, latitude, longitude]
-      get: { access: public }
-      list: { access: public, filters: [city, country], sort: [name] }
+        access: [owner, manager]
+        fields:
+          [
+            name,
+            street,
+            postal_code,
+            city,
+            country,
+            timezone,
+            latitude,
+            longitude,
+          ]
+      get: { access: [guest] }
+      list: { access: [guest], filters: [city, country], sort: [name] }

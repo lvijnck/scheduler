@@ -6,12 +6,14 @@ import sys
 import time
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -38,10 +40,24 @@ def client(new_database, issuer, tmp_path_factory) -> Iterator[TestClient]:
             await connection.run_sync(package.metadata.create_all)
 
     asyncio.run(create_tables())
+
+    def make_admin(headers: dict[str, str]) -> None:
+        async def run() -> None:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("UPDATE users SET is_admin = true WHERE email = :email"),
+                    {"email": "admin@example.com"},
+                )
+
+        client.get("/teams", headers=headers)  # creates the user
+        asyncio.run(run())
+
     app = FastAPI()
     FastEndpoints(engine, OIDCAuth(issuer.url, issuer.audience)).install(app)
     app.include_router(package.router)
-    yield TestClient(app)
+    client = TestClient(app)
+    client.make_admin = make_admin
+    yield client
 
 
 @pytest.fixture
@@ -147,6 +163,18 @@ def test_list_pages_filters_and_sorts(client, items, boss) -> None:
     assert client.get(items, params={"size": 101}, headers=boss).status_code == 422
 
 
+def test_page_size_is_set_in_the_yaml(client, boss) -> None:
+    for i in range(101):  # more than fits on a page by default
+        name = {"name": f"Paged {i:03}"}
+        assert client.post("/countries", json=name, headers=boss).status_code == 201
+    page = client.get("/countries").json()
+    assert page["size"] == 200 and page["pages"] == 1
+    assert len(page["items"]) == page["total"] >= 101
+    assert client.get("/countries", params={"size": 2, "page": 2}).json()["page"] == 2
+    assert client.get("/countries", params={"size": 250}).status_code == 200
+    assert client.get("/countries", params={"size": 251}).status_code == 422
+
+
 def test_references_and_conflicts(client, items, boss) -> None:
     name = {"name": f"Country {uuid.uuid4()}"}
     country = client.post("/countries", json=name, headers=boss).json()
@@ -165,11 +193,80 @@ def test_also_create_is_all_or_nothing(client, boss) -> None:
     assert [i["name"] for i in client.get("/launches").json()["items"]] == ["first"]
 
 
-def test_authenticated_does_not_need_membership(client, items, issuer) -> None:
+def test_user_role_does_not_need_membership(client, items, issuer) -> None:
     team = items.removesuffix("/items")
     assert client.get(team, headers=issuer.headers("stranger")).status_code == 200
     assert client.get(team).status_code == 401
     assert client.get(items, headers=issuer.headers("stranger")).status_code == 404
+
+
+def test_platform_admin_can_do_everything(client, items, boss, issuer) -> None:
+    admin = issuer.headers("platform-admin", email="admin@example.com")
+    team = items.removesuffix("/items")
+    assert client.get(items, headers=admin).status_code == 404
+    client.make_admin(admin)
+
+    item = client.post(items, json={"title": "Paint"}).json()
+    assert client.get(items, headers=admin).json()["total"] == 1
+    url = f"{items}/{item['id']}"
+    assert client.patch(url, json={"count": 9}, headers=admin).status_code == 200
+    teams = client.get("/teams", params={"size": 100}, headers=admin).json()["items"]
+    assert team.split("/")[-1] in [t["id"] for t in teams]
+
+    name = {"name": f"Country {uuid.uuid4()}"}
+    country = client.post("/countries", json=name, headers=boss).json()["id"]
+    renamed = {"name": f"Country {uuid.uuid4()}"}
+    for headers, status in (({}, 401), (boss, 403), (admin, 200)):
+        response = client.patch(f"/countries/{country}", json=renamed, headers=headers)
+        assert response.status_code == status
+
+
+def test_roles_come_from_the_membership(client, items, boss, issuer) -> None:
+    team, helper = items.removesuffix("/items"), issuer.headers(f"helper-{uuid.uuid4()}")
+    # The helper owns another team, so this also shows that a role only counts in its own team.
+    own = client.post("/teams", json={"name": "Own"}, headers=helper).json()["id"]
+    helper_id = client.get(f"/teams/{own}/members", headers=helper).json()["items"][0]["user_id"]
+    url = f"{items}/{client.post(items, json={'title': 'Paint'}).json()['id']}"
+
+    assert client.get(url, headers=helper).status_code == 404
+    body = {"user_id": helper_id, "role": "helper"}
+    member = client.post(f"{team}/members", json=body, headers=boss)
+    assert member.status_code == 201
+    assert client.post(f"{team}/members", json=body, headers=boss).status_code == 409
+    assert client.get(url, headers=helper).status_code == 200
+    assert client.patch(url, json={"count": 2}, headers=helper).status_code == 403
+    assert client.delete(url, headers=helper).status_code == 403
+    client.delete(f"{team}/members/{member.json()['id']}", headers=boss)
+    assert client.get(url, headers=helper).status_code == 404
+
+
+def test_scopes_are_isolated(client, items, boss, issuer) -> None:
+    other_boss = issuer.headers(f"other-{uuid.uuid4()}")
+    other = client.post("/teams", json={"name": "B"}, headers=other_boss).json()["id"]
+    row = client.post(f"/teams/{other}/items", json={"title": "Theirs"}).json()["id"]
+    # Through the other team's path, and the other team's row through my own path.
+    for url in (f"/teams/{other}/items/{row}", f"{items}/{row}"):
+        for method, body in (("GET", None), ("PATCH", {"count": 9}), ("DELETE", None)):
+            response = client.request(method, url, json=body, headers=boss)
+            assert response.status_code == 404, (method, url, response.text)
+    assert client.get(items, headers=boss).json()["total"] == 0
+    assert client.get(f"/teams/{other}/items", headers=other_boss).json()["total"] == 1
+    moved = {"title": "Moved", "team_id": other}
+    assert client.post(items, json=moved, headers=boss).status_code == 422
+
+
+def test_scope_list_shows_only_own_scopes(client, items, boss, issuer) -> None:
+    client.post("/teams", json={"name": "B"}, headers=issuer.headers(f"other-{uuid.uuid4()}"))
+    listed = client.get("/teams", headers=boss).json()["items"]
+    assert [f"/teams/{t['id']}/items" for t in listed] == [items]
+    assert client.get("/teams").status_code == 401
+
+
+def test_parallel_first_requests_create_one_user(client, issuer) -> None:
+    headers = issuer.headers(f"parallel-{uuid.uuid4()}")
+    with ThreadPoolExecutor(8) as pool:
+        responses = list(pool.map(lambda _: client.get("/teams", headers=headers), range(8)))
+    assert [r.status_code for r in responses] == [200] * 8
 
 
 def test_access_is_checked_before_the_body(client, issuer) -> None:

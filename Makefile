@@ -1,7 +1,7 @@
 # Run `make` to list all commands.
 
 .DEFAULT_GOAL := help
-.PHONY: up down reset logs ps token psql generate migration migrate install test lint format help
+.PHONY: up down reset logs ps token admin psql generate migration migrate install test lint format help
 
 ##@ Run the scheduler
 
@@ -23,12 +23,16 @@ ps: ## Show what is running
 
 ##@ Try it out
 
-token: ## Print an access token; choose a user with as=owner|admin|staff|visitor
+token: ## Print an access token; choose a user with as=owner|manager|staff|visitor|admin
 	@response=$$(curl --silent --fail http://localhost:8180/realms/scheduler/protocol/openid-connect/token \
 		-d grant_type=password -d client_id=scheduler-cli \
 		-d username=$(or $(as),owner)@example.com -d password=password) \
 		|| { echo "No token: is the scheduler running, and does this user exist?" >&2; exit 1; }; \
 	echo "$$response" | sed -E 's/.*"access_token":"([^"]+)".*/\1/'
+
+admin: ## Make a test user platform admin, after they used the API once: make admin as=owner
+	docker compose -f deploy/docker-compose.yml exec db psql -U scheduler \
+		-c "UPDATE users SET is_admin = true WHERE email = '$(or $(as),admin)@example.com'"
 
 psql: ## Open a database shell
 	docker compose -f deploy/docker-compose.yml exec db psql -U scheduler
@@ -40,7 +44,7 @@ generate: ## Regenerate the code after editing services/api/api.yaml
 
 migration: ## Create a migration from model changes, needs `make up` first: make migration m="add phone"
 	@test -n "$(m)" || { echo 'Describe the change: make migration m="add phone"'; exit 1; }
-	DATABASE_URL=postgresql+asyncpg://scheduler:scheduler@localhost:5432/scheduler \
+	DATABASE_URL=postgresql+asyncpg://scheduler:$${DB_PASSWORD:-scheduler}@localhost:5432/scheduler \
 		uv run --directory services/api alembic revision --autogenerate -m "$(m)"
 
 migrate: ## Apply new migrations to the local database

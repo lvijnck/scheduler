@@ -31,20 +31,26 @@ async def create_tenant(
     return row
 
 
+class ListParams(Params):
+    size: int = Query(50, ge=1, le=100)
+
+
 @router.get("", response_model=Page[TenantRead])
 async def list_tenants(
     user: CurrentUser,
     db: Database,
-    params: Annotated[Params, Depends()],
+    params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
 ) -> Page[TenantRead]:
-    query = select(Tenant).join(Membership, Membership.tenant_id == Tenant.id).where(Membership.user_id == user.id)
+    query = select(Tenant)
+    if not user.is_admin:
+        query = query.join(Membership, Membership.tenant_id == Tenant.id).where(Membership.user_id == user.id)
     return await apaginate(db, ordered(query, Tenant, sort), params)
 
 
 @router.get("/{tenant_id}", response_model=TenantRead)
 async def get_tenant(
-    scope: Annotated[TenantScope, Depends(tenant_scope(["admin", "owner", "staff"]))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
 ) -> Tenant:
     row = scope.tenant
     return row

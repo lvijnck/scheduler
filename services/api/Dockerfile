@@ -2,6 +2,12 @@
 #   docker build -f services/api/Dockerfile .
 FROM python:3.12-slim
 
+# curl is for the health check in docker-compose.yml.
+# hadolint ignore=DL3008
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NO_DEV=1 UV_PYTHON_DOWNLOADS=never \
     PATH=/app/.venv/bin:$PATH

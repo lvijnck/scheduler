@@ -9,9 +9,11 @@ from fastapi_pagination.ext.sqlmodel import apaginate
 from sqlmodel import select
 
 from fastendpoints import types
-from fastendpoints.runtime import Database, one_or_404, ordered, save
+from fastendpoints.runtime import Database, one_or_404, ordered, require_ref, save
 
+from ..country.model import Country
 from ..scopes import TenantScope, tenant_scope
+from ..timezone.model import Timezone
 from .model import Location
 from .schemas import LocationCreate, LocationRead, LocationUpdate
 
@@ -22,35 +24,41 @@ router = APIRouter(prefix="/tenants/{tenant_id}/locations", tags=["locations"])
 async def create_location(
     body: LocationCreate,
     db: Database,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["admin", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
 ) -> Location:
+    await require_ref(db, Country, body.country_id, "country_id")
+    await require_ref(db, Timezone, body.timezone_id, "timezone_id")
     row = Location(**body.model_dump(), tenant_id=scope.tenant.id)
     await save(db, row)
     await db.commit()
     return row
 
 
+class ListParams(Params):
+    size: int = Query(50, ge=1, le=100)
+
+
 @router.get("", response_model=Page[LocationRead])
 async def list_locations(
-    scope: Annotated[TenantScope, Depends(tenant_scope("public"))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
     db: Database,
-    params: Annotated[Params, Depends()],
+    params: Annotated[ListParams, Depends()],
     city: types.Text | None = None,
-    country: types.Text | None = None,
+    country_id: UUID | None = None,
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
 ) -> Page[LocationRead]:
     query = select(Location).where(Location.tenant_id == scope.tenant.id)
     if city is not None:
         query = query.where(Location.city == city)
-    if country is not None:
-        query = query.where(Location.country == country)
+    if country_id is not None:
+        query = query.where(Location.country_id == country_id)
     return await apaginate(db, ordered(query, Location, sort), params)
 
 
 @router.get("/{location_id}", response_model=LocationRead)
 async def get_location(
     location_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope("public"))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
     db: Database,
 ) -> Location:
     query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id)
@@ -62,11 +70,15 @@ async def get_location(
 async def update_location(
     location_id: UUID,
     body: LocationUpdate,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["admin", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> Location:
     query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id).with_for_update()
     row = await one_or_404(db, query)
+    if "country_id" in body.model_fields_set:
+        await require_ref(db, Country, body.country_id, "country_id")
+    if "timezone_id" in body.model_fields_set:
+        await require_ref(db, Timezone, body.timezone_id, "timezone_id")
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)
     await save(db, row)

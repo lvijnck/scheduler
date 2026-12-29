@@ -43,6 +43,22 @@
       ]
     },
     {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "username": "manager@example.com",
+      "email": "manager@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Manager",
+      "lastName": "Example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "id": "00000000-0000-4000-8000-000000000002",
       "username": "admin@example.com",
       "email": "admin@example.com",

@@ -1,10 +1,11 @@
 """Turn a validated spec into Python source files."""
 
 import re
-from pprint import pformat
 from typing import Any
 
 from fastendpoints.spec import (
+    ADMIN,
+    GUEST,
     FieldSpec,
     ModelSpec,
     ResourceSpec,
@@ -174,10 +175,22 @@ def _auth(spec: Spec) -> str:
         for field, claim in sorted(user.claims.items())
         if field != subject
     )
+    admin = ""
+    if user.admin:
+        admin = f"""
+
+async def current_admin(user: CurrentUser) -> {user.model}:
+    if not user.{user.admin}:
+        raise HTTPException(403, "Only platform admins may do this")
+    return user
+
+
+CurrentAdmin = Annotated[{user.model}, Depends(current_admin)]
+"""
     return f'''{HEADER}
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 
 from fastendpoints.auth import Claims
 from fastendpoints.runtime import Database, find_or_create_user, text_claim
@@ -194,7 +207,7 @@ async def current_user(claims: Claims, db: Database) -> {user.model}:
 
 
 CurrentUser = Annotated[{user.model}, Depends(current_user)]
-'''
+{admin}'''
 
 
 def _scope_class(name: str) -> str:
@@ -202,7 +215,8 @@ def _scope_class(name: str) -> str:
 
 
 def _scopes(spec: Spec) -> str:
-    user = spec.auth.user.model
+    user, admin = spec.auth.user.model, spec.auth.user.admin
+    not_admin = f" and not user.{admin}" if admin else ""
     imports = [(f".{snake(user)}.model", user)]
     parts = []
     for name, scope in sorted(spec.scopes.items()):
@@ -214,14 +228,14 @@ def _scopes(spec: Spec) -> str:
 @dataclass(frozen=True)
 class {cls}:
     {name}: {model}
-    user: {user} | None  # None on public endpoints
+    user: {user} | None  # None on endpoints for guests
     role: str | None  # None when the user is not a member
 
 
-def {name}_scope(access: Access) -> Callable[..., Awaitable[{cls}]]:
+def {name}_scope(access: list[str]) -> Callable[..., Awaitable[{cls}]]:
     """Dependency that loads the {name} in the path and checks the user's access to it."""
 
-    async def public({param}: UUID, db: Database) -> {cls}:
+    async def guest({param}: UUID, db: Database) -> {cls}:
         row = await one_or_404(db, select({model}).where({model}.id == {param}))
         return {cls}({name}=row, user=None, role=None)
 
@@ -238,19 +252,18 @@ def {name}_scope(access: Access) -> Callable[..., Awaitable[{cls}]]:
             .where({model}.id == {param})
         )
         row, role = await one_or_404(db, query)
-        if access != "authenticated":
+        if "user" not in access{not_admin}:
             if role is None:
                 not_found()  # do not reveal that it exists
             if role not in access:
                 raise HTTPException(403, "Your role does not allow this")
         return {cls}({name}=row, user=user, role=role)
 
-    return public if access == "public" else signed_in
+    return guest if "guest" in access else signed_in
 ''')
     return f"""{HEADER}
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -259,9 +272,7 @@ from sqlmodel import and_, select
 from fastendpoints.runtime import Database, not_found, one_or_404
 
 from .auth import CurrentUser
-{_imports(imports)}
-Access = Literal["public", "authenticated"] | list[str]
-{"".join(parts)}"""
+{_imports(imports)}{"".join(parts)}"""
 
 
 def _schema_type(field: FieldSpec, *, rules: bool = True) -> str:
@@ -342,7 +353,7 @@ class _Routes:
         self.param = f"{self.scope if self.own else self.item}_id"
         self.imports = [(".model", self.model)]
         if spec.auth:
-            self.imports.append(("..auth", "CurrentUser"))
+            self.imports.append(("..auth", "CurrentAdmin, CurrentUser"))
         if self.scope:
             self.imports.append(("..scopes", f"{_scope_class(self.scope)}, {self.scope}_scope"))
 
@@ -375,11 +386,12 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
     def access(self, op: Any, *, scoped: bool = True) -> list[str]:
         """The parameters that check access, before anything else runs."""
         if self.scope and scoped:
-            access = op.access if isinstance(op.access, str) else sorted(op.access)
-            value = pformat(access).replace("'", '"')
-            dependency = f"Depends({self.scope}_scope({value}))"
+            roles = ", ".join(map(_quoted, sorted(op.access)))
+            dependency = f"Depends({self.scope}_scope([{roles}]))"
             return [f"scope: Annotated[{_scope_class(self.scope)}, {dependency}]"]
-        return [] if op.access == "public" else ["user: CurrentUser"]
+        if GUEST in op.access:
+            return []
+        return ["user: CurrentAdmin" if ADMIN in op.access else "user: CurrentUser"]
 
     def function(self, decorator: str, name: str, params: list[str], returns: str, body: str):
         arguments = "".join(f"    {p},\n" for p in params)
@@ -447,7 +459,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         params = [
             *self.access(op, scoped=not self.own),
             "db: Database",
-            "params: Annotated[Params, Depends()]",
+            "params: Annotated[ListParams, Depends()]",
         ]
         filters = ""
         for name in sorted(op.filters):
@@ -462,22 +474,28 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             names = [column(n, self.fields[n]) if n in self.fields else n for n in op.sort]
             choices = ", ".join(f'"{n}", "-{n}"' for n in names)
             params.append(f'sort: Annotated[Literal[{choices}], Query()] = "{names[0]}"')
-        query = f"select({self.model})"
+        query, only_own = f"select({self.model})", ""
         if self.own:
             member = self.spec.scopes[self.scope].membership
             self.imports.append((f"..{snake(member.model)}.model", member.model))
-            query += (
-                f".join({member.model}, {member.model}.{member.scope}_id == {self.model}.id)"
-                f".where({member.model}.{member.user}_id == user.id)"
+            admin = self.spec.auth.user.admin
+            only_own = (f"    if not user.{admin}:\n    " if admin else "") + (
+                f"    query = query.join({member.model}, "
+                f"{member.model}.{member.scope}_id == {self.model}.id)"
+                f".where({member.model}.{member.user}_id == user.id)\n"
             )
         elif self.scope:
             query += f".where({self.model}.{self.scope_column} == scope.{self.scope}.id)"
         sort = "sort" if op.sort else '"created_at"'
         body = (
-            f"    query = {query}\n{filters}"
+            f"    query = {query}\n{only_own}{filters}"
             f"    return await apaginate(db, ordered(query, {self.model}, {sort}), params)\n"
         )
-        return self.function(
+        paging = (
+            "\n\nclass ListParams(Params):\n"
+            f"    size: int = Query({op.paging.size}, ge=1, le={op.paging.max_size})\n"
+        )
+        return paging + self.function(
             f'get("", response_model=Page[{self.model}Read])',
             f"list_{self.name}", params, f"Page[{self.model}Read]", body,
         )  # fmt: skip

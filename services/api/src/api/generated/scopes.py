@@ -2,7 +2,6 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -15,20 +14,18 @@ from .membership.model import Membership
 from .tenant.model import Tenant
 from .user.model import User
 
-Access = Literal["public", "authenticated"] | list[str]
-
 
 @dataclass(frozen=True)
 class TenantScope:
     tenant: Tenant
-    user: User | None  # None on public endpoints
+    user: User | None  # None on endpoints for guests
     role: str | None  # None when the user is not a member
 
 
-def tenant_scope(access: Access) -> Callable[..., Awaitable[TenantScope]]:
+def tenant_scope(access: list[str]) -> Callable[..., Awaitable[TenantScope]]:
     """Dependency that loads the tenant in the path and checks the user's access to it."""
 
-    async def public(tenant_id: UUID, db: Database) -> TenantScope:
+    async def guest(tenant_id: UUID, db: Database) -> TenantScope:
         row = await one_or_404(db, select(Tenant).where(Tenant.id == tenant_id))
         return TenantScope(tenant=row, user=None, role=None)
 
@@ -45,11 +42,11 @@ def tenant_scope(access: Access) -> Callable[..., Awaitable[TenantScope]]:
             .where(Tenant.id == tenant_id)
         )
         row, role = await one_or_404(db, query)
-        if access != "authenticated":
+        if "user" not in access and not user.is_admin:
             if role is None:
                 not_found()  # do not reveal that it exists
             if role not in access:
                 raise HTTPException(403, "Your role does not allow this")
         return TenantScope(tenant=row, user=user, role=role)
 
-    return public if access == "public" else signed_in
+    return guest if "guest" in access else signed_in

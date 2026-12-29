@@ -26,6 +26,7 @@ app.include_router(router)
 class Me(BaseModel):
     id: UUID
     email: str | None
+    is_admin: bool
 
 
 @app.get("/health")
@@ -37,4 +38,4 @@ def health() -> dict[str, str]:
 @app.get("/me", tags=["users"])
 async def me(user: CurrentUser) -> Me:
     """The signed-in user."""
-    return Me(id=user.id, email=user.email)
+    return Me(id=user.id, email=user.email, is_admin=user.is_admin)

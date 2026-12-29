@@ -33,7 +33,8 @@ make down     # stop, and keep the database
 | Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
 | Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
 
-The ports are fixed in `deploy/docker-compose.yml`.
+The ports are fixed in `deploy/docker-compose.yml`. To use another database password, set `DB_PASSWORD`
+(letters and digits) before the first `make up`. Postgres only reads it when it creates the database.
 
 For hot reload, add the development file. Saved code changes then restart the API:
 
@@ -43,7 +44,7 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up 
 
 ### Try the API
 
-Keycloak has four test users: `owner`, `admin`, `staff` and `visitor`, all `@example.com` with
+Keycloak has five test users: `owner`, `manager`, `staff`, `visitor` and `admin`, all `@example.com` with
 password `password`. The names are only a suggestion: a user has no role until they create a tenant
 or an owner adds them to one.
 
@@ -52,6 +53,9 @@ TOKEN=$(make token)               # or: make token as=staff
 curl localhost:8000/me -H "Authorization: Bearer $TOKEN"
 curl localhost:8000/tenants -H "Authorization: Bearer $TOKEN" --json '{"name": "My gym"}'
 ```
+
+Platform admins can do everything in every tenant. The flag can only be set in the database. Let the
+user call the API once, then run `make admin`, or `make admin as=owner` for another test user.
 
 To use the token in `/docs`, choose **Authorize** and paste it. Tokens expire after a few minutes.
 

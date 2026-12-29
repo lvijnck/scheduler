@@ -44,7 +44,7 @@ We want to declare that work once and generate the rest.
 | Migrations    | Alembic, based on the generated models                                       |
 | Endpoints     | One concept, a resource, with `create`, `update`, `get`, `list` and `delete` |
 | Multi-tenancy | A scope declared in YAML, passed to endpoints as a dependency                |
-| Access        | Public, signed in, or a list of roles, stated per operation                  |
+| Access        | A list of roles per operation; `guest`, `user` and `admin` are built in      |
 | Sign-in       | External OpenID Connect provider                                             |
 | Roles         | Stored in our database                                                       |
 | Paging        | `fastapi-pagination`                                                         |
@@ -211,11 +211,11 @@ resources:
     model: Project
     scope: tenant
     operations:
-      create: { access: [admin], fields: [name, status, budget] }
-      update: { access: [admin], fields: [name, status, budget] }
-      get: { access: [admin, member] }
+      create: { access: [owner], fields: [name, status, budget] }
+      update: { access: [owner], fields: [name, status, budget] }
+      get: { access: [owner, member] }
       list:
-        { access: [admin, member], filters: [status], sort: [created_at, name] }
+        { access: [owner, member], filters: [status], sort: [created_at, name] }
 ```
 
 | Operation | Endpoint                                            | Success                  |
@@ -229,22 +229,22 @@ resources:
 - Only listed operations exist, and only listed `fields` can be written. Unknown fields are rejected.
 - Fields left out of a `PATCH` keep their value. Fields left out of a `POST` use their default.
 - Filters are equality only.
-- Lists use the request and response format of `fastapi-pagination`.
+- Lists use the request and response format of `fastapi-pagination`. `paging: { size: 250, max_size: 250 }` changes the default and largest page (50 and 100), for example to return all countries at once.
 
 #### Creating related rows
 
-A `create` can add more rows in the same transaction. For example, whoever creates a tenant becomes its first admin:
+A `create` can add more rows in the same transaction. For example, whoever creates a tenant becomes its owner:
 
 ```yaml
 create:
-  access: authenticated
+  access: [user]
   fields: [name]
   also_create:
     - model: Membership
-      set: { user: $user, tenant: $created, role: admin }
+      set: { user: $user, tenant: $created, role: owner }
 ```
 
-Values are literals, `$user` (the signed-in user) or `$created` (the new row). There are no conditions or loops; anything more is custom logic. `$user` is refused on public operations.
+Values are literals, `$user` (the signed-in user) or `$created` (the new row). There are no conditions or loops; anything more is custom logic. `$user` is refused on operations for guests.
 
 ### 6. Scopes and multi-tenancy
 
@@ -257,7 +257,7 @@ models:
     fields:
       user: { ref: User }
       tenant: { ref: Tenant }
-      role: { type: enum, values: [admin, member] }
+      role: { type: enum, values: [owner, member] }
     unique:
       - [user, tenant]
 
@@ -277,7 +277,7 @@ The scope becomes a typed object and a FastAPI dependency. The dependency reads 
 @dataclass(frozen=True)
 class TenantScope:
     tenant: Tenant
-    user: User | None      # None on public endpoints
+    user: User | None      # None on endpoints for guests
     role: str | None       # None when the user is not a member
 ```
 
@@ -289,7 +289,7 @@ Every generated endpoint in the scope receives the full object and filters by it
 async def get_project(
     project_id: UUID,
     db: Database,
-    scope: TenantScope = Depends(tenant_scope(access=["admin", "member"])),
+    scope: TenantScope = Depends(tenant_scope(access=["owner", "member"])),
 ) -> Project:
     query = select(Project).where(
         Project.tenant_id == scope.tenant.id,
@@ -332,29 +332,32 @@ A scope is first-class because it is a security boundary, but it is still generi
 
 Postgres row-level security could be added later as a second layer.
 
-### 7. Access: public, signed in, or by role
+### 7. Access: a list of roles
 
-Every operation must state its `access`. There is no default, so an endpoint can never become public by accident.
+Every operation must state its `access`: the roles that may use it. There is no default, so an endpoint can never become public by accident. Three roles are built in, and a membership role cannot reuse their names.
 
 | `access`          | Who                             | Inside a scope                                       |
 | ----------------- | ------------------------------- | ---------------------------------------------------- |
-| `public`          | Anyone, no account needed       | Tenant must exist; rows are still filtered by tenant |
-| `authenticated`   | Any signed-in user              | Same, and membership is not required                 |
-| `[admin, member]` | Members with one of these roles | Membership is required                               |
+| `[guest]`         | Everyone, no account needed     | Tenant must exist; rows are still filtered by tenant |
+| `[user]`          | Any signed-in user              | Same, and membership is not required                 |
+| `[admin]`         | Platform admins only            | Membership is not required                           |
+| `[owner, member]` | Members with one of these roles | Membership is required                               |
 
 For example, visitors could submit a request without an account, while only staff can read them:
 
 ```yaml
-create: { access: public, fields: [name, message] }
-list: { access: [admin] }
+create: { access: [guest], fields: [name, message] }
+list: { access: [owner] }
 ```
 
-With `scope: none` there is no membership, so only `public` and `authenticated` are possible.
+With `scope: none` there is no membership, so only the built-in roles are possible.
 
-Two things to know about public operations:
+**Platform admins** are users with a boolean field that you name under `auth.user`, such as `admin: is_admin`. They may do everything in every scope, without a membership. The flag can only be set in the database: the generator refuses to make it writable, or to fill it from a token.
 
-- A public `get` or `list` shows all of that tenant's rows in the resource, with the same fields staff see, except hidden ones.
-- Rate limiting and spam protection are not part of this library. A public `create` needs them in front of the app.
+Two things to know about operations for guests:
+
+- A `get` or `list` for guests shows all of that tenant's rows in the resource, with the same fields staff see, except hidden ones.
+- Rate limiting and spam protection are not part of this library. A `create` for guests needs them in front of the app.
 
 > [!IMPORTANT]
 > The scope is the only row filter in the first version. "Only my own rows" is not supported yet, so signed-in customers cannot be limited to their own records by YAML alone.
@@ -391,7 +394,7 @@ We still store the email for display and contact. It is optional because many pr
 
 ### 9. What happens on a request
 
-1. Verify the token and find the user, unless access is `public`.
+1. Verify the token and find the user, unless `guest` has access.
 2. Load the scope object and check membership and role.
 3. Validate the input with Pydantic.
 4. Run the query, limited to the scope. Writes and their audit row share one transaction.

@@ -13,26 +13,26 @@ class LocationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     city: Annotated[types.Text, Field(min_length=1)]
-    country: Annotated[types.Text, Field(pattern='^[A-Z]{2}$')]
+    country_id: UUID
     latitude: Annotated[types.Float, Field(ge=-90, le=90)] | None = None
     longitude: Annotated[types.Float, Field(ge=-180, le=180)] | None = None
     name: Annotated[types.Text, Field(max_length=200, min_length=1)]
     postal_code: Annotated[types.Text, Field(min_length=1)]
     street: Annotated[types.Text, Field(min_length=1)]
-    timezone: types.Timezone
+    timezone_id: UUID
 
 
 class LocationUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     city: Annotated[types.Text, Field(min_length=1)] = None
-    country: Annotated[types.Text, Field(pattern='^[A-Z]{2}$')] = None
+    country_id: UUID = None
     latitude: Annotated[types.Float, Field(ge=-90, le=90)] | None = None
     longitude: Annotated[types.Float, Field(ge=-180, le=180)] | None = None
     name: Annotated[types.Text, Field(max_length=200, min_length=1)] = None
     postal_code: Annotated[types.Text, Field(min_length=1)] = None
     street: Annotated[types.Text, Field(min_length=1)] = None
-    timezone: types.Timezone = None
+    timezone_id: UUID = None
 
 
 class LocationRead(BaseModel):
@@ -42,11 +42,11 @@ class LocationRead(BaseModel):
     created_at: datetime
     last_updated_at: datetime
     city: str
-    country: str
+    country_id: UUID
     latitude: float | None
     longitude: float | None
     name: str
     postal_code: str
     street: str
     tenant_id: UUID
-    timezone: str
+    timezone_id: UUID

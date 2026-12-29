@@ -42,11 +42,16 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 
 ## Rules worth knowing
 
-- Every operation states its `access`: `public`, `authenticated` or a list of roles.
+- Every operation states its `access`, a list of roles. Built in are `guest` (everyone), `user` (anyone
+  signed in) and `admin` (platform admins). Other roles come from the membership model.
+- Platform admins may do everything. Name the boolean field that marks them under `auth.user`, such as
+  `admin: is_admin`. It can only be set in the database.
 - Every resource states its `scope`; global data says `scope: none`.
 - References appear as `<name>_id` in requests and responses.
 - The first `sort` field is the default order; prefix it with `-` in a request to reverse it.
-- `authenticated` inside a scope does not require membership. Use roles for that.
+- Lists are paged: 50 rows by default and at most 100. Change that per list with
+  `paging: { size: 250, max_size: 250 }`, for example to load all options of a dropdown at once.
+- `user` inside a scope does not require membership. Use roles for that.
 
 ## Not supported yet
 

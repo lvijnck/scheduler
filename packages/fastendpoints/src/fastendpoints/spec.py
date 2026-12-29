@@ -24,10 +24,12 @@ RULES_BY_TYPE = {
 DEFAULT_TYPES = {"string", "integer", "float", "decimal", "boolean", "timezone", "enum"}
 # Names the generated modules import or define themselves.
 RESERVED_MODELS = set(
-    "APIRouter Annotated Base BigInteger BaseModel Claims ConfigDict CurrentUser Database "
-    "Decimal Depends Field Literal None True False Page Params UUID UniqueConstraint "
-    "Scopes Auth".split()
+    "APIRouter Annotated Base BigInteger BaseModel Claims ConfigDict CurrentAdmin CurrentUser "
+    "Database Decimal Depends Field ListParams Literal None True False Page Params UUID "
+    "UniqueConstraint Scopes Auth".split()
 )
+# Roles that always exist: everyone, anyone signed in, and platform admins.
+GUEST, USER, ADMIN = "guest", "user", "admin"
 RESERVED_PARAMS = set(
     "apaginate db ordered page params query scope select size sort types user".split()
 )
@@ -95,6 +97,7 @@ class ModelSpec(Strict):
 class AuthUser(Strict):
     model: str
     claims: dict[str, str]
+    admin: str | None = None
 
 
 class AuthSpec(Strict):
@@ -118,37 +121,40 @@ class ScopeSpec(Strict):
     membership: MembershipSpec
 
 
-Access = Literal["public", "authenticated"] | list[str]
-
-
 class AlsoCreate(Strict):
     model: str
     set: dict[str, Any]
 
 
 class Create(Strict):
-    access: Access
+    access: list[str]
     fields: list[str]
     also_create: list[AlsoCreate] = []
 
 
 class Update(Strict):
-    access: Access
+    access: list[str]
     fields: list[str]
 
 
 class Get(Strict):
-    access: Access
+    access: list[str]
+
+
+class Paging(Strict):
+    size: int = Field(50, ge=1)
+    max_size: int = Field(100, ge=1)
 
 
 class List(Strict):
-    access: Access
+    access: list[str]
     filters: list[str] = []
     sort: list[str] = []
+    paging: Paging = Paging()
 
 
 class Delete(Strict):
-    access: Access
+    access: list[str]
 
 
 class Operations(Strict):
@@ -342,9 +348,9 @@ class _Checker:
         spec = self.spec
         if spec.auth is None:
             needs = [r for r, s in spec.resources.items() for _, o in s.operations.items()
-                     if o.access != "public"]  # fmt: skip
+                     if GUEST not in o.access]  # fmt: skip
             if spec.scopes or needs:
-                self.add(message="'auth' is required for scopes and non-public operations")
+                self.add(message="'auth' is required for scopes and for any role but 'guest'")
             return
         user, at = spec.auth.user, ("auth", "user")
         if user.model not in spec.models:
@@ -356,6 +362,15 @@ class _Checker:
         subject = spec.auth.subject_field
         if subject is None or not fields[subject].unique or not fields[subject].required:
             self.add(*at, "claims", message="'sub' must fill a required field with 'unique: true'")
+        admin = fields.get(user.admin) if user.admin else None
+        if user.admin and (
+            admin is None
+            or admin.type != "boolean"
+            or admin.default is not False
+            or admin.optional
+            or user.admin in user.claims
+        ):
+            self.add(*at, "admin", message="must be a boolean field with 'default: false'")
         for name, field in fields.items():
             if name != subject and field.required:
                 self.add("models", user.model, "fields", name, message=(
@@ -379,6 +394,10 @@ class _Checker:
             role = model.fields.get(member.role)
             if role is None or role.type != "enum" or role.optional:
                 self.add(*at, "role", message="must be a required enum field")
+            elif taken := {GUEST, USER, ADMIN} & set(role.values):
+                names = ", ".join(sorted(taken))
+                self.add("models", member.model, "fields", member.role, "values",
+                         message=f"'{names}' is a built-in role")  # fmt: skip
             if {member.user, member.scope} not in [set(group) for group in model.unique]:
                 self.add(*at, message=(
                     f"{member.model} needs 'unique: [[{member.user}, {member.scope}]]', "
@@ -440,19 +459,9 @@ class _Checker:
 
     def operation(self, resource: ResourceSpec, name: str, op: Any, *at: Any) -> None:
         spec, model = self.spec, self.spec.models[resource.model]
-        own = spec.is_self(resource)
-        if isinstance(op.access, list):
-            if resource.scope == "none" or (own and name in ("create", "list")):
-                self.add(*at, "access", message="roles need a scope in the path")
-            else:
-                member = spec.scopes[resource.scope].membership
-                roles = spec.models[member.model].fields[member.role].values
-                if not op.access:
-                    self.add(*at, "access", message="must name at least one role")
-                for role in set(op.access) - set(roles):
-                    self.add(*at, "access", message=f"unknown role '{role}'")
-        elif own and name == "list" and op.access == "public":
-            self.add(*at, "access", message="must be 'authenticated'; it lists the user's own")
+        self.access(resource, name, op, *at, "access")
+        if name == "list" and op.paging.size > op.paging.max_size:
+            self.add(*at, "paging", message="'size' is larger than 'max_size'")
 
         scope_field = spec.scope_field(resource)
         for key in ("fields", "filters", "sort"):
@@ -465,6 +474,8 @@ class _Checker:
                 field = model.fields.get(field_name)
                 if field is None:
                     self.add(*at, key, message=f"unknown field '{field_name}'")
+                elif key == "fields" and self.is_admin_flag(resource.model, field_name):
+                    self.add(*at, key, message=f"'{field_name}' can only be set in the database")
                 elif field_name == scope_field:
                     self.add(*at, key, message=f"'{field_name}' is set by the scope")
                 elif key != "fields" and field.hidden:
@@ -480,6 +491,30 @@ class _Checker:
             for i, extra in enumerate(op.also_create):
                 self.also_create(resource, op, extra, *at, "also_create", i)
 
+    def is_admin_flag(self, model: str, field: str) -> bool:
+        user = self.spec.auth.user if self.spec.auth else None
+        return user is not None and (model, field) == (user.model, user.admin)
+
+    def access(self, resource: ResourceSpec, name: str, op: Any, *at: Any) -> None:
+        spec, own = self.spec, self.spec.is_self(resource)
+        if not op.access:
+            return self.add(*at, message="must name at least one role")
+        for role in (GUEST, USER):
+            if role in op.access and len(op.access) > 1:
+                return self.add(*at, message=f"'{role}' already includes the other roles")
+        if own and name == "list" and GUEST in op.access:
+            self.add(*at, message="cannot be 'guest'; it lists the user's own")
+        if ADMIN in op.access and not spec.auth.user.admin:
+            self.add(*at, message="'admin' needs 'admin' under auth.user")
+        roles = set(op.access) - {GUEST, USER, ADMIN}
+        if not roles:
+            return
+        if resource.scope == "none" or (own and name in ("create", "list")):
+            return self.add(*at, message="this role needs a scope in the path")
+        member = spec.scopes[resource.scope].membership
+        for role in roles - set(spec.models[member.model].fields[member.role].values):
+            self.add(*at, message=f"unknown role '{role}'")
+
     def also_create(self, resource: ResourceSpec, op: Create, extra: AlsoCreate, *at: Any) -> None:
         if extra.model not in self.spec.models:
             return self.add(*at, "model", message=f"unknown model '{extra.model}'")
@@ -492,9 +527,11 @@ class _Checker:
             field = fields.get(name)
             if field is None:
                 self.add(*loc, message=f"unknown field '{name}'")
+            elif self.is_admin_flag(extra.model, name):
+                self.add(*loc, message=f"'{name}' can only be set in the database")
             elif value == "$user":
-                if op.access == "public":
-                    self.add(*loc, message="'$user' is not possible on a public operation")
+                if GUEST in op.access:
+                    self.add(*loc, message="'$user' is not possible for guests")
                 elif field.ref != self.spec.auth.user.model:
                     self.add(*loc, message=f"'$user' needs a reference to "
                                            f"{self.spec.auth.user.model}")  # fmt: skip

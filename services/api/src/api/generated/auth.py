@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 
 from fastendpoints.auth import Claims
 from fastendpoints.runtime import Database, find_or_create_user, text_claim
@@ -20,3 +20,12 @@ async def current_user(claims: Claims, db: Database) -> User:
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+async def current_admin(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise HTTPException(403, "Only platform admins may do this")
+    return user
+
+
+CurrentAdmin = Annotated[User, Depends(current_admin)]

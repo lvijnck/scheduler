@@ -41,6 +41,13 @@ uv run alembic upgrade head
 
 Alembic sees a rename as a removal plus an addition, which loses data. Correct those by hand.
 
+## Countries and timezones
+
+A migration fills `countries` with the ISO 3166-1 list. Load the dropdown with
+`GET /countries` and send the chosen `id` as `country_id`.
+Timezones work the same, with `GET /timezones` and `timezone_id`; only those of EU countries are loaded. Postcode, city and street are text;
+the frontend can fill them from an address search service.
+
 ## Test
 
 ```sh

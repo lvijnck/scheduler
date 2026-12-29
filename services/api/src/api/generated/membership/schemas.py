@@ -11,14 +11,14 @@ from pydantic import BaseModel, ConfigDict
 class MembershipCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    role: Literal['admin', 'owner', 'staff']
+    role: Literal['manager', 'owner', 'staff']
     user_id: UUID
 
 
 class MembershipUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    role: Literal['admin', 'owner', 'staff'] = None
+    role: Literal['manager', 'owner', 'staff'] = None
 
 
 class MembershipRead(BaseModel):
@@ -27,6 +27,6 @@ class MembershipRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
-    role: Literal['admin', 'owner', 'staff']
+    role: Literal['manager', 'owner', 'staff']
     tenant_id: UUID
     user_id: UUID
