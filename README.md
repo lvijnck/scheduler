@@ -18,7 +18,7 @@ Run `pre-commit autoupdate` to bump the pinned hook versions.
 
 - **General hygiene** (`pre-commit-hooks`): whitespace, line endings, YAML/JSON/TOML validity, merge conflicts, case conflicts, large files (over 1000 KB, lockfiles exempt), private keys, executables without shebangs, leftover debugger statements.
 - **Python** (`ruff`): `ruff-check --fix` then `ruff-format`.
-- **Docker** (`hadolint`): Dockerfile linting via a static binary, so no Docker daemon is needed.
+- **Docker** (`hadolint`): Dockerfile linting via a prebuilt hadolint binary, so no Docker daemon is needed.
 - **Web** (`prettier`): JS/TS/CSS/JSON/Markdown/YAML formatting. Lockfiles are excluded.
 
 ## Caveats
