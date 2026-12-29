@@ -22,6 +22,10 @@ export interface TenantUpdate {
     /**
      * 
      */
+    maxDaysAhead?: number | undefined;
+    /**
+     * 
+     */
     name?: string | undefined;
 }
 
@@ -42,6 +46,7 @@ export function TenantUpdateFromJSONTyped(json: any, ignoreDiscriminator: boolea
     }
     return {
         
+        'maxDaysAhead': json['max_days_ahead'] == null ? undefined : json['max_days_ahead'],
         'name': json['name'] == null ? undefined : json['name'],
     };
 }
@@ -57,6 +62,7 @@ export function TenantUpdateToJSONTyped(value?: TenantUpdate | null, ignoreDiscr
 
     return {
         
+        'max_days_ahead': value['maxDaysAhead'],
         'name': value['name'],
     };
 }

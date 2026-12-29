@@ -34,6 +34,10 @@ export interface TimezoneRead {
     /**
      * 
      */
+    deleted: boolean;
+    /**
+     * 
+     */
     name: string;
 }
 
@@ -44,6 +48,7 @@ export function instanceOfTimezoneRead(value: object): value is TimezoneRead {
     if (!('id' in value) || value['id'] === undefined) return false;
     if ((!('createdAt' in (value as Record<string, any>)) && !('created_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['createdAt'] === undefined && (value as Record<string, any>)['created_at'] === undefined)) return false;
     if ((!('lastUpdatedAt' in (value as Record<string, any>)) && !('last_updated_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['lastUpdatedAt'] === undefined && (value as Record<string, any>)['last_updated_at'] === undefined)) return false;
+    if (!('deleted' in value) || value['deleted'] === undefined) return false;
     if (!('name' in value) || value['name'] === undefined) return false;
     return true;
 }
@@ -61,6 +66,7 @@ export function TimezoneReadFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'id': json['id'],
         'createdAt': (json['created_at'] == null ? json['created_at'] : parseDateTime(json['created_at'])),
         'lastUpdatedAt': (json['last_updated_at'] == null ? json['last_updated_at'] : parseDateTime(json['last_updated_at'])),
+        'deleted': json['deleted'],
         'name': json['name'],
     };
 }
@@ -79,6 +85,7 @@ export function TimezoneReadToJSONTyped(value?: TimezoneRead | null, ignoreDiscr
         'id': value['id'],
         'created_at': value['createdAt'] == null ? value['createdAt'] : serializeDateTime(value['createdAt']),
         'last_updated_at': value['lastUpdatedAt'] == null ? value['lastUpdatedAt'] : serializeDateTime(value['lastUpdatedAt']),
+        'deleted': value['deleted'],
         'name': value['name'],
     };
 }

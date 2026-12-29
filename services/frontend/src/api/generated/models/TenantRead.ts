@@ -34,6 +34,14 @@ export interface TenantRead {
     /**
      * 
      */
+    deleted: boolean;
+    /**
+     * 
+     */
+    maxDaysAhead: number;
+    /**
+     * 
+     */
     name: string;
 }
 
@@ -44,6 +52,8 @@ export function instanceOfTenantRead(value: object): value is TenantRead {
     if (!('id' in value) || value['id'] === undefined) return false;
     if ((!('createdAt' in (value as Record<string, any>)) && !('created_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['createdAt'] === undefined && (value as Record<string, any>)['created_at'] === undefined)) return false;
     if ((!('lastUpdatedAt' in (value as Record<string, any>)) && !('last_updated_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['lastUpdatedAt'] === undefined && (value as Record<string, any>)['last_updated_at'] === undefined)) return false;
+    if (!('deleted' in value) || value['deleted'] === undefined) return false;
+    if ((!('maxDaysAhead' in (value as Record<string, any>)) && !('max_days_ahead' in (value as Record<string, any>))) || ((value as Record<string, any>)['maxDaysAhead'] === undefined && (value as Record<string, any>)['max_days_ahead'] === undefined)) return false;
     if (!('name' in value) || value['name'] === undefined) return false;
     return true;
 }
@@ -61,6 +71,8 @@ export function TenantReadFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'id': json['id'],
         'createdAt': (json['created_at'] == null ? json['created_at'] : parseDateTime(json['created_at'])),
         'lastUpdatedAt': (json['last_updated_at'] == null ? json['last_updated_at'] : parseDateTime(json['last_updated_at'])),
+        'deleted': json['deleted'],
+        'maxDaysAhead': json['max_days_ahead'],
         'name': json['name'],
     };
 }
@@ -79,6 +91,8 @@ export function TenantReadToJSONTyped(value?: TenantRead | null, ignoreDiscrimin
         'id': value['id'],
         'created_at': value['createdAt'] == null ? value['createdAt'] : serializeDateTime(value['createdAt']),
         'last_updated_at': value['lastUpdatedAt'] == null ? value['lastUpdatedAt'] : serializeDateTime(value['lastUpdatedAt']),
+        'deleted': value['deleted'],
+        'max_days_ahead': value['maxDaysAhead'],
         'name': value['name'],
     };
 }

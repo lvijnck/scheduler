@@ -32,6 +32,10 @@ export interface ListCountriesRequest {
     /**
      * 
      */
+    deleted?: boolean | undefined;
+    /**
+     * 
+     */
     page?: number | undefined;
     /**
      * 
@@ -52,6 +56,10 @@ export class CountriesApi extends runtime.BaseAPI {
 
         if (requestParameters['sort'] != null) {
             queryParameters['sort'] = requestParameters['sort'];
+        }
+
+        if (requestParameters['deleted'] != null) {
+            queryParameters['deleted'] = requestParameters['deleted'];
         }
 
         if (requestParameters['page'] != null) {
