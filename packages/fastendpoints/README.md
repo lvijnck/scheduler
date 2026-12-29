@@ -77,6 +77,10 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   them, whatever the `access` of the related resource. They are read-only, and lists are not paged, so
   only use them for short lists.
 
+- `within: location` on a scope's `membership` says where a role applies. It names an optional reference, and
+  every endpoint checks it: with a location in the path, the role must be for that location. An empty value
+  means all locations, and endpoints without a location in the path need that; only reading the scope itself
+  works with a role at any location. A user can have one role per location, and one for all; they add up.
 - `rate_limit: { requests: 10, seconds: 3600 }` on an operation limits each IP address, per endpoint.
   Generating fails if guests can create, update or delete without one. Requests are counted in memory,
   so each process counts separately.

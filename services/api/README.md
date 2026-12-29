@@ -49,6 +49,14 @@ A migration fills `countries` with the ISO 3166-1 list. Load the dropdown with
 Timezones work the same, with `GET /timezones` and `timezone_id`; only those of EU countries are loaded. Postcode, city and street are text;
 the frontend can fill them from an address search service.
 
+## Team
+
+Owners add people with `POST /tenants/{tenant_id}/memberships`: a `user_id`, a `role` and the `location_id` where
+they have that role. For several locations, add one membership for each; the roles may differ.
+
+Without a `location_id`, the role is for **all** locations, so ask for confirmation before sending that.
+Activities, the links to resources and the team belong to the whole tenant, so those need such a role.
+
 ## Bookings
 
 Set up a location in this order, as owner or manager. Paths start with `/tenants/{tenant_id}`:

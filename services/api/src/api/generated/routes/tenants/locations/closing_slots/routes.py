@@ -12,7 +12,7 @@ from fastendpoints.runtime import Database, flush, one_or_404, ordered, save
 
 from .....models.closing_slot import ClosingSlot
 from .....models.location import Location
-from .....scopes import TenantScope, tenant_scope
+from .....scopes import TenantScope, tenant_location_scope
 from .schemas import ClosingSlotCreate, ClosingSlotRead, ClosingSlotUpdate
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/closing_slots", tags=["closing_slots"])
@@ -23,7 +23,7 @@ async def create_closing_slot(
     location_id: UUID,
     body: ClosingSlotCreate,
     db: Database,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner"]))],
 ) -> ClosingSlot:
     location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     row = ClosingSlot(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
@@ -39,7 +39,7 @@ class ListParams(Params):
 @router.get("", response_model=Page[ClosingSlotRead])
 async def list_closing_slots(
     location_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["guest"]))],
     db: Database,
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
@@ -55,7 +55,7 @@ async def update_closing_slot(
     location_id: UUID,
     closing_slot_id: UUID,
     body: ClosingSlotUpdate,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner"]))],
     db: Database,
 ) -> ClosingSlot:
     query = select(ClosingSlot).where(ClosingSlot.id == closing_slot_id, ClosingSlot.tenant_id == scope.tenant.id, ClosingSlot.location_id == location_id, ClosingSlot.deleted.is_(False)).with_for_update()
@@ -71,7 +71,7 @@ async def update_closing_slot(
 async def delete_closing_slot(
     location_id: UUID,
     closing_slot_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner"]))],
     db: Database,
 ) -> None:
     query = select(ClosingSlot).where(ClosingSlot.id == closing_slot_id, ClosingSlot.tenant_id == scope.tenant.id, ClosingSlot.location_id == location_id, ClosingSlot.deleted.is_(False)).with_for_update()

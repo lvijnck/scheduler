@@ -210,3 +210,86 @@ stages:
         email: ada@example.com
     response:
       status_code: 422
+
+---
+test_name: Staff work at one location
+includes:
+  - !include escape_room.yaml
+stages:
+  - { type: ref, id: company }
+  - { type: ref, id: country }
+  - { type: ref, id: timezone }
+  - { type: ref, id: location }
+  - name: The owner adds a second location
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        name: Harbour
+        street: Kade 1
+        postal_code: 1019 AA
+        city: Amsterdam
+        country_id: "{country}"
+        timezone_id: "{timezone}"
+    response:
+      status_code: 201
+      save:
+        json:
+          harbour: id
+  - name: The staff member looks up their id
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/me"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: staff } }
+    response:
+      status_code: 200
+      save:
+        json:
+          staff: id
+  - name: The owner adds the staff member to the first location
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/memberships"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        user_id: "{staff}"
+        role: staff
+        location_id: "{location}"
+    response:
+      status_code: 201
+  - name: They can open the company
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: staff } }
+    response:
+      status_code: 200
+  - name: They see the bookings of their location
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: staff } }
+    response:
+      status_code: 200
+  - name: They cannot see the bookings of the other location
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{harbour}/bookings"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: staff } }
+    response:
+      status_code: 403
+  - name: They cannot see the bookings of all locations
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/bookings"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: staff } }
+    response:
+      status_code: 403

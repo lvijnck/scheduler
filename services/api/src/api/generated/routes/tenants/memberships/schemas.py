@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict
 class MembershipCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    location_id: UUID | None = None
     role: Literal['manager', 'owner', 'staff']
     user_id: UUID
 
@@ -18,6 +19,7 @@ class MembershipCreate(BaseModel):
 class MembershipUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    location_id: UUID | None = None
     role: Literal['manager', 'owner', 'staff'] = None
 
 
@@ -28,6 +30,7 @@ class MembershipRead(BaseModel):
     created_at: datetime
     last_updated_at: datetime
     deleted: bool
+    location_id: UUID | None
     role: Literal['manager', 'owner', 'staff']
     tenant_id: UUID
     user_id: UUID

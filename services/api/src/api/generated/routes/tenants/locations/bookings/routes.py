@@ -15,7 +15,7 @@ import api.bookings
 from .....models.activity import Activity
 from .....models.booking import Booking
 from .....models.location import Location
-from .....scopes import TenantScope, tenant_scope
+from .....scopes import TenantScope, tenant_location_scope, tenant_scope
 from .schemas import BookingCreate, BookingRead
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/bookings", tags=["bookings"])
@@ -27,7 +27,7 @@ async def create_booking(
     location_id: UUID,
     body: BookingCreate,
     db: Database,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["guest"]))],
 ) -> Booking:
     location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     activity_row = await require_ref(db, Activity, body.activity_id, "activity_id", tenant_id=scope.tenant.id)
@@ -45,7 +45,7 @@ class ListParams(Params):
 @router.get("", response_model=Page[BookingRead])
 async def list_bookings(
     location_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner", "staff"]))],
     db: Database,
     params: Annotated[ListParams, Depends()],
     activity_id: UUID | None = None,
@@ -91,7 +91,7 @@ async def list_all_bookings(
 async def get_booking(
     location_id: UUID,
     booking_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner", "staff"]))],
     db: Database,
 ) -> Booking:
     query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id, Booking.deleted.is_(False))
@@ -103,7 +103,7 @@ async def get_booking(
 async def delete_booking(
     location_id: UUID,
     booking_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner", "staff"]))],
     db: Database,
 ) -> None:
     query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id, Booking.deleted.is_(False)).with_for_update()

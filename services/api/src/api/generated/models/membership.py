@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlmodel import Enum, Field, UniqueConstraint
+from sqlmodel import Enum, Field, ForeignKeyConstraint, UniqueConstraint
 
 from ..base import Base
 
@@ -10,9 +10,11 @@ from ..base import Base
 class Membership(Base, table=True):
     __tablename__ = "memberships"
     __table_args__ = (
-        UniqueConstraint("user_id", "tenant_id"),
+        ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
+        UniqueConstraint("user_id", "tenant_id", "location_id", postgresql_nulls_not_distinct=True),
     )
 
+    location_id: UUID | None = Field(default=None, index=True)
     role: str = Field(sa_type=Enum('owner', 'manager', 'staff', name="role_enum"))
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     user_id: UUID = Field(foreign_key="users.id", index=True, ondelete="RESTRICT")

@@ -280,7 +280,7 @@ The scope becomes a typed object and a FastAPI dependency. The dependency reads 
 class TenantScope:
     tenant: Tenant
     user: User | None      # None on endpoints for guests
-    role: str | None       # None when the user is not a member
+    roles: frozenset[str]  # the user's roles that count here
 ```
 
 Every generated endpoint in the scope receives the full object and filters by it:
@@ -395,7 +395,9 @@ The row is created on the user's first signed-in request.
 
 We still store the email for display and contact. It is optional because many providers leave it out of access tokens.
 
-**Roles come from the membership row**, not the token. A user can belong to several tenants with a different role in each, and changes apply immediately. The dependency loads the tenant and membership in one query.
+**Roles come from the membership row**, not the token. A user can belong to several tenants with a different role in each, and changes apply immediately. The dependency loads the tenant and memberships in one query.
+
+**A role applies to a location**, or to another part of the scope, with `within: location` on the `membership`. Every endpoint with a location in its path checks that the role is for that location. An empty location is the exception: it gives access to all locations, and endpoints without a location in their path need it. Only reading the tenant itself works with a role at any location. Postgres refuses two memberships of one user for the same location.
 
 ### 9. What happens on a request
 

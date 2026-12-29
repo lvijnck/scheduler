@@ -10,6 +10,7 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, flush, one_or_404, ordered, require_ref, save
 
+from ....models.location import Location
 from ....models.membership import Membership
 from ....models.user import User
 from ....scopes import TenantScope, tenant_scope
@@ -24,6 +25,7 @@ async def create_membership(
     db: Database,
     scope: Annotated[TenantScope, Depends(tenant_scope(["owner"]))],
 ) -> Membership:
+    await require_ref(db, Location, body.location_id, "location_id", tenant_id=scope.tenant.id)
     await require_ref(db, User, body.user_id, "user_id")
     row = Membership(**body.model_dump(), tenant_id=scope.tenant.id)
     await save(db, row)
@@ -40,11 +42,14 @@ async def list_memberships(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
     params: Annotated[ListParams, Depends()],
+    location_id: UUID | None = None,
     role: Literal['manager', 'owner', 'staff'] | None = None,
     sort: Annotated[Literal["created_at", "-created_at"], Query()] = "created_at",
     deleted: bool = False,
 ) -> Page[MembershipRead]:
     query = select(Membership).where(Membership.tenant_id == scope.tenant.id).where(Membership.deleted == deleted)
+    if location_id is not None:
+        query = query.where(Membership.location_id == location_id)
     if role is not None:
         query = query.where(Membership.role == role)
     return await apaginate(db, ordered(query, Membership, sort), params)
@@ -59,6 +64,8 @@ async def update_membership(
 ) -> Membership:
     query = select(Membership).where(Membership.id == membership_id, Membership.tenant_id == scope.tenant.id, Membership.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
+    if "location_id" in body.model_fields_set:
+        await require_ref(db, Location, body.location_id, "location_id", tenant_id=scope.tenant.id)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)
     await save(db, row)

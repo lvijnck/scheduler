@@ -14,7 +14,7 @@ from fastendpoints.runtime import Database, one_or_404, ordered, require_ref, sa
 from ....models.country import Country
 from ....models.location import Location
 from ....models.timezone import Timezone
-from ....scopes import TenantScope, tenant_scope
+from ....scopes import TenantScope, tenant_location_scope, tenant_scope
 from .schemas import LocationCreate, LocationRead, LocationUpdate
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations", tags=["locations"])
@@ -59,7 +59,7 @@ async def list_locations(
 @router.get("/{location_id}", response_model=LocationRead)
 async def get_location(
     location_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["guest"]))],
     db: Database,
 ) -> Location:
     query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False))
@@ -71,7 +71,7 @@ async def get_location(
 async def update_location(
     location_id: UUID,
     body: LocationUpdate,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner"]))],
     db: Database,
 ) -> Location:
     query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)).with_for_update()

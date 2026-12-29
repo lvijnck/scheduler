@@ -28,13 +28,16 @@ MISTAKES = [
      "another model has 'role' with other values"),
     ("count: { type: integer, default: 1", "count: { type: integer, default: -1", "invalid value"),
     ("title: { type: string,", 'title: { type: string, pattern: "(",', "invalid rule"),
-    ("[[user, team]]", "[[user, group]]", "unknown field 'group'"),
-    ("    unique: [[user, team]]\n", "", "so a user has one role"),
+    ("[[user, team, item]]", "[[user, group]]", "unknown field 'group'"),
+    ("    unique: [[user, team, item]]\n", "", "so a user has one role"),
+    ("[[user, team, item]]", "[[user, team]]", "needs 'unique: [[user, team, item]]'"),
+    ("within: item", "within: user", "must be an optional reference"),
     ("claims: { subject: sub,", "claims: { subject: name,", "'sub' must fill a required field"),
     ("email: { type: string, optional: true }", "email: { type: string }", "may not contain it"),
     ("/teams/{team_id}", "/teams/{id}", "must look like '/teams/{team_id}'"),
-    ("scope: team, role: role", "scope: user, role: role", "required reference to Team"),
-    ("scope: team, role: role", "scope: team, role: user", "must be a required enum field"),
+    ("      scope: team\n      role: role", "      scope: user\n      role: role",
+     "required reference to Team"),
+    ("      role: role\n", "      role: user\n", "must be a required enum field"),
     ("launch: { ref: Launch }", "launch: { ref: Item }", "only models with exactly one"),
     ("    model: Item\n    scope: team\n", "    model: Item\n", "resources.items.scope: Field req"),
     ("model: Item\n    scope: team", "model: Item\n    scope: none", "Item belongs to a scope"),
@@ -112,6 +115,18 @@ def test_mistake_is_reported(tmp_path: Path, old: str, new: str, message: str) -
     with pytest.raises(SpecError) as error:
         render(load(path))
     assert message in str(error.value)
+
+
+def test_within_is_optional(tmp_path: Path) -> None:
+    path = tmp_path / "api.yaml"
+    within = "      within: item\n"
+    assert within in SAMPLE
+    path.write_text(SAMPLE.replace(within, "").replace("[[user, team, item]]", "[[user, team]]"))
+    files = render(load(path))
+    for name, content in files.items():
+        if name.endswith(".py"):
+            compile(content, name, "exec")
+    assert "team_item_scope" not in "".join(files.values())
 
 
 def test_message_has_the_line(tmp_path: Path) -> None:

@@ -121,6 +121,11 @@ class MembershipSpec(Strict):
     user: str
     scope: str
     role: str
+    within: str | None = None  # where in the scope the role applies; an empty value: everywhere
+
+    @property
+    def unique(self) -> set[str]:
+        return {self.user, self.scope, *([self.within] if self.within else [])}
 
 
 class ScopeSpec(Strict):
@@ -213,6 +218,16 @@ class Spec(Strict):
         if len(refs) != 1 or model in {s.model for s in self.scopes.values()}:
             return None
         return None if self.models[model].fields[refs[0]].optional else refs[0]
+
+    def membership(self, model: str) -> MembershipSpec | None:
+        """The membership that a model stores, if any."""
+        members = [s.membership for s in self.scopes.values()]
+        return next((m for m in members if m.model == model), None)
+
+    def within(self, scope: str) -> str | None:
+        """The model that a role in this scope applies to, such as Location."""
+        member = self.scopes[scope].membership
+        return self.models[member.model].fields[member.within].ref if member.within else None
 
     def same_scope(self, model: str, other: str) -> bool:
         """Whether rows of both models always belong to one row of the same scope."""
@@ -504,10 +519,21 @@ class _Checker:
                 names = ", ".join(sorted(taken))
                 self.add("models", member.model, "fields", member.role, "values",
                          message=f"'{names}' is a built-in role")  # fmt: skip
-            if {member.user, member.scope} not in [set(group) for group in model.unique]:
+            if member.within:
+                field = model.fields.get(member.within)
+                if (
+                    field is None
+                    or not field.optional
+                    or not field.ref
+                    or not self.spec.same_scope(member.model, field.ref)
+                ):
+                    self.add(*at, "within", message=(
+                        "must be an optional reference to a model in the same scope"
+                    ))  # fmt: skip
+            if member.unique not in [set(group) for group in model.unique]:
+                names = ", ".join(n for n in model.fields if n in member.unique)
                 self.add(*at, message=(
-                    f"{member.model} needs 'unique: [[{member.user}, {member.scope}]]', "
-                    "so a user has one role"
+                    f"{member.model} needs 'unique: [[{names}]]', so a user has one role"
                 ))  # fmt: skip
 
     def references(self) -> None:
