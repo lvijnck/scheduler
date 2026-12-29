@@ -45,8 +45,8 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up 
 ### Try the API
 
 Keycloak has five test users: `owner`, `manager`, `staff`, `visitor` and `admin`, all `@example.com` with
-password `password`. The names are only a suggestion: a user has no role until they create a tenant
-or an owner adds them to one.
+password `password`. The names are only a suggestion: except for `admin`, a user has no role until
+they create a tenant or an owner adds them to one.
 
 ```sh
 TOKEN=$(make token)               # or: make token as=staff
@@ -54,8 +54,13 @@ curl localhost:8000/me -H "Authorization: Bearer $TOKEN"
 curl localhost:8000/tenants -H "Authorization: Bearer $TOKEN" --json '{"name": "My gym"}'
 ```
 
-Platform admins can do everything in every tenant. The flag can only be set in the database. Let the
-user call the API once, then run `make admin`, or `make admin as=owner` for another test user.
+Platform admins can do everything in every tenant. Locally, `admin` is one from the start: use
+`make token as=admin`. The flag can only be set in the database. In production, let the first admin
+sign in and call `/me`, then use the `id` it returns:
+
+```sql
+UPDATE users SET is_admin = true WHERE id = '<id from /me>';
+```
 
 To use the token in `/docs`, choose **Authorize** and paste it. Tokens expire after a few minutes.
 

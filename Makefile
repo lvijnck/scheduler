@@ -1,7 +1,7 @@
 # Run `make` to list all commands.
 
 .DEFAULT_GOAL := help
-.PHONY: up down reset logs ps token admin psql generate migration migrate install test lint format help
+.PHONY: up down reset logs ps token psql generate migration migrate install test lint format help
 
 ##@ Run the scheduler
 
@@ -29,10 +29,6 @@ token: ## Print an access token; choose a user with as=owner|manager|staff|visit
 		-d username=$(or $(as),owner)@example.com -d password=password) \
 		|| { echo "No token: is the scheduler running, and does this user exist?" >&2; exit 1; }; \
 	echo "$$response" | sed -E 's/.*"access_token":"([^"]+)".*/\1/'
-
-admin: ## Make a test user platform admin, after they used the API once: make admin as=owner
-	docker compose -f deploy/docker-compose.yml exec db psql -U scheduler \
-		-c "UPDATE users SET is_admin = true WHERE email = '$(or $(as),admin)@example.com'"
 
 psql: ## Open a database shell
 	docker compose -f deploy/docker-compose.yml exec db psql -U scheduler
