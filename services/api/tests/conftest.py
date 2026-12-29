@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import pytest
@@ -8,15 +7,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-# api.main reads these on import; the client fixture then replaces what it built from them.
-os.environ |= {
-    "DATABASE_URL": "postgresql+asyncpg://unused.invalid/unused",
-    "OIDC_ISSUER": "https://unused.invalid",
-    "OIDC_AUDIENCE": "unused",
-}
-
-from api.main import app  # noqa: E402
-from fastendpoints import FastEndpoints, OIDCAuth  # noqa: E402
+from api.main import app
+from fastendpoints import FastEndpoints, OIDCAuth
 
 SERVICE = Path(__file__).parents[1]
 
