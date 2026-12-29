@@ -10,7 +10,7 @@
 
 Build `fastendpoints`, a library that turns one YAML file into a working FastAPI API. The YAML defines the data models, who may use them and which operations exist. A generator turns it into ordinary Python: SQLModel classes, Pydantic schemas and FastAPI routes.
 
-The first version needs no handwritten Python for creating, updating, reading or listing data. Custom logic inside generated endpoints gets its own ADR later.
+The first version needs no handwritten Python for creating, updating, reading, listing or deleting data. Custom logic inside generated endpoints gets its own ADR later.
 
 ## Context
 
@@ -20,7 +20,7 @@ We want to declare that work once and generate the rest.
 
 **Goals**
 
-- Creating, updating, reading and listing need only YAML.
+- Creating, updating, reading, listing and deleting need only YAML.
 - YAML is the single definition of models, including foreign keys.
 - Generated code is plain FastAPI code that you can read and debug.
 - Multi-tenancy is declared in YAML, not assumed by the library.
@@ -42,7 +42,7 @@ We want to declare that work once and generate the rest.
 | Definition | One YAML file per service |
 | Output | Generated models, schemas and routes, committed to the repo |
 | Migrations | Alembic, based on the generated models |
-| Endpoints | One concept, a resource, with `create`, `update`, `get` and `list` |
+| Endpoints | One concept, a resource, with `create`, `update`, `get`, `list` and `delete` |
 | Multi-tenancy | A scope declared in YAML, passed to endpoints as a dependency |
 | Access | Public, signed in, or a list of roles, stated per operation |
 | Sign-in | External OpenID Connect provider |
@@ -171,7 +171,7 @@ models:
       - [project, title]
 ```
 
-- **Types:** `string`, `integer`, `decimal`, `boolean`, `date`, `datetime`, `enum` and `json`.
+- **Types:** `string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `timezone` (an IANA name such as `Europe/Amsterdam`), `enum` and `json`.
 - **References:** `project: { ref: Project }` creates an indexed `project_id` column with a foreign key. `on_delete` is `restrict` by default.
 - **Automatic fields:** every model gets `id` (UUID), `created_at` and `last_updated_at`. Clients cannot set them.
 - **Hidden fields:** `hidden: true` leaves a field out of every response.
@@ -221,11 +221,27 @@ resources:
 | `update` | `PATCH /tenants/{tenant_id}/projects/{project_id}` | 200 with the updated row |
 | `get` | `GET /tenants/{tenant_id}/projects/{project_id}` | 200 with the row |
 | `list` | `GET /tenants/{tenant_id}/projects` | 200 with a page of rows |
+| `delete` | `DELETE /tenants/{tenant_id}/projects/{project_id}` | 204 |
 
 - Only listed operations exist, and only listed `fields` can be written. Unknown fields are rejected.
 - Fields left out of a `PATCH` keep their value. Fields left out of a `POST` use their default.
 - Filters are equality only.
 - Lists use the request and response format of `fastapi-pagination`.
+
+#### Creating related rows
+
+A `create` can add more rows in the same transaction. For example, whoever creates a tenant becomes its first admin:
+
+```yaml
+create:
+  access: authenticated
+  fields: [name]
+  also_create:
+    - model: Membership
+      set: { user: $user, tenant: $created, role: admin }
+```
+
+Values are literals, `$user` (the signed-in user) or `$created` (the new row). There are no conditions or loops; anything more is custom logic. `$user` is refused on public operations.
 
 ### 6. Scopes and multi-tenancy
 
@@ -282,9 +298,17 @@ async def get_project(
 For every endpoint in the scope:
 
 - **The path id is never trusted by itself.** When roles are required, non-members get 404, so they cannot discover which tenants exist.
-- **Every query is filtered**, including `get` and `update` by id.
+- **Every query is filtered**, including `get`, `update` and `delete` by id.
 - **Writes take the tenant from the scope object.** It cannot be sent in the body.
 - **References stay inside the tenant.** A task cannot point to another tenant's project. Foreign keys include the tenant column, so Postgres enforces this too.
+
+#### Publishing the scope itself
+
+A resource can publish the scope's own model, such as `Tenant` with `scope: tenant`:
+
+- `create` and `list` use `/tenants`, because there is no tenant in the path yet. They cannot require a role.
+- `list` returns only the tenants the signed-in user belongs to.
+- `get`, `update` and `delete` use `/tenants/{tenant_id}` and work like any other scoped endpoint.
 
 #### Why a scope and not something more generic?
 
@@ -383,7 +407,7 @@ Errors use FastAPI's standard format, `{ "detail": ... }`:
 | 422 | Invalid input, or a reference to a row that does not exist in this scope |
 | 500 | Unexpected error, with details only in the log |
 
-**Audit:** each create and update records the user if there is one, plus the resource, operation, row and changed fields, in `audit_log`. Values of hidden fields are not stored. This table belongs to the library and is the only one not defined in YAML. Refused requests go to the application log.
+**Audit:** each create, update and delete records the user if there is one, plus the resource, operation, row and changed fields, in `audit_log`. Values of hidden fields are not stored. This table belongs to the library and is the only one not defined in YAML. Refused requests go to the application log.
 
 ### 10. Handwritten routes
 
@@ -395,10 +419,7 @@ async def stats(scope: TenantScope = Depends(tenant_scope(access=["admin"]))):
     ...
 ```
 
-The first version needs handwritten routes for at least two things:
-
-- **Creating a tenant**, because it must also make the creator its first admin.
-- **Listing the tenants a user belongs to**, because that spans several tenants.
+A typical example is `GET /me`, which returns the signed-in user.
 
 ### 11. Generating and checking
 
@@ -461,14 +482,15 @@ The library's tests generate a sample API and run it against real Postgres:
 
 1. Workspace package, YAML validation, and generated models with Alembic
 2. Sign-in, scopes and access
-3. Generated schemas and routes for the four operations, paging and audit
+3. Generated schemas and routes for the five operations, and paging
 4. First use in `services/api`
+5. References between two models in the same scope, with foreign keys that include the tenant. Until then the generator refuses them
+6. Audit
 
 Custom logic, including checks, handlers, jobs and row locking, follows in a separate ADR.
 
 ## Open questions
 
 1. Which OpenID Connect provider will we use? The design works with any.
-2. Is `delete` needed in the first version? *Assumed: no.*
-3. Is "only my own rows" needed soon? *Assumed: no.*
-4. Is the name `fastendpoints` acceptable for a public release? A well-known .NET library is called FastEndpoints, and PyPI availability is unchecked.
+2. Is "only my own rows" needed soon? *Assumed: no.*
+3. Is the name `fastendpoints` acceptable for a public release? A well-known .NET library is called FastEndpoints, and PyPI availability is unchecked.
