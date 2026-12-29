@@ -1,0 +1,39 @@
+---
+test_name: A user sees only their id, email and admin flag
+strict: [json:on]
+stages:
+  - name: Get my account
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/me"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: visitor } }
+    response:
+      status_code: 200
+      json:
+        id: !anystr
+        email: visitor@example.com
+        is_admin: false
+
+---
+test_name: The seeded admin is a platform admin
+stages:
+  - name: Get my account
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/me"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: admin } }
+    response:
+      status_code: 200
+      json: { is_admin: true }
+
+---
+test_name: Guests have no account
+stages:
+  - name: Get my account
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/me"
+    response:
+      status_code: 401
