@@ -16,7 +16,7 @@ deploy/            # Docker Compose files and the local Keycloak setup
 Makefile           # all common commands
 services/
   api/             # FastAPI service (see services/api/README.md)
-  web/             # Next.js frontend (see services/web/CLAUDE.md)
+  frontend/        # Next.js frontend (see services/frontend/CLAUDE.md)
 ```
 
 ## Getting started
@@ -132,8 +132,8 @@ Run `pre-commit autoupdate` to bump the pinned hook versions.
   hooks:
     - id: eslint
       name: eslint
-      entry: npm --prefix apps/web run lint
+      entry: npm --prefix services/frontend run lint
       language: system
-      files: ^apps/web/
+      files: ^services/frontend/
       pass_filenames: false
 ```

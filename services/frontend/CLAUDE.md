@@ -2,7 +2,7 @@
 
 # Frontend
 
-Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/web/0001-frontend`.
+Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/0001-frontend`.
 
 ## Server and client
 
