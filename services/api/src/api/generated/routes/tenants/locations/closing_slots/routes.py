@@ -13,7 +13,7 @@ from fastendpoints.runtime import Database, flush, one_or_404, ordered, save
 from .....models.closing_slot import ClosingSlot
 from .....models.location import Location
 from .....scopes import TenantScope, tenant_scope
-from .schemas import ClosingSlotCreate, ClosingSlotRead
+from .schemas import ClosingSlotCreate, ClosingSlotRead, ClosingSlotUpdate
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/closing_slots", tags=["closing_slots"])
 
@@ -48,6 +48,23 @@ async def list_closing_slots(
     await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     query = select(ClosingSlot).where(ClosingSlot.tenant_id == scope.tenant.id).where(ClosingSlot.location_id == location_id).where(ClosingSlot.deleted == deleted)
     return await apaginate(db, ordered(query, ClosingSlot, sort), params)
+
+
+@router.patch("/{closing_slot_id}", response_model=ClosingSlotRead)
+async def update_closing_slot(
+    location_id: UUID,
+    closing_slot_id: UUID,
+    body: ClosingSlotUpdate,
+    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    db: Database,
+) -> ClosingSlot:
+    query = select(ClosingSlot).where(ClosingSlot.id == closing_slot_id, ClosingSlot.tenant_id == scope.tenant.id, ClosingSlot.location_id == location_id, ClosingSlot.deleted.is_(False)).with_for_update()
+    row = await one_or_404(db, query)
+    for name, value in body.model_dump(exclude_unset=True).items():
+        setattr(row, name, value)
+    await save(db, row)
+    await db.commit()
+    return row
 
 
 @router.delete("/{closing_slot_id}", status_code=204)

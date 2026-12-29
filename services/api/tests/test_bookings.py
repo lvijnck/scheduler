@@ -154,6 +154,22 @@ def test_closing_slot(site) -> None:
     assert site.book(hours=11).status_code == site.book(hours=15).status_code == 201
 
 
+def test_repeating_closing_slot(site) -> None:
+    site.add_room("Room 1")
+    noon = MONDAY - timedelta(weeks=1) + timedelta(hours=12)
+    body = {"starts_at": noon.isoformat(), "ends_at": (noon + timedelta(hours=1)).isoformat()}
+    slots = f"{site.location}/closing_slots"
+    slot = site.add(slots, **body, frequency="daily")  # a lunch break
+    assert [site.book(hours=day * 24 + 12).status_code for day in range(3)] == [422] * 3
+    assert site.book(hours=13).status_code == 201
+    change = {"frequency": "once"}
+    changed = site.client.patch(f"{slots}/{slot}", json=change, headers=site.headers)
+    assert changed.json()["frequency"] == "once"
+    assert site.book(hours=12).status_code == 201
+    wrong = site.client.post(slots, json=body | {"frequency": "hourly"}, headers=site.headers)
+    assert wrong.status_code == 422
+
+
 def test_link_with_bookings_cannot_be_removed(site) -> None:
     site.add_room("Room 1")
     links = f"{site.tenant}/activity_resources"
@@ -243,6 +259,37 @@ def test_closing_slot_wins_from_opening_slot(hour, duration, expected) -> None:
     assert is_open(location, starts, starts + timedelta(hours=duration)) is expected
     starts += timedelta(weeks=1)  # a closing slot does not repeat
     assert is_open(location, starts, starts + timedelta(hours=duration))
+
+
+def at(*date_and_hour: int) -> datetime:
+    return datetime(*date_and_hour, tzinfo=AMSTERDAM).astimezone(UTC)
+
+
+@pytest.mark.parametrize(
+    ("frequency", "first", "hours", "starts", "expected"),
+    [
+        ("once", at(2026, 7, 6, 18), 4, at(2026, 7, 6, 18), True),
+        ("once", at(2026, 7, 6, 18), 4, at(2026, 7, 7, 18), False),
+        ("daily", at(2026, 7, 6, 18), 4, at(2027, 1, 13, 18), True),
+        ("daily", at(2026, 7, 6, 18), 4, at(2027, 1, 13, 17), False),
+        ("weekly", at(2026, 7, 6, 18), 4, at(2027, 1, 11, 21), True),
+        ("weekly", at(2026, 7, 6, 18), 4, at(2027, 1, 12, 18), False),
+        ("monthly", at(2026, 7, 6, 18), 4, at(2027, 1, 6, 18), True),
+        ("monthly", at(2026, 7, 6, 18), 4, at(2027, 1, 7, 18), False),
+        ("monthly", at(2026, 1, 31, 18), 4, at(2027, 3, 31, 18), True),
+        ("monthly", at(2026, 1, 31, 18), 4, at(2027, 3, 3, 18), False),  # no 31 February
+        ("yearly", at(2020, 12, 24, 18), 60, at(2026, 12, 26, 12), True),
+        ("yearly", at(2020, 12, 24, 18), 60, at(2026, 12, 23, 18), False),
+        ("yearly", at(2024, 2, 29, 9), 8, at(2028, 2, 29, 9), True),
+        ("yearly", at(2024, 2, 29, 9), 8, at(2027, 3, 1, 9), False),
+        ("daily", at(2026, 7, 6, 18), 24 * 365 * 7900, at(2027, 1, 13, 3), True),  # never stops
+    ],
+)
+def test_frequency(frequency, first, hours, starts, expected) -> None:
+    slot = {"starts_at": first, "ends_at": first + timedelta(hours=hours), "frequency": frequency}
+    ends = starts + timedelta(hours=1)
+    assert is_open(amsterdam([OpeningSlot(**slot)]), starts, ends) is expected
+    assert is_open(amsterdam([ALWAYS], ClosingSlot(**slot)), starts, ends) is not expected
 
 
 def test_opening_slot_applies_from_its_first_date() -> None:

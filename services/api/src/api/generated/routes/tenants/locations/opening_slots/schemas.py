@@ -12,7 +12,7 @@ class OpeningSlotCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ends_at: AwareDatetime
-    frequency: Literal['weekly'] = 'weekly'
+    frequency: Literal['daily', 'monthly', 'once', 'weekly', 'yearly'] = 'weekly'
     starts_at: AwareDatetime
 
 
@@ -20,7 +20,7 @@ class OpeningSlotUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ends_at: AwareDatetime = None
-    frequency: Literal['weekly'] = None
+    frequency: Literal['daily', 'monthly', 'once', 'weekly', 'yearly'] = None
     starts_at: AwareDatetime = None
 
 
@@ -32,7 +32,7 @@ class OpeningSlotRead(BaseModel):
     last_updated_at: datetime
     deleted: bool
     ends_at: datetime
-    frequency: Literal['weekly']
+    frequency: Literal['daily', 'monthly', 'once', 'weekly', 'yearly']
     location_id: UUID
     starts_at: datetime
     tenant_id: UUID

@@ -58,8 +58,10 @@ Set up a location in this order, as owner or manager. Paths start with `/tenants
 2. `POST /activities`: what people do there, and how long it takes.
 3. `POST /activity_resources`: in which resources the activity can take place.
 4. `POST /locations/{location_id}/opening_slots`: when the location is open. Send the first period, as
-   `starts_at` and `ends_at`; it repeats every week from then on. For always open, use exactly one week.
+   `starts_at` and `ends_at`; it repeats every week from then on, unless you choose another `frequency`:
+   `once`, `daily`, `weekly`, `monthly` or `yearly`. For always open, use exactly one week.
 5. Optionally `POST /locations/{location_id}/closing_slots`: a period in which it is closed, such as a holiday.
+   It happens once, unless you choose another `frequency`. Closing always overrides opening.
    Bookings already made for that period stay, so cancel those yourself.
 
 Guests then book with `POST /locations/{location_id}/bookings`. The API picks the smallest free resource.

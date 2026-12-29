@@ -2,13 +2,19 @@
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from itertools import count
 from zoneinfo import ZoneInfo
 
 from api.generated.models.closing_slot import ClosingSlot
 from api.generated.models.location import Location
 from api.generated.models.opening_slot import OpeningSlot
 
-WEEK = timedelta(weeks=1)
+LONGEST_STEP = {
+    "daily": timedelta(days=1),
+    "weekly": timedelta(weeks=1),
+    "monthly": timedelta(days=31),
+    "yearly": timedelta(days=366),
+}
 
 
 def is_open(location: Location, starts: datetime, ends: datetime) -> bool:
@@ -35,10 +41,29 @@ def periods(
     if slot.frequency == "once":
         yield slot.starts_at, slot.ends_at
         return
-    # Python adds weeks to the local time, so a slot keeps its hours when the clock changes.
-    # The results are in UTC, because comparing local times ignores clock changes.
-    first_start, first_end = slot.starts_at.astimezone(zone), slot.ends_at.astimezone(zone)
-    week = max(0, (starts - slot.ends_at) // WEEK)
-    while (start := (first_start + week * WEEK).astimezone(UTC)) <= ends:
-        yield start, (first_end + week * WEEK).astimezone(UTC)
-        week += 1
+    if slot.starts_at >= ends:
+        return
+    step = LONGEST_STEP[slot.frequency]
+    # A slot that lasts longer than its step never stops, so its exact end does not matter.
+    slot_ends = min(slot.ends_at, slot.starts_at + 2 * step)
+    first = slot.starts_at.astimezone(zone)
+    length = slot_ends.astimezone(zone) - first
+    for number in count(max(0, (starts - slot_ends) // step)):  # skips those that are long past
+        start = repeat(first, slot.frequency, number)
+        if start is None:
+            continue
+        # In UTC, because comparing local times ignores clock changes.
+        if start.astimezone(UTC) >= ends:
+            return
+        yield start.astimezone(UTC), (start + length).astimezone(UTC)
+
+
+def repeat(first: datetime, frequency: str, number: int) -> datetime | None:
+    """The start of a later time, at the same local hour. None if that date does not exist."""
+    if frequency in ("daily", "weekly"):
+        return first + number * LONGEST_STEP[frequency]
+    months = first.month - 1 + number * (12 if frequency == "yearly" else 1)
+    try:
+        return first.replace(year=first.year + months // 12, month=months % 12 + 1)
+    except ValueError:  # such as 31 April; iCalendar skips these too
+        return None

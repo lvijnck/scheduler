@@ -12,16 +12,16 @@ Guests can book an activity at a location. The API checks the opening slots and 
 
 ## Decisions
 
-| Topic               | Decision                                                                                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Capacity            | One booking takes the whole resource. The group must fit its `min_capacity` and `max_capacity`                                             |
-| Who books           | Everyone, also without an account                                                                                                          |
-| Choosing a resource | The API picks the smallest free one that fits                                                                                              |
-| Opening             | Weekly slots that may span days. The whole booking must fit in one                                                                         |
-| Recurrence          | Slots store their first period and a `frequency`, as in iCalendar (RFC 5545). For now, opening slots are `weekly` and closing slots `once` |
-| Closing             | Closing slots always override opening slots                                                                                                |
-| Start time          | Any time that fits; fixed start times can come later                                                                                       |
-| Rate limits         | Set in `api.yaml`. Generation fails if guests can write without one                                                                        |
+| Topic               | Decision                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capacity            | One booking takes the whole resource. The group must fit its `min_capacity` and `max_capacity`                                                                                              |
+| Who books           | Everyone, also without an account                                                                                                                                                           |
+| Choosing a resource | The API picks the smallest free one that fits                                                                                                                                               |
+| Opening             | Weekly slots that may span days. The whole booking must fit in one                                                                                                                          |
+| Recurrence          | Slots store their first period and a `frequency`, as in iCalendar (RFC 5545): `once`, `daily`, `weekly`, `monthly` or `yearly`. Opening slots are `weekly` by default, closing slots `once` |
+| Closing             | Closing slots always override opening slots                                                                                                                                                 |
+| Start time          | Any time that fits; fixed start times can come later                                                                                                                                        |
+| Rate limits         | Set in `api.yaml`. Generation fails if guests can write without one                                                                                                                         |
 
 ## Models
 
@@ -32,8 +32,8 @@ All belong to a tenant. Everyone can read all but the bookings; owners and manag
 | `Resource`         | location, name, min_capacity, max_capacity                                              |
 | `Activity`         | name, duration_minutes                                                                  |
 | `ActivityResource` | activity, resource: where an activity may take place                                    |
-| `OpeningSlot`      | location, starts_at, ends_at, frequency (`weekly`)                                      |
-| `ClosingSlot`      | location, starts_at, ends_at, frequency (`once`)                                        |
+| `OpeningSlot`      | location, starts_at, ends_at, frequency                                                 |
+| `ClosingSlot`      | location, starts_at, ends_at, frequency                                                 |
 | `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email, phone (optional) |
 
 A `ClosingSlot` closes a location from one moment to another, such as for a holiday, whatever its opening slots say. No booking may overlap it. Bookings that already exist stay.
@@ -66,7 +66,7 @@ Examples of opening slots, in the location's timezone:
 - Friday 18:00 to Sunday 20:00: a weekend, so a 48-hour activity fits
 - Monday 00:00 to the next Monday 00:00: always open
 
-A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It does not apply before its first date.
+A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It does not apply before its first date. Dates that do not exist, such as 31 April for a monthly slot, are skipped. Later dates are calculated, not stored. The frequency is text in the database and the API checks the values, so adding one needs no migration.
 
 ## What happens when someone books
 
@@ -168,7 +168,7 @@ With `before_save`, the generator no longer reports required fields that are mis
 
 ## Not included
 
-- A calendar of opening and closing slots, and other frequencies. Later dates are calculated and not stored, so a new frequency only needs a new value and its calculation. The values match iCalendar, so a full rule (`RRULE`) can replace them if needed.
+- A calendar of opening and closing slots, an end date for repeating slots, and rules such as "every second Friday". The frequencies match iCalendar, so a full rule (`RRULE`) can replace them if needed.
 - Showing free times. Guests only find out by trying; this is the logical next step.
 - One-off openings, listing bookings by date range, minimum group size, cleaning time between bookings, confirmation emails, and guests cancelling their own booking.
 - Activities that pause at night, such as a 3-day camp from 09:00 to 17:00.

@@ -102,7 +102,10 @@ models:
       location: { ref: Location, on_delete: restrict }
       starts_at: { type: datetime }
       ends_at: { type: datetime }
-      frequency: { type: enum, values: [weekly], default: weekly }
+      frequency:
+        type: enum
+        values: [once, daily, weekly, monthly, yearly]
+        default: weekly
 
   # When a location is closed. Always overrides opening slots.
   ClosingSlot:
@@ -112,7 +115,10 @@ models:
       location: { ref: Location, on_delete: restrict }
       starts_at: { type: datetime }
       ends_at: { type: datetime }
-      frequency: { type: enum, values: [once], default: once }
+      frequency:
+        type: enum
+        values: [once, daily, weekly, monthly, yearly]
+        default: once
 
   Booking:
     table: bookings
@@ -271,6 +277,9 @@ resources:
     operations:
       create:
         { access: [owner, manager], fields: [starts_at, ends_at, frequency] }
+      update:
+        access: [owner, manager]
+        fields: [starts_at, ends_at, frequency]
       delete: { access: [owner, manager] }
       list: { access: [guest], sort: [starts_at] }
 

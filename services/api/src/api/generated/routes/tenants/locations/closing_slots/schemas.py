@@ -12,8 +12,16 @@ class ClosingSlotCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ends_at: AwareDatetime
-    frequency: Literal['once'] = 'once'
+    frequency: Literal['daily', 'monthly', 'once', 'weekly', 'yearly'] = 'once'
     starts_at: AwareDatetime
+
+
+class ClosingSlotUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ends_at: AwareDatetime = None
+    frequency: Literal['daily', 'monthly', 'once', 'weekly', 'yearly'] = None
+    starts_at: AwareDatetime = None
 
 
 class ClosingSlotRead(BaseModel):
@@ -24,7 +32,7 @@ class ClosingSlotRead(BaseModel):
     last_updated_at: datetime
     deleted: bool
     ends_at: datetime
-    frequency: Literal['once']
+    frequency: Literal['daily', 'monthly', 'once', 'weekly', 'yearly']
     location_id: UUID
     starts_at: datetime
     tenant_id: UUID
