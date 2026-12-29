@@ -27,4 +27,5 @@ class TenantRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     name: str

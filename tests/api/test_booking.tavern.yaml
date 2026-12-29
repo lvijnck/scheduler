@@ -1,0 +1,226 @@
+---
+test_name: A guest books an escape room
+marks:
+  - usefixtures: [starts_at]
+stages:
+  - name: The owner creates a company
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        name: Escape Inc
+    response:
+      status_code: 201
+      save:
+        json:
+          company: id
+  - name: The owner picks a country
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/countries"
+    response:
+      status_code: 200
+      save:
+        json:
+          country: "items[?code=='NL'] | [0].id"
+  - name: The owner picks a timezone
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/timezones"
+    response:
+      status_code: 200
+      save:
+        json:
+          timezone: "items[?name=='Europe/Amsterdam'] | [0].id"
+  - name: The owner adds a location
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        name: Centre
+        street: Damrak 1
+        postal_code: 1012 LG
+        city: Amsterdam
+        country_id: "{country}"
+        timezone_id: "{timezone}"
+    response:
+      status_code: 201
+      save:
+        json:
+          location: id
+  - name: The location is always open
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/opening_slots"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        opens_day: 1
+        opens_at: "00:00"
+        closes_day: 1
+        closes_at: "00:00"
+    response:
+      status_code: 201
+  - name: The owner adds a room
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/resources"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        name: Room 1
+        min_capacity: 2
+        max_capacity: 6
+    response:
+      status_code: 201
+      save:
+        json:
+          room: id
+  - name: The owner adds an activity
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activities"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        name: Escape game
+        duration_minutes: 60
+    response:
+      status_code: 201
+      save:
+        json:
+          activity: id
+  - name: The activity takes place in the room
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activity_resources"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        activity_id: "{activity}"
+        resource_id: "{room}"
+    response:
+      status_code: 201
+      save:
+        json:
+          link: id
+  - name: A guest books and gets the room
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{starts_at}"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 201
+      json:
+        resource_id: "{room}"
+        name: Ada
+      save:
+        json:
+          booking: id
+  - name: Another guest is too late
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{starts_at}"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 409
+  - name: A guest cannot see who booked
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+    response:
+      status_code: 401
+  - name: The owner cannot unlink the booked room
+    request:
+      method: DELETE
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activity_resources/{link}"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+    response:
+      status_code: 409
+  - name: The owner cancels the booking
+    request:
+      method: DELETE
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings/{booking}"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+    response:
+      status_code: 204
+  - name: The other guest can book now
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{starts_at}"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 201
+      save:
+        json:
+          second_booking: id
+  - name: The owner deletes the room
+    request:
+      method: DELETE
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/resources/{room}"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+    response:
+      status_code: 204
+  - name: The deleted room can still be listed
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/resources?deleted=true"
+    response:
+      status_code: 200
+      json:
+        total: 1
+        items:
+          - id: "{room}"
+            deleted: true
+  - name: The activity has no rooms left
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activities/{activity}"
+    response:
+      status_code: 200
+      json:
+        resources: []
+  - name: The booking still has its room
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings/{second_booking}"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+    response:
+      status_code: 200
+      json:
+        resource_id: "{room}"
+  - name: A guest can no longer book
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{starts_at}"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 422

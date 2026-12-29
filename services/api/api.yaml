@@ -52,8 +52,87 @@ models:
       timezone: { ref: Timezone }
       latitude: { type: float, optional: true, ge: -90, le: 90 }
       longitude: { type: float, optional: true, ge: -180, le: 180 }
+    relations:
+      timezone: { model: Timezone }
+      opening_slots: { model: OpeningSlot }
+      closing_slots: { model: ClosingSlot }
     unique:
       - [tenant, name]
+
+  # Something at a location that one group at a time can book, such as an escape room.
+  Resource:
+    table: resources
+    fields:
+      tenant: { ref: Tenant }
+      location: { ref: Location }
+      name: { type: string, min_length: 1, max_length: 200 }
+      # The smallest and largest group
+      min_capacity: { type: integer, default: 1, ge: 1 }
+      max_capacity: { type: integer, ge: 1 }
+    unique:
+      - [location, name]
+
+  Activity:
+    table: activities
+    fields:
+      tenant: { ref: Tenant }
+      name: { type: string, min_length: 1, max_length: 200 }
+      duration_minutes: { type: integer, ge: 1, le: 10080 } # at most a week
+    relations:
+      resources: { model: Resource, through: ActivityResource }
+    unique:
+      - [tenant, name]
+
+  # Where an activity can take place.
+  ActivityResource:
+    table: activity_resources
+    fields:
+      tenant: { ref: Tenant }
+      activity: { ref: Activity, on_delete: restrict }
+      resource: { ref: Resource, on_delete: restrict }
+    unique:
+      - [activity, resource]
+
+  # Repeats every week, in the location's timezone. Days are 1 (Monday) to 7 (Sunday).
+  # If it closes at or before the moment it opens, it closes in the next week.
+  OpeningSlot:
+    table: opening_slots
+    fields:
+      tenant: { ref: Tenant }
+      location: { ref: Location, on_delete: restrict }
+      opens_day: { type: integer, ge: 1, le: 7 }
+      opens_at: { type: time }
+      closes_day: { type: integer, ge: 1, le: 7 }
+      closes_at: { type: time }
+
+  # A period in which the location is closed, whatever its opening slots say.
+  ClosingSlot:
+    table: closing_slots
+    fields:
+      tenant: { ref: Tenant }
+      location: { ref: Location, on_delete: restrict }
+      starts_at: { type: datetime }
+      ends_at: { type: datetime }
+
+  Booking:
+    table: bookings
+    fields:
+      tenant: { ref: Tenant }
+      # Bookings are never deleted or emptied because something else is deleted.
+      location: { ref: Location, on_delete: restrict }
+      activity: { ref: Activity, on_delete: restrict }
+      resource: { ref: Resource, on_delete: restrict }
+      # Makes the database refuse to unlink an activity and a resource that have bookings.
+      activity_resource:
+        { ref: ActivityResource, on_delete: restrict, hidden: true }
+      starts_at: { type: datetime }
+      ends_at: { type: datetime }
+      people: { type: integer, ge: 1 }
+      name: { type: string, min_length: 1, max_length: 200 }
+      email: { type: string, max_length: 320, pattern: '^[^@\s]+@[^@\s]+$' }
+      phone: { type: string, optional: true, min_length: 1, max_length: 50 }
+    index:
+      - [location, ends_at] # to find overlapping bookings without reading past ones
 
 auth:
   user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
@@ -134,3 +213,80 @@ resources:
           - longitude
       get: { access: [guest] }
       list: { access: [guest], filters: [city, country], sort: [name] }
+
+  resources:
+    model: Resource
+    scope: tenant
+    parent: location
+    operations:
+      create:
+        { access: [owner, manager], fields: [name, min_capacity, max_capacity] }
+      update:
+        { access: [owner, manager], fields: [name, min_capacity, max_capacity] }
+      delete:
+        access: [owner, manager]
+        soft: true # bookings keep referring to it
+      get: { access: [guest] }
+      list: { access: [guest], sort: [name] }
+
+  activities:
+    model: Activity
+    scope: tenant
+    operations:
+      create: { access: [owner, manager], fields: [name, duration_minutes] }
+      update: { access: [owner, manager], fields: [name, duration_minutes] }
+      delete:
+        access: [owner, manager]
+        soft: true # bookings keep referring to it
+      get: { access: [guest] }
+      list: { access: [guest], sort: [name] }
+
+  activity_resources:
+    model: ActivityResource
+    scope: tenant
+    operations:
+      create: { access: [owner, manager], fields: [activity, resource] }
+      delete:
+        access: [owner, manager]
+      list: { access: [guest], filters: [activity, resource] }
+
+  opening_slots:
+    model: OpeningSlot
+    scope: tenant
+    parent: location
+    operations:
+      create:
+        access: [owner, manager]
+        fields: [opens_day, opens_at, closes_day, closes_at]
+      update:
+        access: [owner, manager]
+        fields: [opens_day, opens_at, closes_day, closes_at]
+      delete: { access: [owner, manager] }
+      list: { access: [guest], sort: [opens_day] }
+
+  closing_slots:
+    model: ClosingSlot
+    scope: tenant
+    parent: location
+    operations:
+      create: { access: [owner, manager], fields: [starts_at, ends_at] }
+      delete: { access: [owner, manager] }
+      list: { access: [guest], sort: [starts_at] }
+
+  # No update: cancel (delete) and book again, so the rules in api/bookings.py always apply.
+  bookings:
+    model: Booking
+    scope: tenant
+    parent: location
+    operations:
+      create:
+        access: [guest]
+        rate_limit: { requests: 10, seconds: 3600 }
+        fields: [activity, starts_at, people, name, email, phone]
+        before_save: api.bookings:schedule # fills resource, activity_resource and ends_at
+      delete: { access: [owner, manager, staff] }
+      get: { access: [owner, manager, staff] }
+      list:
+        access: [owner, manager, staff]
+        filters: [activity, resource]
+        sort: [starts_at]

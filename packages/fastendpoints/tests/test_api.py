@@ -283,6 +283,55 @@ def test_relations_are_returned(client, items, boss) -> None:
         assert [t["name"] for t in shown["tags"]] == ["red"]
 
 
+def test_direct_relations(client, visitor, items, boss) -> None:
+    item, _ = add_item(client, items)
+    shown = client.get(item, headers=boss).json()
+    assert shown["country"] is None and shown["visits"] == []
+
+    visit = visitor.post(f"{item}/visits", json={"starts": "10:00"}).json()
+    for _ in range(2):  # also when the reference changes
+        name = {"name": f"Country {uuid.uuid4()}"}
+        country = client.post("/countries", json=name, headers=boss).json()
+        changed = client.patch(item, json={"country_id": country["id"]}, headers=boss).json()
+        assert changed["country"] == client.get(item, headers=boss).json()["country"] == country
+    assert client.get(items, headers=boss).json()["items"][0]["visits"] == [visit]
+
+
+def test_soft_delete(client, visitor, items, boss) -> None:
+    item, tag = add_item(client, items, "red", boss)
+    tags, links = (items.replace("/items", f"/{name}") for name in ("tags", "item_tags"))
+    body = {"item_id": item.split("/")[-1], "tag_id": tag}
+    assert client.post(links, json=body, headers=boss).status_code == 201
+    visit = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag}).json()
+    assert client.post(tags, json={"name": "red"}, headers=boss).status_code == 409
+
+    assert client.delete(f"{tags}/{tag}", headers=boss).status_code == 204
+    for method in ("GET", "PATCH", "DELETE"):
+        response = client.request(method, f"{tags}/{tag}", json={"name": "x"}, headers=boss)
+        assert response.status_code == 404
+    assert client.get(tags, headers=boss).json()["total"] == 0
+    deleted = client.get(tags, params={"deleted": True}, headers=boss).json()["items"]
+    assert [(t["id"], t["deleted"]) for t in deleted] == [(tag, True)]
+    assert client.get(item, headers=boss).json()["tags"] == []
+    refused = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})
+    assert refused.status_code == 422
+    # What referred to it still does, and its name can be used again.
+    assert client.get(f"{item}/visits", headers=boss).json()["items"] == [visit]
+    assert client.post(tags, json={"name": "red"}, headers=boss).status_code == 201
+
+
+def test_soft_deleted_rows_leave_relations_and_paths(client, visitor, items, boss) -> None:
+    item, _ = add_item(client, items)
+    first, second = (
+        visitor.post(f"{item}/visits", json={"starts": "10:00"}).json()["id"] for _ in range(2)
+    )
+    assert client.delete(f"{item}/visits/{first}", headers=boss).status_code == 204
+    assert [v["id"] for v in client.get(item, headers=boss).json()["visits"]] == [second]
+    assert client.delete(item, headers=boss).status_code == 204
+    for url in (f"{item}/visits", f"{item}/visits/{second}"):
+        assert client.get(url, headers=boss).status_code == 404
+
+
 def test_before_save(client, visitor, items, boss) -> None:
     item, tag = add_item(client, items, "red", boss)
     visit = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})
