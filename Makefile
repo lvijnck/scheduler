@@ -1,7 +1,7 @@
 # Run `make` to list all commands.
 
 .DEFAULT_GOAL := help
-.PHONY: up down reset logs ps token psql generate migration migrate install test lint format help
+.PHONY: up down reset logs ps token psql generate migration migrate install test test-api lint format help
 
 ##@ Run the scheduler
 
@@ -44,7 +44,7 @@ migration: ## Create a migration from model changes, needs `make up` first: make
 		uv run --directory services/api alembic revision --autogenerate -m "$(m)"
 
 migrate: ## Apply new migrations to the local database
-	docker compose -f deploy/docker-compose.yml run --rm --build migrate
+	docker compose -f deploy/docker-compose.yml run --rm --build migrate alembic upgrade head
 
 ##@ Check the code
 
@@ -53,6 +53,10 @@ install: ## Install all Python dependencies
 
 test: ## Run all tests (needs Docker)
 	uv run --all-packages pytest
+
+test-api: ## Run the API tests against a temporary copy of everything
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build --force-recreate \
+		--abort-on-container-exit --exit-code-from tavern
 
 lint: ## Check style, formatting and generated code
 	uv run ruff check .

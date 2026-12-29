@@ -21,35 +21,47 @@ services:
       interval: 2s
       retries: 30
 
-  # Applies new migrations, then exits.
+  # Applies new migrations, then keeps running so that others can wait until it is healthy.
   migrate:
     build: &build
       context: ..
       dockerfile: services/api/Dockerfile
     image: scheduler-api
-    command: ["alembic", "upgrade", "head"]
+    command: sh -c "alembic upgrade head && touch /tmp/done && exec sleep infinity"
+    init: true # so that it stops at once
+    healthcheck:
+      test: test -f /tmp/done
+      interval: 1s
+      retries: 60
     environment:
       DATABASE_URL: &database-url postgresql+asyncpg://scheduler:${DB_PASSWORD:-scheduler}@db:5432/scheduler
     depends_on:
       db: { condition: service_healthy }
 
-  # Makes Keycloak's test user admin@example.com a platform admin, then exits.
+  # Makes Keycloak's test user admin@example.com a platform admin, then keeps running like migrate.
   # The subject is that user's id in keycloak/scheduler-realm.json.
   seed:
     image: postgres:18.7
     command:
-      - psql
-      - --command
+      - sh
+      - -c
       - |
-        INSERT INTO users (id, subject, email, is_admin)
-        VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000002', 'admin@example.com', true)
-        ON CONFLICT (subject) DO UPDATE SET is_admin = true
+        psql --command "
+          INSERT INTO users (id, subject, email, is_admin)
+          VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000002', 'admin@example.com', true)
+          ON CONFLICT (subject) DO UPDATE SET is_admin = true
+        " && touch /tmp/done && exec sleep infinity
+    init: true # so that it stops at once
+    healthcheck:
+      test: test -f /tmp/done
+      interval: 1s
+      retries: 60
     environment:
       PGHOST: db
       PGUSER: scheduler
       PGPASSWORD: ${DB_PASSWORD:-scheduler}
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      migrate: { condition: service_healthy }
 
   api:
     build: *build
@@ -63,7 +75,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
-      seed: { condition: service_completed_successfully }
+      seed: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     healthcheck:
       test: curl --fail --silent http://localhost:8000/health

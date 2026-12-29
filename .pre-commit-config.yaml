@@ -9,7 +9,8 @@ repos:
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: check-yaml
-        args: [--allow-multiple-documents]
+        # --unsafe only checks the syntax, so tags such as !int (Tavern) and !reset (Compose) work
+        args: [--allow-multiple-documents, --unsafe]
       - id: check-json
         # tsconfig and editor configs are JSONC (comments allowed)
         exclude: (^|/)((ts|js)config[^/]*\.json|\.vscode/.*|\.devcontainer/.*|\.devcontainer\.json)$
