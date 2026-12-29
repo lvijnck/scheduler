@@ -36,8 +36,8 @@ make down     # stop, and keep the database
 | Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
 | Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
 
-The first time, `make up` also runs the API tests, so that you have some companies, locations and bookings
-to start with. A new database gets them again.
+The first time, `make up` also runs the API tests, so that you have a company with a location and
+bookings to start with. A new database gets it again.
 
 A tenant's booking page is at `http://localhost:3001/<tenant id>/book`. It needs a location with opening
 slots, and an activity linked to a resource there. To find one, run this in `make psql`:

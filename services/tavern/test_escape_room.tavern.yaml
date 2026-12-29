@@ -1,0 +1,302 @@
+---
+test_name: A company opens an escape room and guests book it
+marks:
+  - usefixtures: [monday]
+stages:
+  - name: The owner creates a company
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants"
+      headers: &owner
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+      json:
+        name: Escape Inc
+    response:
+      status_code: 201
+      save:
+        json:
+          company: id
+  - name: The manager looks up their id
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/me"
+      headers: &manager
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: manager } }
+    response:
+      status_code: 200
+      save:
+        json:
+          manager: id
+  - name: The staff member looks up their id
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/me"
+      headers: &staff
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: staff } }
+    response:
+      status_code: 200
+      save:
+        json:
+          staff: id
+  - name: The owner adds the manager
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/memberships"
+      headers: *owner
+      json:
+        user_id: "{manager}"
+        role: manager
+    response:
+      status_code: 201
+  - name: The owner adds the staff member
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/memberships"
+      headers: *owner
+      json:
+        user_id: "{staff}"
+        role: staff
+    response:
+      status_code: 201
+      save:
+        json:
+          staff_member: id
+  - name: The manager picks a country
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/countries"
+      headers: *manager
+    response:
+      status_code: 200
+      save:
+        json:
+          country: "items[?code=='NL'] | [0].id"
+  - name: The manager picks a timezone
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/timezones"
+      headers: *manager
+    response:
+      status_code: 200
+      save:
+        json:
+          timezone: "items[?name=='Europe/Amsterdam'] | [0].id"
+  - name: The manager adds a location
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations"
+      headers: *manager
+      json:
+        name: Centre
+        street: Damrak 1
+        postal_code: 1012 LG
+        city: Amsterdam
+        country_id: "{country}"
+        timezone_id: "{timezone}"
+    response:
+      status_code: 201
+      save:
+        json:
+          location: id
+  - name: The location is open every Monday from 10:00 to 22:00
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/opening_slots"
+      headers: *manager
+      json:
+        starts_at: "2026-01-05T10:00:00+01:00"
+        ends_at: "2026-01-05T22:00:00+01:00"
+        frequency: weekly
+    response:
+      status_code: 201
+  - name: The location is closed next Monday from 14:00 to 16:00 UTC
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/closing_slots"
+      headers: *manager
+      json:
+        starts_at: "{monday}T14:00:00Z"
+        ends_at: "{monday}T16:00:00Z"
+    response:
+      status_code: 201
+  - name: The manager adds a room
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/resources"
+      headers: *manager
+      json:
+        name: Room 1
+        min_capacity: 2
+        max_capacity: 6
+    response:
+      status_code: 201
+      save:
+        json:
+          room: id
+  - name: The manager adds an activity
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activities"
+      headers: *manager
+      json:
+        name: Escape game
+        duration_minutes: 60
+    response:
+      status_code: 201
+      save:
+        json:
+          activity: id
+  - name: The activity takes place in the room
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activity_resources"
+      headers: *manager
+      json:
+        activity_id: "{activity}"
+        resource_id: "{room}"
+    response:
+      status_code: 201
+      save:
+        json:
+          link: id
+  - name: Staff cannot change the location
+    request:
+      method: PATCH
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}"
+      headers: *staff
+      json:
+        city: Utrecht
+    response:
+      status_code: 403
+  - name: A guest sees the unchanged location
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations"
+    response:
+      status_code: 200
+      json:
+        total: 1
+        items:
+          - id: "{location}"
+            city: Amsterdam
+  - name: A guest books and gets the room
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json: &booking
+        activity_id: "{activity}"
+        starts_at: "{monday}T12:00:00Z"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 201
+      json:
+        resource_id: "{room}"
+      save:
+        json:
+          booking: id
+  - name: Another guest is too late
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json: *booking
+    response:
+      status_code: 409
+  - name: A guest cannot book outside the opening hours
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        <<: *booking
+        starts_at: "{monday}T03:00:00Z"
+    response:
+      status_code: 422
+      json:
+        detail: The location is not open for the whole activity
+  - name: A guest cannot book in the closing slot, although it is within the opening hours
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        <<: *booking
+        starts_at: "{monday}T14:00:00Z"
+    response:
+      status_code: 422
+      json:
+        detail: The location is not open for the whole activity
+  - name: A guest can book when the closing slot ends
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        <<: *booking
+        starts_at: "{monday}T16:00:00Z"
+    response:
+      status_code: 201
+  - name: A guest cannot see who booked
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+    response:
+      status_code: 401
+  - name: The manager cannot unlink the booked room
+    request:
+      method: DELETE
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activity_resources/{link}"
+      headers: *manager
+    response:
+      status_code: 409
+  - name: The manager cancels the first booking
+    request:
+      method: DELETE
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings/{booking}"
+      headers: *manager
+    response:
+      status_code: 204
+  - name: Another guest can book that time now
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json: *booking
+    response:
+      status_code: 201
+  - name: The owner lists the bookings of all locations
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/bookings"
+      headers: *owner
+    response:
+      status_code: 200
+      json:
+        total: 2
+  - name: Another user cannot open the company
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      headers: &visitor
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: visitor } }
+    response:
+      status_code: 404
+  - name: The platform admin can open the company
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      headers: &admin
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: admin } }
+    response:
+      status_code: 200
+  - name: The owner removes the staff member
+    request:
+      method: DELETE
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/memberships/{staff_member}"
+      headers: *owner
+    response:
+      status_code: 204
+  - name: The former staff member cannot open the company
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      headers: *staff
+    response:
+      status_code: 404
