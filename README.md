@@ -1,6 +1,6 @@
 # scheduler
 
-Python services and packages for the scheduler, managed as a [uv](https://docs.astral.sh/uv/) workspace.
+The scheduler: Python services and packages, and a Next.js frontend. Python is managed as a [uv](https://docs.astral.sh/uv/) workspace.
 
 ## Layout
 
@@ -16,11 +16,12 @@ deploy/            # Docker Compose files and the local Keycloak setup
 Makefile           # all common commands
 services/
   api/             # FastAPI service (see services/api/README.md)
+  web/             # Next.js frontend (see services/web/CLAUDE.md)
 ```
 
 ## Getting started
 
-You need Docker, and for development also uv and Python 3.12 or newer. Run `make` to see every
+You need Docker, and for development also uv, Python 3.12 and Node.js 26 or newer. Run `make` to see every
 command.
 
 ```sh
@@ -30,6 +31,7 @@ make down     # stop, and keep the database
 
 | What                                 | Where                                        |
 | ------------------------------------ | -------------------------------------------- |
+| Frontend                             | http://localhost:3001                        |
 | API documentation                    | http://localhost:8000/docs                   |
 | Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
 | Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
@@ -37,7 +39,8 @@ make down     # stop, and keep the database
 The ports are fixed in `deploy/docker-compose.yml`. To use another database password, set `DB_PASSWORD`
 (letters and digits) before the first `make up`. Postgres only reads it when it creates the database.
 
-For hot reload, add the development file. Saved code changes then restart the API:
+For hot reload, add the development file. Saved code changes then show up in the
+API and the frontend:
 
 ```sh
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build
