@@ -93,7 +93,9 @@ resources:
     scope: none
     operations:
       list:
-        { access: [guest], sort: [name], paging: { size: 250, max_size: 250 } }
+        access: [guest]
+        sort: [name]
+        paging: { size: 250, max_size: 250 }
 
   timezones:
     model: Timezone
@@ -111,28 +113,24 @@ resources:
       create:
         access: [owner, manager]
         fields:
-          [
-            name,
-            street,
-            postal_code,
-            city,
-            country,
-            timezone,
-            latitude,
-            longitude,
-          ]
+          - name
+          - street
+          - postal_code
+          - city
+          - country
+          - timezone
+          - latitude
+          - longitude
       update:
         access: [owner, manager]
         fields:
-          [
-            name,
-            street,
-            postal_code,
-            city,
-            country,
-            timezone,
-            latitude,
-            longitude,
-          ]
+          - name
+          - street
+          - postal_code
+          - city
+          - country
+          - timezone
+          - latitude
+          - longitude
       get: { access: [guest] }
       list: { access: [guest], filters: [city, country], sort: [name] }
