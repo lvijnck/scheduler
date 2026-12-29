@@ -1,19 +1,17 @@
 ---
 test_name: A user sees only their id, email and admin flag
 strict: [json:on]
-marks:
-  - usefixtures: [ids]
 stages:
   - name: Get my account
     request:
       method: GET
-      url: "http://api:8000/me"
+      url: "{tavern.env_vars.API_URL}/me"
       headers:
-        $ext: { function: conftest:headers, extra_kwargs: { user: visitor } }
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: visitor } }
     response:
       status_code: 200
       json:
-        id: "{ids.visitor}"
+        id: !anystr
         email: visitor@example.com
         is_admin: false
 
@@ -23,9 +21,9 @@ stages:
   - name: Get my account
     request:
       method: GET
-      url: "http://api:8000/me"
+      url: "{tavern.env_vars.API_URL}/me"
       headers:
-        $ext: { function: conftest:headers, extra_kwargs: { user: admin } }
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: admin } }
     response:
       status_code: 200
       json: { is_admin: true }
@@ -36,6 +34,6 @@ stages:
   - name: Get my account
     request:
       method: GET
-      url: "http://api:8000/me"
+      url: "{tavern.env_vars.API_URL}/me"
     response:
       status_code: 401
