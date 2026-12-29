@@ -12,11 +12,12 @@ dependencies = [
     "ruamel.yaml>=0.18",
     "sqlalchemy[asyncio]>=2.0.40",
     "sqlmodel>=0.0.50",
+    "typer>=0.15",
     "tzdata",
 ]
 
 [project.scripts]
-fastendpoints = "fastendpoints.cli:main"
+fastendpoints = "fastendpoints.cli:app"
 
 [build-system]
 requires = ["hatchling"]

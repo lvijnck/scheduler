@@ -20,8 +20,7 @@ From the repository root:
 ```sh
 uv sync --all-packages
 uv run --directory services/api alembic upgrade head
-uv run --package api api                      # serves on http://127.0.0.1:8000
-uv run uvicorn api.main:app --reload          # development server with auto-reload
+uv run uvicorn api.main:app --reload          # serves on http://127.0.0.1:8000
 ```
 
 All endpoints are listed at `/docs`.

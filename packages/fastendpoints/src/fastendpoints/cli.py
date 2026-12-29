@@ -1,12 +1,15 @@
 """The `fastendpoints` command."""
 
-import argparse
-import sys
 import tomllib
 from pathlib import Path
+from typing import Annotated
+
+import typer
 
 from fastendpoints.generate import MANIFEST, render
 from fastendpoints.spec import SpecError, load
+
+app = typer.Typer(help="Generate a FastAPI API from one YAML file.", no_args_is_help=True)
 
 
 def _settings() -> tuple[Path, Path]:
@@ -42,31 +45,40 @@ def _changes(files: dict[str, str], output: Path) -> tuple[list[str], list[str]]
     return write, remove
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="fastendpoints")
-    commands = parser.add_subparsers(dest="command", required=True)
-    generate = commands.add_parser("generate", help="write the generated code")
-    generate.add_argument("--dry-run", action="store_true", help="only show what would change")
-    commands.add_parser("check", help="fail if the generated code is out of date")
-    args = parser.parse_args()
-
+def _plan() -> tuple[dict[str, str], Path, list[str], list[str]]:
     try:
         spec, output = _settings()
         files = render(load(spec))
-        write, remove = _changes(files, output)
+        return files, output, *_changes(files, output)
     except SpecError as error:
-        sys.exit(str(error))
+        typer.echo(error, err=True)
+        raise typer.Exit(1) from error
 
-    if args.command == "check":
-        if write or remove:
-            sys.exit("\n".join(["Out of date, run `fastendpoints generate`:", *write, *remove]))
-        return
+
+@app.command()
+def generate(
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Only show what would change.")
+    ] = False,
+) -> None:
+    """Write the generated code."""
+    files, output, write, remove = _plan()
     for path in write:
-        print(f"write {output / path}")
-        if not args.dry_run:
+        typer.echo(f"write {output / path}")
+        if not dry_run:
             (output / path).parent.mkdir(parents=True, exist_ok=True)
             (output / path).write_text(files[path], encoding="utf-8")
     for path in remove:
-        print(f"remove {output / path}")
-        if not args.dry_run:
+        typer.echo(f"remove {output / path}")
+        if not dry_run:
             (output / path).unlink()
+
+
+@app.command()
+def check() -> None:
+    """Fail if the generated code is out of date."""
+    _, _, write, remove = _plan()
+    if write or remove:
+        typer.echo("Out of date, run `fastendpoints generate`:", err=True)
+        typer.echo("\n".join([*write, *remove]), err=True)
+        raise typer.Exit(1)
