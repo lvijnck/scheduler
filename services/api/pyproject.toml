@@ -11,9 +11,6 @@ dependencies = [
     "uvicorn[standard]>=0.30",
 ]
 
-[project.scripts]
-api = "api.__main__:main"
-
 [tool.uv.sources]
 fastendpoints = { workspace = true }
 
