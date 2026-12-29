@@ -11,7 +11,7 @@ dependencies = [
     "pyjwt[crypto]>=2.10",
     "ruamel.yaml>=0.18",
     "sqlalchemy[asyncio]>=2.0.40",
-    "sqlmodel>=0.0.50",
+    "sqlmodel>=0.0.56",
     "typer>=0.15",
     "tzdata",
 ]

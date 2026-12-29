@@ -3,9 +3,8 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, MetaData, func
 from sqlalchemy.orm import registry
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, MetaData, SQLModel, func
 
 from fastendpoints.runtime import NAMING_CONVENTION
 
@@ -19,12 +18,10 @@ class Base(SQLModel, registry=registry(metadata=metadata)):
     created_at: datetime = Field(
         default=None,
         nullable=False,
-        sa_type=DateTime(timezone=True),
         sa_column_kwargs={"server_default": func.now()},
     )
     last_updated_at: datetime = Field(
         default=None,
         nullable=False,
-        sa_type=DateTime(timezone=True),
         sa_column_kwargs={"server_default": func.now(), "onupdate": func.now()},
     )

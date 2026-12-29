@@ -2,8 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import Text, UniqueConstraint
-from sqlmodel import Field
+from sqlmodel import Field, UniqueConstraint
 
 from ..base import Base
 
@@ -14,6 +13,6 @@ class Membership(Base, table=True):
         UniqueConstraint("user_id", "tenant_id"),
     )
 
-    role: str = Field(sa_type=Text())
+    role: str
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     user_id: UUID = Field(foreign_key="users.id", index=True, ondelete="RESTRICT")

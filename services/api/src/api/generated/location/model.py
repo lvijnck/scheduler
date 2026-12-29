@@ -2,8 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import Double, Text, UniqueConstraint
-from sqlmodel import Field
+from sqlmodel import Field, UniqueConstraint
 
 from ..base import Base
 
@@ -14,12 +13,12 @@ class Location(Base, table=True):
         UniqueConstraint("tenant_id", "name"),
     )
 
-    city: str = Field(sa_type=Text())
-    country: str = Field(sa_type=Text())
-    latitude: float | None = Field(default=None, sa_type=Double(), nullable=True)
-    longitude: float | None = Field(default=None, sa_type=Double(), nullable=True)
-    name: str = Field(sa_type=Text())
-    postal_code: str = Field(sa_type=Text())
-    street: str = Field(sa_type=Text())
+    city: str
+    country: str
+    latitude: float | None = None
+    longitude: float | None = None
+    name: str
+    postal_code: str
+    street: str
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
-    timezone: str = Field(sa_type=Text())
+    timezone: str

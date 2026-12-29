@@ -24,8 +24,9 @@ RULES_BY_TYPE = {
 DEFAULT_TYPES = {"string", "integer", "float", "decimal", "boolean", "timezone", "enum"}
 # Names the generated modules import or define themselves.
 RESERVED_MODELS = set(
-    "APIRouter Annotated Base BaseModel Claims ConfigDict CurrentUser Database Decimal Depends "
-    "Field Literal None True False Page Params UUID UniqueConstraint Scopes Auth".split()
+    "APIRouter Annotated Base BigInteger BaseModel Claims ConfigDict CurrentUser Database "
+    "Decimal Depends Field Literal None True False Page Params UUID UniqueConstraint "
+    "Scopes Auth".split()
 )
 RESERVED_PARAMS = set(
     "apaginate db ordered page params query scope select size sort types user".split()

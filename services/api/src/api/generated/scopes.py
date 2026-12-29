@@ -6,8 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_
-from sqlmodel import select
+from sqlmodel import and_, select
 
 from fastendpoints.runtime import Database, not_found, one_or_404
 
