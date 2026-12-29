@@ -6,8 +6,8 @@
 ##@ Run the scheduler
 
 up: ## Start everything in the background
-	docker compose -f deploy/docker-compose.yml up --build --detach --wait api
-	@echo "API: http://localhost:8000/docs  Keycloak: http://localhost:8180 (admin / admin)"
+	docker compose -f deploy/docker-compose.yml up --build --detach --wait frontend
+	@echo "Frontend: http://localhost:3001  API: http://localhost:8000/docs  Keycloak: http://localhost:8180 (admin / admin)"
 
 down: ## Stop everything and keep the database
 	docker compose -f deploy/docker-compose.yml down
@@ -48,20 +48,22 @@ migrate: ## Apply new migrations to the local database
 
 ##@ Check the code
 
-install: ## Install all Python dependencies
+install: ## Install all dependencies
 	uv sync --all-packages
+	npm --prefix services/frontend ci
 
 test: ## Run all tests (needs Docker)
 	uv run --all-packages pytest
 
 test-api: ## Run the API tests against a temporary copy of everything
 	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build --force-recreate \
-		--abort-on-container-exit --exit-code-from tavern
+		--abort-on-container-exit --exit-code-from tavern tavern
 
 lint: ## Check style, formatting and generated code
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run --directory services/api fastendpoints check
+	npm --prefix services/frontend run lint
 
 format: ## Fix style and formatting
 	uv run ruff check --fix .
