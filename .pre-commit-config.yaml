@@ -1,0 +1,47 @@
+repos:
+  # General hygiene
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-json
+        # tsconfig and editor configs are JSONC (comments allowed)
+        exclude: (^|/)((ts|js)config[^/]*\.json|\.vscode/.*|\.devcontainer/.*|\.devcontainer\.json)$
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+        exclude: (^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|uv\.lock|poetry\.lock)$
+      - id: detect-private-key
+      - id: check-executables-have-shebangs
+      - id: debug-statements
+
+  # Python (lint before format)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+        # upstream default includes markdown; narrowed to avoid fighting prettier
+        types_or: [python, pyi, jupyter]
+
+  # Docker
+  - repo: https://github.com/AleksaC/hadolint-py
+    rev: v2.18.0
+    hooks:
+      - id: hadolint
+
+  # Web (JS/TS/CSS/JSON/Markdown/YAML)
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: v3.10.3
+    hooks:
+      - id: prettier
+        exclude: (^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|uv\.lock|poetry\.lock)$

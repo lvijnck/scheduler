@@ -1,6 +1,70 @@
-.venv/
+# --- Python ---
+# build/, dist/ and out/ (see Node section) are intentionally unanchored so
+# they also match inside nested monorepo apps.
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.eggs/
+build/
+dist/
 .pytest_cache/
+.mypy_cache/
 .ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+.vercel/
+.turbo/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+*.pem
+
+# --- Environment files ---
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# --- Docker / Compose local overrides ---
+docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml
+
+# --- OS / editors / logs ---
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.log
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/*.code-snippets
+
+# --- Tools ---
 .uzi/
