@@ -148,8 +148,7 @@ resources:
       update: { access: [boss], fields: [name] }
       get: { access: [boss] }
       list: { access: [boss] }
-      delete:
-        { access: [boss], soft: true, before_delete: sample_hooks:keep_locked }
+      delete: { access: [boss], soft: true }
   item_tags:
     model: ItemTag
     scope: team

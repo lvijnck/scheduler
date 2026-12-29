@@ -81,7 +81,6 @@ MISTAKES = [
     ("  LaunchSlot:\n", "    relations: { slots: { model: LaunchSlot } }\n  LaunchSlot:\n",
      "LaunchSlot needs a resource"),
     ("index: [[item, starts]]", "index: [[item, ends]]", "unknown field 'ends'"),
-    ("sample_hooks:keep_locked", "keep_locked", "delete.before_delete"),
     ("      summary: { type: string }", "      deleted: { type: string }", "'deleted' is reserved"),
     ("sort: [count, created_at]", "sort: [deleted]", "unknown field 'deleted'"),
     ("resources:\n", "resources:\n  users:\n    model: User\n    scope: none\n    operations:\n"

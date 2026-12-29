@@ -26,6 +26,7 @@ class BookingRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     activity_id: UUID
     email: str
     ends_at: datetime

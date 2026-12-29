@@ -43,9 +43,10 @@ async def list_opening_slots(
     db: Database,
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["opens_day", "-opens_day"], Query()] = "opens_day",
+    deleted: bool = False,
 ) -> Page[OpeningSlotRead]:
     await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
-    query = select(OpeningSlot).where(OpeningSlot.tenant_id == scope.tenant.id).where(OpeningSlot.location_id == location_id).where(OpeningSlot.deleted.is_(False))
+    query = select(OpeningSlot).where(OpeningSlot.tenant_id == scope.tenant.id).where(OpeningSlot.location_id == location_id).where(OpeningSlot.deleted == deleted)
     return await apaginate(db, ordered(query, OpeningSlot, sort), params)
 
 

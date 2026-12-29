@@ -13,5 +13,6 @@ class CountryRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     code: str
     name: str

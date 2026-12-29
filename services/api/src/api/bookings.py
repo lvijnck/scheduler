@@ -1,4 +1,4 @@
-"""The rules for bookings. Generated endpoints call these functions, as set in api.yaml."""
+"""The rules for new bookings. The generated endpoint calls `schedule` just before saving."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -9,7 +9,6 @@ from api.generated.models.activity import Activity
 from api.generated.models.activity_resource import ActivityResource
 from api.generated.models.booking import Booking
 from api.generated.models.location import Location
-from api.generated.models.resource import Resource
 from api.opening import is_open
 from fastendpoints.runtime import Database
 
@@ -46,21 +45,8 @@ async def schedule(db: Database, booking: Booking, location: Location, activity:
     if not free:
         raise HTTPException(409, "Nothing is free at this time")
     booking.resource_id = min(free, key=lambda r: (r.max_capacity, r.name)).id
-
-
-async def refuse_if_booked(db: Database, row: Activity | Resource | ActivityResource) -> None:
-    """Refuse to delete an activity, a resource or their link while there are bookings to come."""
-    # shortcut: a booking made in the same instant can slip through. It keeps its activity and
-    # resource; lock the location here too if that becomes a problem.
-    upcoming = select(Booking.id).where(Booking.ends_at > datetime.now(UTC))
-    match row:
-        case Activity():
-            upcoming = upcoming.where(Booking.activity_id == row.id)
-        case Resource():
-            upcoming = upcoming.where(Booking.resource_id == row.id)
-        case ActivityResource():
-            upcoming = upcoming.where(
-                Booking.activity_id == row.activity_id, Booking.resource_id == row.resource_id
-            )
-    if (await db.exec(upcoming.limit(1))).first():
-        raise HTTPException(409, "There are upcoming bookings")
+    link = select(ActivityResource.id).where(
+        ActivityResource.activity_id == activity.id,
+        ActivityResource.resource_id == booking.resource_id,
+    )
+    booking.activity_resource_id = (await db.exec(link)).one()

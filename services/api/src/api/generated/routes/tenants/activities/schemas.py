@@ -31,6 +31,7 @@ class ActivityRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     duration_minutes: int
     name: str
     tenant_id: UUID

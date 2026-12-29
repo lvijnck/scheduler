@@ -60,11 +60,13 @@ Set up a location in this order, as owner or manager. Paths start with `/tenants
 4. `POST /locations/{location_id}/opening_slots`: when the location is open, every week. Friday 18:00 to
    Saturday 02:00 is `opens_day: 5, closes_day: 6`. The same start and end means always open.
 
-5. Optionally `POST /locations/{location_id}/closing_days`: a date on which it is closed all day.
-   Bookings already made for that date stay, so cancel those yourself.
+5. Optionally `POST /locations/{location_id}/closing_slots`: a period in which it is closed, such as a holiday.
+   Bookings already made for that period stay, so cancel those yourself.
 
 Guests then book with `POST /locations/{location_id}/bookings`. The API picks the smallest free resource.
-Activities and resources with upcoming bookings cannot be deleted. Bookings can be made up to a year ahead. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
+An activity and a resource with bookings cannot be unlinked: the database refuses it. Deleting an
+activity or resource only hides it, so it takes no new bookings and existing ones stay.
+Lists show what was deleted with `?deleted=true`. Bookings can be made up to a year ahead. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
 bookings that already exist.
 
 Guests may try 10 bookings per hour from one IP address, counted per process. Behind a proxy, set

@@ -10,8 +10,6 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, flush, one_or_404, ordered, require_ref, save
 
-import api.bookings
-
 from ....models.activity import Activity
 from ....models.activity_resource import ActivityResource
 from ....models.resource import Resource
@@ -46,8 +44,9 @@ async def list_activity_resources(
     params: Annotated[ListParams, Depends()],
     activity_id: UUID | None = None,
     resource_id: UUID | None = None,
+    deleted: bool = False,
 ) -> Page[ActivityResourceRead]:
-    query = select(ActivityResource).where(ActivityResource.tenant_id == scope.tenant.id).where(ActivityResource.deleted.is_(False))
+    query = select(ActivityResource).where(ActivityResource.tenant_id == scope.tenant.id).where(ActivityResource.deleted == deleted)
     if activity_id is not None:
         query = query.where(ActivityResource.activity_id == activity_id)
     if resource_id is not None:
@@ -63,7 +62,6 @@ async def delete_activity_resource(
 ) -> None:
     query = select(ActivityResource).where(ActivityResource.id == activity_resource_id, ActivityResource.tenant_id == scope.tenant.id, ActivityResource.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
-    await api.bookings.refuse_if_booked(db, row)
     await db.delete(row)
     await flush(db)
     await db.commit()

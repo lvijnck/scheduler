@@ -31,6 +31,7 @@ class ResourceRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     location_id: UUID
     max_capacity: int
     min_capacity: int

@@ -31,12 +31,12 @@ All belong to a tenant. Everyone can read all but the bookings; owners and manag
 | `Activity`         | name, duration_minutes                                                                  |
 | `ActivityResource` | activity, resource: where an activity may take place                                    |
 | `OpeningSlot`      | location, opens_day, opens_at, closes_day, closes_at                                    |
-| `ClosingDay`       | location, day                                                                           |
+| `ClosingSlot`      | location, starts_at, ends_at                                                            |
 | `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email, phone (optional) |
 
-A `ClosingDay` closes a location for a whole date, whatever its opening slots say: no booking may touch that date. Bookings that already exist stay.
+A `ClosingSlot` closes a location from one moment to another, such as for a holiday, whatever its opening slots say. No booking may overlap it. Bookings that already exist stay.
 
-**Deleting** never touches bookings. Activities, resources and the links between them cannot be deleted while there are upcoming bookings (409). Otherwise activities and resources are only marked as deleted, so past bookings keep referring to them.
+**Deleting** never touches bookings. Activities and resources are only marked as deleted: they take no new bookings, and existing bookings keep referring to them. The link between an activity and a resource is really removed, which the database refuses while any booking uses it (409).
 
 Guests create bookings. Owners, managers and staff can read and cancel them. A booking cannot be changed: cancel it and book again.
 
@@ -48,7 +48,7 @@ Resources, opening slots and bookings belong to a location, so the location is i
 | `/tenants/{tenant_id}/activity_resources`                    | Which activity may use which resource |
 | `/tenants/{tenant_id}/locations/{location_id}/resources`     | Resources                             |
 | `/tenants/{tenant_id}/locations/{location_id}/opening_slots` | Opening slots                         |
-| `/tenants/{tenant_id}/locations/{location_id}/closing_days`  | Closing days                          |
+| `/tenants/{tenant_id}/locations/{location_id}/closing_slots` | Closing slots                         |
 | `/tenants/{tenant_id}/locations/{location_id}/bookings`      | Bookings                              |
 
 Lists under a location only show that location, so there is no single list of bookings across all locations.
@@ -70,7 +70,7 @@ A guest sends the activity, start time, number of people, name, email and option
 
 1. Checks the rate limit (429).
 2. Calculates the end from the activity's duration. The start must be within the next year (422).
-3. Checks that the booking fits in an opening slot and touches no closing day (422). Slots that touch count as one.
+3. Checks that the booking fits in an opening slot and overlaps no closing slot (422). Slots that touch count as one.
 4. Finds resources there that allow the activity and fit the group (422 if none).
 5. Locks the location, so two simultaneous requests cannot get the same resource, and takes the smallest that is free (409 if none).
 6. Saves the booking and returns the full created object, including the chosen resource and the end time.
@@ -87,7 +87,7 @@ A guest sends the activity, start time, number of people, name, email and option
     relations:
       timezone: { model: Timezone }
       opening_slots: { model: OpeningSlot }
-      closing_days: { model: ClosingDay }
+      closing_slots: { model: ClosingSlot }
   Activity:
     fields: ...
     relations:
@@ -98,8 +98,8 @@ A guest sends the activity, start time, number of people, name, email and option
 
 - **A `time` type.** "Every Friday 18:00" has no date, so `datetime` does not fit.
 - **`rate_limit: { requests: 10, seconds: 3600 }`** on an operation. It counts per IP address and endpoint, and is required when guests can create, update or delete.
-- **`before_save`**, explained below, and **`before_delete`**, which can refuse a deletion in the same way.
-- **A `deleted` column** on every model, which all endpoints filter on, and **`soft: true`** on a `delete` to set it instead of removing the row.
+- **`before_save`**, explained below.
+- **A `deleted` column** on every model, which all endpoints filter on (lists show deleted rows with `?deleted=true`), and **`soft: true`** on a `delete` to set it instead of removing the row.
 - **`index`** on a model, for a database index.
 
 Rate limits are counted in memory, so each API process counts separately. Several processes would need shared storage such as Redis. Behind a proxy, uvicorn must trust the forwarded address (`FORWARDED_ALLOW_IPS`), or all visitors share one limit.

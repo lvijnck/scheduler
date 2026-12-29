@@ -55,7 +55,7 @@ models:
     relations:
       timezone: { model: Timezone }
       opening_slots: { model: OpeningSlot }
-      closing_days: { model: ClosingDay }
+      closing_slots: { model: ClosingSlot }
     unique:
       - [tenant, name]
 
@@ -105,15 +105,14 @@ models:
       closes_day: { type: integer, ge: 1, le: 7 }
       closes_at: { type: time }
 
-  # A date on which the location is closed all day, whatever its opening slots say.
-  ClosingDay:
-    table: closing_days
+  # A period in which the location is closed, whatever its opening slots say.
+  ClosingSlot:
+    table: closing_slots
     fields:
       tenant: { ref: Tenant }
       location: { ref: Location, on_delete: restrict }
-      day: { type: date }
-    unique:
-      - [location, day]
+      starts_at: { type: datetime }
+      ends_at: { type: datetime }
 
   Booking:
     table: bookings
@@ -123,6 +122,9 @@ models:
       location: { ref: Location, on_delete: restrict }
       activity: { ref: Activity, on_delete: restrict }
       resource: { ref: Resource, on_delete: restrict }
+      # Makes the database refuse to unlink an activity and a resource that have bookings.
+      activity_resource:
+        { ref: ActivityResource, on_delete: restrict, hidden: true }
       starts_at: { type: datetime }
       ends_at: { type: datetime }
       people: { type: integer, ge: 1 }
@@ -224,7 +226,6 @@ resources:
       delete:
         access: [owner, manager]
         soft: true # bookings keep referring to it
-        before_delete: api.bookings:refuse_if_booked
       get: { access: [guest] }
       list: { access: [guest], sort: [name] }
 
@@ -237,7 +238,6 @@ resources:
       delete:
         access: [owner, manager]
         soft: true # bookings keep referring to it
-        before_delete: api.bookings:refuse_if_booked
       get: { access: [guest] }
       list: { access: [guest], sort: [name] }
 
@@ -248,7 +248,6 @@ resources:
       create: { access: [owner, manager], fields: [activity, resource] }
       delete:
         access: [owner, manager]
-        before_delete: api.bookings:refuse_if_booked
       list: { access: [guest], filters: [activity, resource] }
 
   opening_slots:
@@ -265,14 +264,14 @@ resources:
       delete: { access: [owner, manager] }
       list: { access: [guest], sort: [opens_day] }
 
-  closing_days:
-    model: ClosingDay
+  closing_slots:
+    model: ClosingSlot
     scope: tenant
     parent: location
     operations:
-      create: { access: [owner, manager], fields: [day] }
+      create: { access: [owner, manager], fields: [starts_at, ends_at] }
       delete: { access: [owner, manager] }
-      list: { access: [guest], sort: [day] }
+      list: { access: [guest], sort: [starts_at] }
 
   # No update: cancel (delete) and book again, so the rules in api/bookings.py always apply.
   bookings:
@@ -284,7 +283,7 @@ resources:
         access: [guest]
         rate_limit: { requests: 10, seconds: 3600 }
         fields: [activity, starts_at, people, name, email, phone]
-        before_save: api.bookings:schedule # fills resource and ends_at
+        before_save: api.bookings:schedule # fills resource, activity_resource and ends_at
       delete: { access: [owner, manager, staff] }
       get: { access: [owner, manager, staff] }
       list:

@@ -10,23 +10,23 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, flush, one_or_404, ordered, save
 
-from .....models.closing_day import ClosingDay
+from .....models.closing_slot import ClosingSlot
 from .....models.location import Location
 from .....scopes import TenantScope, tenant_scope
-from .schemas import ClosingDayCreate, ClosingDayRead
+from .schemas import ClosingSlotCreate, ClosingSlotRead
 
-router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/closing_days", tags=["closing_days"])
+router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/closing_slots", tags=["closing_slots"])
 
 
-@router.post("", status_code=201, response_model=ClosingDayRead)
-async def create_closing_day(
+@router.post("", status_code=201, response_model=ClosingSlotRead)
+async def create_closing_slot(
     location_id: UUID,
-    body: ClosingDayCreate,
+    body: ClosingSlotCreate,
     db: Database,
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
-) -> ClosingDay:
+) -> ClosingSlot:
     location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
-    row = ClosingDay(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
+    row = ClosingSlot(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
     await save(db, row)
     await db.commit()
     return row
@@ -36,27 +36,28 @@ class ListParams(Params):
     size: int = Query(50, ge=1, le=100)
 
 
-@router.get("", response_model=Page[ClosingDayRead])
-async def list_closing_days(
+@router.get("", response_model=Page[ClosingSlotRead])
+async def list_closing_slots(
     location_id: UUID,
     scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
     db: Database,
     params: Annotated[ListParams, Depends()],
-    sort: Annotated[Literal["day", "-day"], Query()] = "day",
-) -> Page[ClosingDayRead]:
+    sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
+    deleted: bool = False,
+) -> Page[ClosingSlotRead]:
     await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
-    query = select(ClosingDay).where(ClosingDay.tenant_id == scope.tenant.id).where(ClosingDay.location_id == location_id).where(ClosingDay.deleted.is_(False))
-    return await apaginate(db, ordered(query, ClosingDay, sort), params)
+    query = select(ClosingSlot).where(ClosingSlot.tenant_id == scope.tenant.id).where(ClosingSlot.location_id == location_id).where(ClosingSlot.deleted == deleted)
+    return await apaginate(db, ordered(query, ClosingSlot, sort), params)
 
 
-@router.delete("/{closing_day_id}", status_code=204)
-async def delete_closing_day(
+@router.delete("/{closing_slot_id}", status_code=204)
+async def delete_closing_slot(
     location_id: UUID,
-    closing_day_id: UUID,
+    closing_slot_id: UUID,
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> None:
-    query = select(ClosingDay).where(ClosingDay.id == closing_day_id, ClosingDay.tenant_id == scope.tenant.id, ClosingDay.location_id == location_id, ClosingDay.deleted.is_(False)).with_for_update()
+    query = select(ClosingSlot).where(ClosingSlot.id == closing_slot_id, ClosingSlot.tenant_id == scope.tenant.id, ClosingSlot.location_id == location_id, ClosingSlot.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     await db.delete(row)
     await flush(db)

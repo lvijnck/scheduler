@@ -10,8 +10,6 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, flush, one_or_404, ordered, save
 
-import api.bookings
-
 from ....models.activity import Activity
 from ....scopes import TenantScope, tenant_scope
 from .schemas import ActivityCreate, ActivityRead, ActivityUpdate
@@ -41,8 +39,9 @@ async def list_activities(
     db: Database,
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
+    deleted: bool = False,
 ) -> Page[ActivityRead]:
-    query = select(Activity).where(Activity.tenant_id == scope.tenant.id).where(Activity.deleted.is_(False))
+    query = select(Activity).where(Activity.tenant_id == scope.tenant.id).where(Activity.deleted == deleted)
     return await apaginate(db, ordered(query, Activity, sort), params)
 
 
@@ -81,7 +80,6 @@ async def delete_activity(
 ) -> None:
     query = select(Activity).where(Activity.id == activity_id, Activity.tenant_id == scope.tenant.id, Activity.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
-    await api.bookings.refuse_if_booked(db, row)
     row.deleted = True
     await flush(db)
     await db.commit()

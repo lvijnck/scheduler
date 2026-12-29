@@ -47,7 +47,7 @@ def upgrade() -> None:
         postgresql_where=sa.text("NOT deleted"),
     )
     op.create_table(
-        "closing_days",
+        "closing_slots",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column(
             "created_at",
@@ -62,28 +62,30 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
-        sa.Column("day", sa.Date(), nullable=False),
+        sa.Column("ends_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
         sa.Column("location_id", sa.Uuid(), nullable=False),
+        sa.Column("starts_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
         sa.ForeignKeyConstraint(
             ["tenant_id", "location_id"],
             ["locations.tenant_id", "locations.id"],
-            name=op.f("fk_closing_days_tenant_id_location_id"),
+            name=op.f("fk_closing_slots_tenant_id_location_id"),
             ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
             ["tenant_id"],
             ["tenants.id"],
-            name=op.f("fk_closing_days_tenant_id"),
+            name=op.f("fk_closing_slots_tenant_id"),
             ondelete="RESTRICT",
         ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_closing_days")),
-        sa.UniqueConstraint("location_id", "day", name=op.f("uq_closing_days_location_id_day")),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_closing_slots")),
     )
     op.create_index(
-        op.f("ix_closing_days_location_id"), "closing_days", ["location_id"], unique=False
+        op.f("ix_closing_slots_location_id"), "closing_slots", ["location_id"], unique=False
     )
-    op.create_index(op.f("ix_closing_days_tenant_id"), "closing_days", ["tenant_id"], unique=False)
+    op.create_index(
+        op.f("ix_closing_slots_tenant_id"), "closing_slots", ["tenant_id"], unique=False
+    )
     op.create_table(
         "opening_slots",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -209,6 +211,7 @@ def upgrade() -> None:
         sa.UniqueConstraint(
             "activity_id", "resource_id", name=op.f("uq_activity_resources_activity_id_resource_id")
         ),
+        sa.UniqueConstraint("tenant_id", "id", name=op.f("uq_activity_resources_tenant_id_id")),
     )
     op.create_index(
         op.f("ix_activity_resources_activity_id"),
@@ -242,6 +245,7 @@ def upgrade() -> None:
         ),
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("activity_id", sa.Uuid(), nullable=False),
+        sa.Column("activity_resource_id", sa.Uuid(), nullable=False),
         sa.Column("email", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column("ends_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
         sa.Column("location_id", sa.Uuid(), nullable=False),
@@ -255,6 +259,12 @@ def upgrade() -> None:
             ["tenant_id", "activity_id"],
             ["activities.tenant_id", "activities.id"],
             name=op.f("fk_bookings_tenant_id_activity_id"),
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["tenant_id", "activity_resource_id"],
+            ["activity_resources.tenant_id", "activity_resources.id"],
+            name=op.f("fk_bookings_tenant_id_activity_resource_id"),
             ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
@@ -275,6 +285,9 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_bookings")),
     )
     op.create_index(op.f("ix_bookings_activity_id"), "bookings", ["activity_id"], unique=False)
+    op.create_index(
+        op.f("ix_bookings_activity_resource_id"), "bookings", ["activity_resource_id"], unique=False
+    )
     op.create_index(op.f("ix_bookings_location_id"), "bookings", ["location_id"], unique=False)
     op.create_index(
         op.f("ix_bookings_location_id_ends_at"),
@@ -320,6 +333,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_bookings_resource_id"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_location_id_ends_at"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_location_id"), table_name="bookings")
+    op.drop_index(op.f("ix_bookings_activity_resource_id"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_activity_id"), table_name="bookings")
     op.drop_table("bookings")
     op.drop_index(op.f("ix_activity_resources_tenant_id"), table_name="activity_resources")
@@ -337,9 +351,9 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_opening_slots_tenant_id"), table_name="opening_slots")
     op.drop_index(op.f("ix_opening_slots_location_id"), table_name="opening_slots")
     op.drop_table("opening_slots")
-    op.drop_index(op.f("ix_closing_days_tenant_id"), table_name="closing_days")
-    op.drop_index(op.f("ix_closing_days_location_id"), table_name="closing_days")
-    op.drop_table("closing_days")
+    op.drop_index(op.f("ix_closing_slots_tenant_id"), table_name="closing_slots")
+    op.drop_index(op.f("ix_closing_slots_location_id"), table_name="closing_slots")
+    op.drop_table("closing_slots")
     op.drop_index(
         op.f("ix_activities_tenant_id_name"),
         table_name="activities",

@@ -1,4 +1,4 @@
-"""When a location is open, from its weekly opening slots and its closing days."""
+"""When a location is open, from its weekly opening slots and its closing slots."""
 
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -10,17 +10,15 @@ WEEK = timedelta(weeks=1)
 
 def is_open(location: Location, starts: datetime, ends: datetime) -> bool:
     """Whether the location is open for the whole period. Slots that touch count as one."""
+    if any(slot.starts_at < ends and slot.ends_at > starts for slot in location.closing_slots):
+        return False
     zone = ZoneInfo(location.timezone.name)
 
     def moment(monday: date, day: int, at: time) -> datetime:
         # In UTC, because Python ignores clock changes when it compares times in one timezone.
         return datetime.combine(monday + timedelta(days=day - 1), at, zone).astimezone(UTC)
 
-    first = starts.astimezone(zone).date()
-    last = (ends - timedelta(microseconds=1)).astimezone(zone).date()  # midnight is still that day
-    if any(first <= closed.day <= last for closed in location.closing_days):
-        return False
-
+    first, last = starts.astimezone(zone).date(), ends.astimezone(zone).date()
     # A slot lasts at most a week, so one that is still open began last week at the earliest.
     monday = first - timedelta(days=first.weekday()) - WEEK
     periods = []

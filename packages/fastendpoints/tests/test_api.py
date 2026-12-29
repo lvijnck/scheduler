@@ -26,13 +26,7 @@ from fastendpoints.spec import load
 HOOKS = """
 from fastapi import HTTPException
 
-from sample_api.models.tag import Tag
 from sample_api.models.visit import Visit
-
-
-async def keep_locked(db, tag: Tag) -> None:
-    if tag.name == "locked":
-        raise HTTPException(409, "Locked")
 
 
 async def summarise(db, visit: Visit, item, tag) -> None:
@@ -316,6 +310,8 @@ def test_soft_delete(client, visitor, items, boss) -> None:
         response = client.request(method, f"{tags}/{tag}", json={"name": "x"}, headers=boss)
         assert response.status_code == 404
     assert client.get(tags, headers=boss).json()["total"] == 0
+    deleted = client.get(tags, params={"deleted": True}, headers=boss).json()["items"]
+    assert [(t["id"], t["deleted"]) for t in deleted] == [(tag, True)]
     assert client.get(item, headers=boss).json()["tags"] == []
     refused = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})
     assert refused.status_code == 422
@@ -334,14 +330,6 @@ def test_soft_deleted_rows_leave_relations_and_paths(client, visitor, items, bos
     assert client.delete(item, headers=boss).status_code == 204
     for url in (f"{item}/visits", f"{item}/visits/{second}"):
         assert client.get(url, headers=boss).status_code == 404
-
-
-def test_before_delete_can_refuse(client, items, boss) -> None:
-    _, tag = add_item(client, items, "locked", boss)
-    url = f"{items.replace('/items', '/tags')}/{tag}"
-    response = client.delete(url, headers=boss)
-    assert response.status_code == 409 and response.json()["detail"] == "Locked"
-    assert client.get(url, headers=boss).status_code == 200
 
 
 def test_before_save(client, visitor, items, boss) -> None:

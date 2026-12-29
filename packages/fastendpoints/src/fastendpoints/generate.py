@@ -123,7 +123,7 @@ class Base(SQLModel, registry=registry(metadata=metadata)):
         nullable=False,
         sa_column_kwargs={{"server_default": func.now(), "onupdate": func.now()}},
     )
-    # Endpoints leave out rows with this flag.
+    # Endpoints leave out rows with this flag, unless a list is asked for them.
     deleted: bool = Field(default=False, sa_column_kwargs={{"server_default": false()}})
 """
 
@@ -402,7 +402,7 @@ def _schemas(spec: Spec, name: str) -> str:
             lines.append(line)
         add(suffix, 'extra="forbid"', lines)
 
-    lines = ["id: UUID", "created_at: datetime", "last_updated_at: datetime"]
+    lines = ["id: UUID", "created_at: datetime", "last_updated_at: datetime", "deleted: bool"]
     for field_name, field in _fields(model):
         if not field.hidden:
             python = "UUID" if field.ref else TYPES[field.type][0]
@@ -447,7 +447,7 @@ class _Routes:
         parent = self.resource.parent
         self.parent = self.fields[parent].ref if parent else None
         self.parent_params = [f"{snake(self.parent)}_id: UUID"] if parent else []
-        self.hooks: set[str] = set()
+        self.hook = ""
         self.root = "." * (len(_directory(spec, name)) + 1)  # the generated package
         self.imports: list[tuple[str, str]] = []
         self.import_model(self.model)
@@ -468,8 +468,6 @@ class _Routes:
         names += [f"{self.model}{s}" for s, o in (("Create", ops.create), ("Update", ops.update))
                   if o]  # fmt: skip
         self.imports.append((".schemas", ", ".join(sorted(names))))
-        hooks = "".join(f"import {module}\n" for module in sorted(self.hooks))
-        hooks += "\n" if hooks else ""
         return f'''{HEADER}
 from datetime import date
 from decimal import Decimal
@@ -485,7 +483,7 @@ from sqlmodel import select
 from fastendpoints import types
 {RUNTIME}
 
-{hooks}{_imports(self.imports)}
+{self.hook}{_imports(self.imports)}
 router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}"])
 {"".join(parts)}'''
 
@@ -558,12 +556,6 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
                 code += f"{guard}    {check}\n"
         return code
 
-    def call(self, hook: str, arguments: str) -> str:
-        module, function = hook.split(":")
-        # Not `from`: the module may be half loaded, because it imports generated models itself.
-        self.hooks.add(module)
-        return f"    await {module}.{function}({arguments})\n"
-
     def create(self, op: Any) -> str:
         params = [
             *self.parent_params,
@@ -582,7 +574,10 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             loaded = sorted(f for f in {*op.fields, self.resource.parent} - {None}
                             if self.fields[f].ref)  # fmt: skip
             rows = "".join(f", {f}={f}_row" for f in loaded)
-            body += self.call(op.before_save, f"db, row{rows}")
+            module, function = op.before_save.split(":")
+            # Not `from`: the module may be half loaded, because it imports generated models itself.
+            self.hook = f"import {module}\n\n"
+            body += f"    await {module}.{function}(db, row{rows})\n"
         body += "    await save(db, row)\n"
         for extra in op.also_create:
             fields = self.spec.models[extra.model].fields
@@ -638,7 +633,8 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         if self.parent:
             load_parent = f"    {self.load_parent()}"
             query += f".where({self.model}.{self.resource.parent}_id == {snake(self.parent)}_id)"
-        query += f".where({self.model}.deleted.is_(False))"
+        params.append("deleted: bool = False")
+        query += f".where({self.model}.deleted == deleted)"
         sort = "sort" if op.sort else '"created_at"'
         body = (
             f"{load_parent}    query = {query}\n{only_own}{filters}"
@@ -681,8 +677,6 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
     def delete(self, op: Any) -> str:
         params = [*self.item_params(), *self.access(op), "db: Database"]
         body = self.one(lock=True)
-        if op.before_delete:
-            body += self.call(op.before_delete, "db, row")
         delete = "row.deleted = True" if op.soft else "await db.delete(row)"
         body += f"    {delete}\n    await flush(db)\n    await db.commit()\n"
         return self.function(

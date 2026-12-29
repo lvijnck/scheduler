@@ -177,7 +177,7 @@ models:
 
 - **Types:** `string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `timezone` (an IANA name such as `Europe/Amsterdam`), `enum` and `json`.
 - **References:** `project: { ref: Project }` creates an indexed `project_id` column with a foreign key. `on_delete` is `restrict` by default.
-- **Automatic fields:** every model gets `id` (UUID), `created_at`, `last_updated_at` and `deleted`. Clients cannot set them. Endpoints leave out rows marked as deleted, and `soft: true` on a `delete` marks a row instead of removing it.
+- **Automatic fields:** every model gets `id` (UUID), `created_at`, `last_updated_at` and `deleted`. Clients cannot set them. Endpoints leave out rows marked as deleted, except lists with `?deleted=true`, and `soft: true` on a `delete` marks a row instead of removing it.
 - **Hidden fields:** `hidden: true` leaves a field out of every response.
 - **Validation rules** use Pydantic's own names (`min_length`, `max_length`, `ge`, `le`, `pattern`) and are checked by Pydantic, not by database constraints.
 - **Datetimes** always become `timestamptz` columns and must include an offset in requests. Postgres stores these as a UTC number, so they take the same 8 bytes as epoch values but keep date functions and readable output.

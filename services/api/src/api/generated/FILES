@@ -6,7 +6,7 @@ models/__init__.py
 models/activity.py
 models/activity_resource.py
 models/booking.py
-models/closing_day.py
+models/closing_slot.py
 models/country.py
 models/location.py
 models/membership.py
@@ -30,9 +30,9 @@ routes/tenants/locations/__init__.py
 routes/tenants/locations/bookings/__init__.py
 routes/tenants/locations/bookings/routes.py
 routes/tenants/locations/bookings/schemas.py
-routes/tenants/locations/closing_days/__init__.py
-routes/tenants/locations/closing_days/routes.py
-routes/tenants/locations/closing_days/schemas.py
+routes/tenants/locations/closing_slots/__init__.py
+routes/tenants/locations/closing_slots/routes.py
+routes/tenants/locations/closing_slots/schemas.py
 routes/tenants/locations/opening_slots/__init__.py
 routes/tenants/locations/opening_slots/routes.py
 routes/tenants/locations/opening_slots/schemas.py

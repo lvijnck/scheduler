@@ -12,12 +12,14 @@ class Booking(Base, table=True):
     __tablename__ = "bookings"
     __table_args__ = (
         ForeignKeyConstraint(["tenant_id", "activity_id"], ["activities.tenant_id", "activities.id"], ondelete="RESTRICT"),
+        ForeignKeyConstraint(["tenant_id", "activity_resource_id"], ["activity_resources.tenant_id", "activity_resources.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "resource_id"], ["resources.tenant_id", "resources.id"], ondelete="RESTRICT"),
         Index(None, "location_id", "ends_at"),
     )
 
     activity_id: UUID = Field(index=True)
+    activity_resource_id: UUID = Field(index=True)
     email: str
     ends_at: datetime
     location_id: UUID = Field(index=True)

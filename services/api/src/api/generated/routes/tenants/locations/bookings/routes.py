@@ -50,9 +50,10 @@ async def list_bookings(
     activity_id: UUID | None = None,
     resource_id: UUID | None = None,
     sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
+    deleted: bool = False,
 ) -> Page[BookingRead]:
     await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
-    query = select(Booking).where(Booking.tenant_id == scope.tenant.id).where(Booking.location_id == location_id).where(Booking.deleted.is_(False))
+    query = select(Booking).where(Booking.tenant_id == scope.tenant.id).where(Booking.location_id == location_id).where(Booking.deleted == deleted)
     if activity_id is not None:
         query = query.where(Booking.activity_id == activity_id)
     if resource_id is not None:

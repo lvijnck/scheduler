@@ -41,8 +41,9 @@ async def list_tenants(
     db: Database,
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
+    deleted: bool = False,
 ) -> Page[TenantRead]:
-    query = select(Tenant).where(Tenant.deleted.is_(False))
+    query = select(Tenant).where(Tenant.deleted == deleted)
     if not user.is_admin:
         query = query.join(Membership, Membership.tenant_id == Tenant.id).where(Membership.user_id == user.id, Membership.deleted.is_(False))
     return await apaginate(db, ordered(query, Tenant, sort), params)

@@ -46,8 +46,9 @@ async def list_locations(
     city: types.Text | None = None,
     country_id: UUID | None = None,
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
+    deleted: bool = False,
 ) -> Page[LocationRead]:
-    query = select(Location).where(Location.tenant_id == scope.tenant.id).where(Location.deleted.is_(False))
+    query = select(Location).where(Location.tenant_id == scope.tenant.id).where(Location.deleted == deleted)
     if city is not None:
         query = query.where(Location.city == city)
     if country_id is not None:

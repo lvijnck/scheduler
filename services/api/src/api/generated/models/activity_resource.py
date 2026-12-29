@@ -13,6 +13,7 @@ class ActivityResource(Base, table=True):
         ForeignKeyConstraint(["tenant_id", "activity_id"], ["activities.tenant_id", "activities.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "resource_id"], ["resources.tenant_id", "resources.id"], ondelete="RESTRICT"),
         UniqueConstraint("activity_id", "resource_id"),
+        UniqueConstraint("tenant_id", "id"),
     )
 
     activity_id: UUID = Field(index=True)

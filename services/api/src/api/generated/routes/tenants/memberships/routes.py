@@ -42,8 +42,9 @@ async def list_memberships(
     params: Annotated[ListParams, Depends()],
     role: Literal['manager', 'owner', 'staff'] | None = None,
     sort: Annotated[Literal["created_at", "-created_at"], Query()] = "created_at",
+    deleted: bool = False,
 ) -> Page[MembershipRead]:
-    query = select(Membership).where(Membership.tenant_id == scope.tenant.id).where(Membership.deleted.is_(False))
+    query = select(Membership).where(Membership.tenant_id == scope.tenant.id).where(Membership.deleted == deleted)
     if role is not None:
         query = query.where(Membership.role == role)
     return await apaginate(db, ordered(query, Membership, sort), params)

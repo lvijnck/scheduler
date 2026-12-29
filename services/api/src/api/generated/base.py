@@ -25,5 +25,5 @@ class Base(SQLModel, registry=registry(metadata=metadata)):
         nullable=False,
         sa_column_kwargs={"server_default": func.now(), "onupdate": func.now()},
     )
-    # Endpoints leave out rows with this flag.
+    # Endpoints leave out rows with this flag, unless a list is asked for them.
     deleted: bool = Field(default=False, sa_column_kwargs={"server_default": false()})

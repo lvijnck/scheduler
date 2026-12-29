@@ -176,7 +176,6 @@ class List(Operation):
 
 class Delete(Operation):
     soft: bool = False
-    before_delete: Hook | None = None
 
 
 class Operations(Strict):

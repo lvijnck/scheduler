@@ -20,6 +20,7 @@ class ActivityResourceRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     activity_id: UUID
     resource_id: UUID
     tenant_id: UUID

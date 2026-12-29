@@ -33,6 +33,7 @@ class OpeningSlotRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     closes_at: time
     closes_day: int
     location_id: UUID
