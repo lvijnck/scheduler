@@ -8,27 +8,28 @@
 
 ## Summary
 
-Build `fastendpoints`, a FastAPI plugin that turns YAML files into working API endpoints. YAML defines the data models, who may use them and which operations exist. The library generates the SQLModel classes and Pydantic schemas, and serves the endpoints.
+Build `fastendpoints`, a library that turns one YAML file into a working FastAPI API. The YAML defines the data models, who may use them and which operations exist. A generator turns it into ordinary Python: SQLModel classes, Pydantic schemas and FastAPI routes.
 
-The first version needs no Python for creating, updating, reading or listing data. Custom Python logic gets its own ADR later.
+The first version needs no handwritten Python for creating, updating, reading or listing data. Custom logic inside generated endpoints gets its own ADR later.
 
 ## Context
 
 Every new API repeats the same work: define tables, validate input, check roles, keep tenants apart, page through lists. It is tedious to rebuild and easy to get subtly wrong.
 
-We want to declare that work once and have one tested engine carry it out.
+We want to declare that work once and generate the rest.
 
 **Goals**
 
 - Creating, updating, reading and listing need only YAML.
 - YAML is the single definition of models, including foreign keys.
-- Multi-tenancy is declared in YAML, not built into the engine.
-- Mistakes in YAML stop the app at startup, not in production traffic.
+- Generated code is plain FastAPI code that you can read and debug.
+- Multi-tenancy is declared in YAML, not assumed by the library.
+- Mistakes in the YAML stop generation with a clear message.
 - Handwritten FastAPI routes work next to the generated ones.
 
 **Non-goals for the first version**
 
-- Custom Python in YAML-defined endpoints: checks, handlers and background jobs
+- Custom logic in generated endpoints: checks, handlers and background jobs
 - Conditions, arithmetic, loops or templates in YAML
 - Joins and computed fields
 - A PyPI release
@@ -38,13 +39,14 @@ We want to declare that work once and have one tested engine carry it out.
 | Topic | Decision |
 |---|---|
 | Stack | Python, FastAPI, Pydantic v2, SQLModel, Postgres |
-| Models | Defined only in YAML; SQLModel classes are generated from them |
-| Migrations | Alembic, based on the generated classes |
+| Definition | One YAML file per service |
+| Output | Generated models, schemas and routes, committed to the repo |
+| Migrations | Alembic, based on the generated models |
 | Endpoints | One concept, a resource, with `create`, `update`, `get` and `list` |
-| Multi-tenancy | A scope declared in YAML |
+| Multi-tenancy | A scope declared in YAML, passed to endpoints as a dependency |
+| Access | Public, signed in, or a list of roles, stated per operation |
 | Sign-in | External OpenID Connect provider |
-| Roles | Stored in our database, checked with Casbin |
-| Validation | Pydantic, through normal FastAPI route signatures |
+| Roles | Stored in our database |
 | Paging | `fastapi-pagination` |
 | Packaging | Standalone library |
 
@@ -54,16 +56,18 @@ We want to declare that work once and have one tested engine carry it out.
 
 ```mermaid
 flowchart LR
-    Y["YAML spec"] --> G["fastendpoints generate"]
-    G --> M["SQLModel classes"]
-    G --> S["Pydantic schemas"]
+    Y["api.yaml"] --> G["fastendpoints generate"]
+    G --> M["Models"]
+    G --> S["Schemas"]
+    G --> R["Routes"]
     M --> A["Alembic migrations"] --> DB[("Postgres")]
-    Y --> E["Engine"]
-    M --> E
-    S --> E
-    E --> R["FastAPI routes"]
-    E --> DB
+    S --> R
+    R --> F["FastAPI app"]
+    H["Handwritten routes"] --> F
+    F --> DB
 ```
+
+The library has two parts: the generator, and a small runtime with the shared pieces that generated code imports, such as token verification and paging. The YAML is only needed when generating, not when the app runs.
 
 The examples below use a small project tracker with tenants, projects and tasks.
 
@@ -77,7 +81,7 @@ The library is a member of the repository's uv workspace:
 members = ["packages/*", "services/*"]
 ```
 
-A service adds it as a workspace dependency and says where its YAML lives:
+A service adds it as a workspace dependency and points to its YAML file:
 
 ```toml
 # services/api/pyproject.toml
@@ -88,58 +92,79 @@ dependencies = ["fastendpoints"]
 fastendpoints = { workspace = true }
 
 [tool.fastendpoints]
-package = "api"            # the service's Python package
-spec = "spec"              # YAML directory, inside that package
-generated = "generated"    # output directory, inside that package
+spec = "api.yaml"              # paths are relative to this pyproject.toml
+output = "src/api/generated"
 ```
 
-```text
-packages/fastendpoints/     the library
-services/api/
-  pyproject.toml
-  alembic.ini, migrations/
-  src/api/
-    spec/*.yaml             models, scopes and resources
-    generated/              do not edit
-    main.py
-```
-
-`[tool.fastendpoints]` is the only place the location is set. `pyproject.toml` is not part of an installed package, so the app cannot rely on it in production. `generate` therefore records the location in the generated package, and the app passes that package in:
+The app installs the runtime and includes the generated router:
 
 ```python
-from api import generated
+from api.generated import router
 
-api = FastEndpoints(
-    generated,
+app = FastAPI()
+FastEndpoints(
     engine=engine,
     auth=OIDCAuth(issuer=settings.oidc_issuer, audience=settings.oidc_audience),
-)
-app = FastAPI(lifespan=api.lifespan)
-app.include_router(api.router)
+).install(app)
+app.include_router(router)
 ```
 
-- The YAML sits inside the Python package, so it is included when the service is built, and is found regardless of the working directory.
-- All `*.yaml` files in the directory are loaded and merged. Defining the same name twice is an error.
-- Run the CLI for one service from the workspace root with `uv run --directory services/api fastendpoints generate`.
+To generate from the workspace root, run `uv run --directory services/api fastendpoints generate`.
 
-### 3. Models
+### 3. Generated layout
+
+Each model gets its own directory:
+
+```text
+services/api/
+  pyproject.toml
+  api.yaml                  the definition
+  alembic.ini, migrations/
+  src/api/
+    main.py
+    generated/              do not edit
+      __init__.py           the combined router; imports every model
+      FILES                 list of generated files
+      scopes.py             scope objects and their dependencies
+      tenant/
+        model.py            SQLModel class
+      project/
+        model.py            SQLModel class
+        schemas.py          ProjectCreate, ProjectUpdate, ProjectRead, ProjectFilters
+        routes.py           the endpoints
+      task/
+        model.py
+        schemas.py
+        routes.py
+```
+
+A model without a resource, such as `tenant` here, only gets `model.py`. In the first version a model has at most one resource.
+
+### 4. Models
+
+Everything that is stored is a model, including `Tenant`:
 
 ```yaml
 models:
+  Tenant:
+    table: tenants
+    fields:
+      name: { type: string, min_length: 1 }
+
   Project:
     table: projects
     fields:
       tenant: { ref: Tenant }
-      name: { type: string, min: 1, max: 200 }
+      name: { type: string, min_length: 1, max_length: 200 }
       status: { type: enum, values: [active, archived], default: active }
-      budget: { type: decimal, optional: true }
+      budget: { type: decimal, optional: true, ge: 0 }
 
   Task:
     table: tasks
     fields:
       tenant: { ref: Tenant }
       project: { ref: Project, on_delete: cascade }
-      title: { type: string, min: 1 }
+      title: { type: string, min_length: 1 }
       due_at: { type: datetime, optional: true }
       internal_note: { type: string, optional: true, hidden: true }
     unique:
@@ -150,16 +175,33 @@ models:
 - **References:** `project: { ref: Project }` creates an indexed `project_id` column with a foreign key. `on_delete` is `restrict` by default.
 - **Automatic fields:** every model gets `id` (UUID), `created_at` and `last_updated_at`. Clients cannot set them.
 - **Hidden fields:** `hidden: true` leaves a field out of every response.
+- **Validation rules** use Pydantic's own names (`min_length`, `max_length`, `ge`, `le`, `pattern`) and are checked by Pydantic, not by database constraints.
 - **Datetimes** always become `timestamptz` columns and must include an offset in requests. Postgres stores these as a UTC number, so they take the same 8 bytes as epoch values but keep date functions and readable output.
-- **Rules such as `min`, `max` and enum values** are checked by Pydantic, not by database constraints.
 
 There are no handwritten table classes for these models. If the format cannot express something, we extend the format.
 
-`last_updated_at` is set by the engine. Raw SQL that bypasses it must set the column itself.
+Generated update endpoints set `last_updated_at`. Raw SQL must set it itself.
 
-### 4. Resources
+#### Are we reinventing OpenAPI?
 
-A resource publishes a model as REST endpoints. Reading and writing work the same way:
+Partly, so the overlap needs watching. Both describe fields and their validation. The rest is different:
+
+| | OpenAPI | This format |
+|---|---|---|
+| Describes | What requests and responses look like | What is stored, and who may do what with it |
+| Tables, foreign keys, uniqueness | No | Yes |
+| Tenant filtering and roles | Can name a security scheme, not how rows are limited | Yes |
+| Paths, status codes, schemas | Written by hand | Follow from the model |
+
+OpenAPI is therefore an **output**: FastAPI produces it from the generated routes, so `/docs` and client generators work as usual.
+
+We could put our settings in OpenAPI through `x-` extensions. We would then write every path and response by hand, plus the extensions, and still need our own generator.
+
+To keep the format from growing into a second OpenAPI or a programming language, it never describes paths, status codes or response shapes, and never contains logic. An endpoint that needs those is a handwritten route.
+
+### 5. Resources
+
+A resource publishes a model as REST endpoints:
 
 ```yaml
 resources:
@@ -167,10 +209,10 @@ resources:
     model: Project
     scope: tenant
     operations:
-      create: { roles: [admin], fields: [name, status, budget] }
-      update: { roles: [admin], fields: [name, status, budget] }
-      get:    { roles: [admin, member] }
-      list:   { roles: [admin, member], filters: [status], sort: [created_at, name] }
+      create: { access: [admin], fields: [name, status, budget] }
+      update: { access: [admin], fields: [name, status, budget] }
+      get:    { access: [admin, member] }
+      list:   { access: [admin, member], filters: [status], sort: [created_at, name] }
 ```
 
 | Operation | Endpoint | Success |
@@ -185,17 +227,12 @@ resources:
 - Filters are equality only.
 - Lists use the request and response format of `fastapi-pagination`.
 
-### 5. Multi-tenancy
+### 6. Scopes and multi-tenancy
 
-The engine has no built-in idea of a tenant or a `tenant_id` column. It knows one general concept, a **scope**: a parent row in the path that limits which rows a request can touch. Multi-tenancy is a scope that you declare:
+A **scope** is a parent row in the path that limits which rows a request can touch. The library knows scopes, but has no built-in idea of a tenant. Multi-tenancy is a scope you declare:
 
 ```yaml
 models:
-  Tenant:
-    table: tenants
-    fields:
-      name: { type: string, min: 1 }
-
   Membership:
     table: memberships
     fields:
@@ -212,29 +249,94 @@ scopes:
     membership: { model: Membership, user: user, scope: tenant, role: role }
 ```
 
-A resource with `scope: tenant` then gets all of this:
+#### What this generates
 
-1. **Path:** its endpoints sit under `/tenants/{tenant_id}`.
-2. **Membership:** the signed-in user must have a `Membership` row for that tenant. The id in the path is never trusted on its own. Non-members get 404, so they cannot discover which tenants exist.
-3. **Filtering:** every query includes the tenant, including `get` and `update` by id.
-4. **Writes:** the tenant is filled in from the path and cannot be sent in the body.
-5. **References:** a task cannot point to another tenant's project. Generated foreign keys include the tenant column, so Postgres enforces this too.
+The scope becomes a typed object and a FastAPI dependency. The dependency reads `tenant_id` from the path, loads the tenant, checks the user's membership and role, and returns the object:
 
-**Safeguards**
+```python
+# generated/scopes.py
+@dataclass(frozen=True)
+class TenantScope:
+    tenant: Tenant
+    user: User | None      # None on public endpoints
+    role: str | None       # None when the user is not a member
+```
 
-- `scope` is required on every resource. Global data must say `scope: none`.
-- A scoped model must have exactly one reference to the scope's model.
-- `scope: none` is refused for a model that references a scope's model, so forgetting the scope cannot expose tenant data.
+Every generated endpoint in the scope receives the full object and filters by it:
 
-**Why not build in `tenant_id`?** It would save a few lines of YAML, but force one name and one structure on every project. With scopes, another project can use `organisation` or `workspace`, or no tenancy at all, without engine changes.
+```python
+# generated/project/routes.py
+@router.get("/tenants/{tenant_id}/projects/{project_id}", response_model=ProjectRead)
+async def get_project(
+    project_id: UUID,
+    db: Database,
+    scope: TenantScope = Depends(tenant_scope(access=["admin", "member"])),
+) -> Project:
+    query = select(Project).where(
+        Project.tenant_id == scope.tenant.id,
+        Project.id == project_id,
+    )
+    return await one_or_404(db, query)
+```
 
-**The cost** is that tenancy is only as good as the YAML, which is why the safeguards above stop startup. Postgres row-level security could be added later as a second layer.
+For every endpoint in the scope:
 
-### 6. Users, sign-in and roles
+- **The path id is never trusted by itself.** When roles are required, non-members get 404, so they cannot discover which tenants exist.
+- **Every query is filtered**, including `get` and `update` by id.
+- **Writes take the tenant from the scope object.** It cannot be sent in the body.
+- **References stay inside the tenant.** A task cannot point to another tenant's project. Foreign keys include the tenant column, so Postgres enforces this too.
 
-**Sign-in is not handled by this library.** An external provider that supports OpenID Connect, the login layer on top of OAuth, handles passwords and sessions. The library verifies the access token on each request: signature, issuer, audience and expiry. Issuer and audience are settings, so local development and production can use different providers.
+#### Why a scope and not something more generic?
 
-**Users are a normal model**, linked to the provider in YAML:
+| Option | Assessment |
+|---|---|
+| Built-in `tenant_id` | Shortest YAML, but forces one name and structure on every project |
+| Generic filters per operation | Flexible, but each operation must repeat the filter, and forgetting one leaks data |
+| Only a path parameter | Gives an id, but does not check that the user may use it |
+| **Scope** | Path, check and filter are declared once and always applied together |
+
+A scope is first-class because it is a security boundary, but it is still generic: another project can call it `organisation` or `workspace`, or have none.
+
+**Safeguards.** Generation stops when:
+
+- a resource has no `scope`; global data must say `scope: none`
+- a scoped model does not have exactly one reference to the scope's model
+- a model that references a scope's model uses `scope: none`
+
+Postgres row-level security could be added later as a second layer.
+
+### 7. Access: public, signed in, or by role
+
+Every operation must state its `access`. There is no default, so an endpoint can never become public by accident.
+
+| `access` | Who | Inside a scope |
+|---|---|---|
+| `public` | Anyone, no account needed | Tenant must exist; rows are still filtered by tenant |
+| `authenticated` | Any signed-in user | Same, and membership is not required |
+| `[admin, member]` | Members with one of these roles | Membership is required |
+
+For example, visitors could submit a request without an account, while only staff can read them:
+
+```yaml
+create: { access: public, fields: [name, message] }
+list:   { access: [admin] }
+```
+
+With `scope: none` there is no membership, so only `public` and `authenticated` are possible.
+
+Two things to know about public operations:
+
+- A public `get` or `list` shows all of that tenant's rows in the resource, with the same fields staff see, except hidden ones.
+- Rate limiting and spam protection are not part of this library. A public `create` needs them in front of the app.
+
+> [!IMPORTANT]
+> The scope is the only row filter in the first version. "Only my own rows" is not supported yet, so signed-in customers cannot be limited to their own records by YAML alone.
+
+### 8. Users and sign-in
+
+**Sign-in is not handled by this library.** An external provider that supports OpenID Connect, the login layer on top of OAuth, handles passwords and sessions. The library verifies the access token: signature, issuer, audience and expiry. Issuer and audience are settings, so local development and production can use different providers.
+
+Users are a normal model, linked to the provider in YAML:
 
 ```yaml
 models:
@@ -248,29 +350,27 @@ auth:
   user: { model: User, claims: { subject: sub, email: email } }
 ```
 
-- The row is created on the user's first request.
-- Users are matched on the provider's user id (`sub`), never on email. Matching on email could let someone take over an account.
-- `email` is optional because many providers leave it out of access tokens.
+The row is created on the user's first signed-in request.
 
-**Roles come from the membership row**, not the token. A user can belong to several tenants with a different role in each, and changes apply immediately. The cost is one small query per request.
+**Why match on `sub` and not on email?** `sub` is the provider's permanent id for an account. Matching on email is common, and works while one provider verifies every address. It breaks in these cases:
 
-**Casbin decides** whether a role may perform an operation on a resource. The library builds the Casbin policy from the `roles` lists at startup, and anything not listed is refused. Casbin only answers yes or no; it does not filter lists. The scope does that.
+- Someone changes their email address and loses access to their data.
+- An address is reassigned, for example when an employee leaves, and the new owner gets the old account.
+- A provider lets people enter an address without verifying it, and they get someone else's account.
 
-For `scope: none` there is no membership and so no role. Those operations use `roles: [authenticated]`, meaning any signed-in user.
+We still store the email for display and contact. It is optional because many providers leave it out of access tokens.
 
-> [!IMPORTANT]
-> The scope is the only row filter in the first version. Everyone whose role allows `list` sees all of the tenant's rows in that resource. "Only my own rows" is not supported yet.
+**Roles come from the membership row**, not the token. A user can belong to several tenants with a different role in each, and changes apply immediately. The dependency loads the tenant and membership in one query.
 
-### 7. What happens on a request
+### 9. What happens on a request
 
-1. Verify the token and find the user.
-2. Check membership of the scope and read the role.
-3. Ask Casbin whether the role may perform the operation.
-4. Validate the input with Pydantic.
-5. Run the query, limited to the scope. Writes and their audit row share one transaction.
-6. Return the response, without hidden fields.
+1. Verify the token and find the user, unless access is `public`.
+2. Load the scope object and check membership and role.
+3. Validate the input with Pydantic.
+4. Run the query, limited to the scope. Writes and their audit row share one transaction.
+5. Return the response, without hidden fields.
 
-Steps 1 to 3 are FastAPI dependencies, so they run before the body's fields are validated. All schemas appear in `/docs`.
+Steps 1 and 2 are FastAPI dependencies, so they run before the body's fields are validated.
 
 Errors use FastAPI's standard format, `{ "detail": ... }`:
 
@@ -283,15 +383,15 @@ Errors use FastAPI's standard format, `{ "detail": ... }`:
 | 422 | Invalid input, or a reference to a row that does not exist in this scope |
 | 500 | Unexpected error, with details only in the log |
 
-**Audit:** each create and update records the user, resource, operation, row and changed fields in `audit_log`. Values of hidden fields are not stored. This table belongs to the library and is the only one not defined in YAML. Refused requests go to the application log.
+**Audit:** each create and update records the user if there is one, plus the resource, operation, row and changed fields, in `audit_log`. Values of hidden fields are not stored. This table belongs to the library and is the only one not defined in YAML. Refused requests go to the application log.
 
-### 8. Handwritten routes
+### 10. Handwritten routes
 
-Anything the YAML cannot express is a normal FastAPI route in the same app. It can use the generated models and the same access checks:
+Anything the YAML cannot express is a normal FastAPI route in the same app. It uses the same scope dependency as generated code:
 
 ```python
 @app.get("/tenants/{tenant_id}/stats")
-async def stats(access: Access = Depends(api.access("tenant", roles=["admin"]))):
+async def stats(scope: TenantScope = Depends(tenant_scope(access=["admin"]))):
     ...
 ```
 
@@ -300,83 +400,71 @@ The first version needs handwritten routes for at least two things:
 - **Creating a tenant**, because it must also make the creator its first admin.
 - **Listing the tenants a user belongs to**, because that spans several tenants.
 
-### 9. Code generation
+### 11. Generating and checking
 
-`fastendpoints generate` reads the YAML and writes the SQLModel classes and the Pydantic schemas for input, filters and responses. It needs no database. Generated files are committed.
+`fastendpoints generate` needs no database. It validates the YAML first and reports every problem with its line, model or resource, and field: unknown keys, types, models, fields, scopes and roles, a missing `scope` or `access`, and broken safeguards.
 
 - **Clean diffs:** output is sorted and deterministic. The same YAML always gives identical files, and reordering YAML changes nothing. `.gitattributes` marks the files as generated, so GitHub collapses them in reviews.
-- **No drift:** startup and `fastendpoints check` regenerate in memory and compare. Stale or hand-edited files are an error.
-- **Clean-up:** a `FILES` manifest lists generated files, so ones no longer needed are removed. This and `--dry-run` are borrowed from OpenAPI Generator.
+- **No drift:** `fastendpoints check` fails when generated files are stale or edited by hand. It runs in CI and pre-commit.
+- **Clean-up:** files listed in `FILES` that are no longer needed are removed. This and `--dry-run` are borrowed from OpenAPI Generator.
 
-### 10. Migrations
+### 12. Migrations
 
-Alembic uses the generated SQLModel classes to autogenerate migrations. To change a model:
+Alembic uses the generated models to autogenerate migrations. To change a model:
 
 1. Edit the YAML.
 2. Run `fastendpoints generate`.
 3. Run `alembic revision --autogenerate` and review the result.
 4. Run `alembic upgrade head`.
 
-The library never runs migrations. If the live database does not match, startup stops and shows the current revision, the latest revision and the command to run.
+The library never runs migrations. Deployment runs step 4 before starting the new version, and `alembic check` in CI catches a missing migration.
 
 Autogenerate sees a renamed field or table as a removal plus an addition, which would lose data. Renames must be corrected by hand in step 3.
-
-### 11. Startup validation
-
-The app refuses to start, naming the file, the model or resource, and the field, when:
-
-- the YAML has unknown keys, types, models, fields, scopes or roles
-- a resource has no `scope`, an operation has no `roles`, or a scope safeguard is broken
-- generated files are out of date
-- the database does not match the models
 
 ## Alternatives considered
 
 | Alternative | Why not |
 |---|---|
 | Handwritten SQLModel classes, referenced from YAML | Two places to define an API; we want YAML to be the only one |
-| Create all classes in memory at startup | No generated files, but no autocomplete or type checking, and harder to use with Alembic |
-| Use OpenAPI Generator directly | OpenAPI describes requests and responses, not tables, access or tenancy |
-| A built-in `tenant_id` column | Forces one tenancy structure on every project |
+| Build models and routes in memory at startup | No generated files, but no autocomplete, harder to debug, and awkward with Alembic |
+| OpenAPI with `x-` extensions, or OpenAPI Generator | See [section 4](#are-we-reinventing-openapi) |
+| Casbin for roles | With scopes, a role check is one comparison against a list. Worth revisiting if roles need inheritance or must be editable while the app runs |
 | Roles inside the login token | One query less, but changes wait for a new token and roles depend on the provider |
-| Casbin for filtering lists too | It judges one item at a time, so every row would have to be loaded first |
 | Epoch integers for time | No smaller, and loses date functions and readable values |
 
 ## Consequences
 
 **Better**
 
-- A standard endpoint needs a few lines of YAML and no Python.
-- Tenant isolation, access checks and paging are written and tested once.
+- A standard endpoint needs a few lines of YAML and no handwritten Python.
+- Generated endpoints are ordinary code: you can read them, set breakpoints and see them in stack traces.
 - The YAML shows every model, every endpoint and who may use it.
 
 **Worse**
 
-- We own and maintain an engine and a model format, and anything the format lacks waits until we add it.
+- We own and maintain a generator and a model format, and anything the format lacks waits until we add it.
+- A bug in the generator affects every service until it is fixed and the code is regenerated.
 - Model changes need a generate step and a migration.
 - Rules that go beyond field validation need handwritten routes until custom logic is designed.
 
 ## Testing
 
-The library's tests run against real Postgres:
+The library's tests generate a sample API and run it against real Postgres:
 
 - **Tenant isolation:** reading, listing, updating or referencing another tenant's rows fails
-- **Access:** tokens, membership, roles, and default refusal
+- **Access:** tokens, membership and roles, and what public endpoints can and cannot reach
 - **Validation:** input rules, unknown fields, hidden fields, partial updates
 - **Lists:** paging, filters and sorting
-- **Generation:** identical output on every run, drift detection, and clean-up
-- **Startup:** each kind of invalid YAML gives a clear message
-- **Packaging:** the YAML is found in an installed, non-editable build
+- **Generation:** identical output on every run, drift detection, clean-up, and a clear message for each kind of invalid YAML
 
 ## Rollout
 
-1. Workspace package, YAML loading, validation and code generation
-2. Alembic integration
-3. Sign-in, scopes and roles
-4. The four operations, paging and audit
-5. First use in `services/api`
+1. Workspace package, YAML validation, and generated models with Alembic
+2. Sign-in, scopes and access
+3. Generated schemas and routes for the four operations, paging and audit
+4. First use in `services/api`
 
-Custom Python logic, including checks, handlers, jobs and row locking, follows in a separate ADR.
+Custom logic, including checks, handlers, jobs and row locking, follows in a separate ADR.
 
 ## Open questions
 
