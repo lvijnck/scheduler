@@ -58,12 +58,13 @@ models:
       team: { ref: Team }
       item: { ref: Item, on_delete: cascade }
       tag: { ref: Tag, optional: true }
-      starts: { type: time }
+      starts: { type: datetime }
       summary: { type: string } # filled by before_save
     index: [[item, starts]]
   Launch:
     table: launches
     fields:
+      status: { type: enum, values: [open, done], default: open } # shares its type with Item
       name: { type: string }
   LaunchSlot:
     table: launch_slots
@@ -167,6 +168,7 @@ resources:
       update: { access: [boss], fields: [tag, starts] }
       get: { access: [boss] }
       list: { access: [boss], filters: [tag] }
+      list_all: { access: [boss], filters: [item], sort: [starts] }
       delete: { access: [boss], soft: true }
   launches:
     model: Launch

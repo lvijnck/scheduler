@@ -84,8 +84,8 @@ services:
       interval: 5s
       retries: 12
 
-  web:
-    build: ../services/web
+  frontend:
+    build: ../services/frontend
     environment:
       API_URL: http://api:8000 # only used on the server
     ports:

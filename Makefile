@@ -6,8 +6,8 @@
 ##@ Run the scheduler
 
 up: ## Start everything in the background
-	docker compose -f deploy/docker-compose.yml up --build --detach --wait web
-	@echo "Web: http://localhost:3001  API: http://localhost:8000/docs  Keycloak: http://localhost:8180 (admin / admin)"
+	docker compose -f deploy/docker-compose.yml up --build --detach --wait frontend
+	@echo "Frontend: http://localhost:3001  API: http://localhost:8000/docs  Keycloak: http://localhost:8180 (admin / admin)"
 
 down: ## Stop everything and keep the database
 	docker compose -f deploy/docker-compose.yml down
@@ -39,13 +39,13 @@ generate: ## Regenerate the code after editing services/api/api.yaml
 	uv run --directory services/api fastendpoints generate
 
 client: ## Regenerate the frontend's API client after changing the API (needs Docker)
-	rm -rf services/web/src/api/generated
+	rm -rf services/frontend/src/api/generated
 	DATABASE_URL=postgresql+asyncpg://unused OIDC_ISSUER=https://unused.invalid OIDC_AUDIENCE=unused \
 		uv run --all-packages --directory services/api python -c \
-		"import json; from api.main import app; print(json.dumps(app.openapi()))" > services/web/openapi.json
-	docker run --rm --user "$$(id -u):$$(id -g)" --volume "$(CURDIR)/services/web:/web" \
+		"import json; from api.main import app; print(json.dumps(app.openapi()))" > services/frontend/openapi.json
+	docker run --rm --user "$$(id -u):$$(id -g)" --volume "$(CURDIR)/services/frontend:/frontend" \
 		openapitools/openapi-generator-cli:v7.29.0 generate --generator-name typescript-fetch \
-		--input-spec /web/openapi.json --output /web/src/api/generated \
+		--input-spec /frontend/openapi.json --output /frontend/src/api/generated \
 		--global-property apis,models,supportingFiles,apiDocs=false,modelDocs=false
 
 migration: ## Create a migration from model changes, needs `make up` first: make migration m="add phone"
@@ -60,11 +60,11 @@ migrate: ## Apply new migrations to the local database
 
 install: ## Install all dependencies
 	uv sync --all-packages
-	npm --prefix services/web ci
+	npm --prefix services/frontend ci
 
 test: ## Run all tests (needs Docker)
 	uv run --all-packages pytest
-	npm --prefix services/web test
+	npm --prefix services/frontend test
 
 test-api: ## Run the API tests against a temporary copy of everything
 	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build --force-recreate \
@@ -74,7 +74,7 @@ lint: ## Check style, formatting and generated code
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run --directory services/api fastendpoints check
-	npm --prefix services/web run lint
+	npm --prefix services/frontend run lint
 
 format: ## Fix style and formatting
 	uv run ruff check --fix .

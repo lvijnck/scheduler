@@ -12,12 +12,14 @@ from fastendpoints import types
 class TenantCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    max_days_ahead: Annotated[types.Integer, Field(ge=1, le=3650)] = 365
     name: Annotated[types.Text, Field(max_length=200, min_length=1)]
 
 
 class TenantUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    max_days_ahead: Annotated[types.Integer, Field(ge=1, le=3650)] = None
     name: Annotated[types.Text, Field(max_length=200, min_length=1)] = None
 
 
@@ -28,4 +30,5 @@ class TenantRead(BaseModel):
     created_at: datetime
     last_updated_at: datetime
     deleted: bool
+    max_days_ahead: int
     name: str

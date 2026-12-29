@@ -9,17 +9,18 @@ from api.generated.models.activity import Activity
 from api.generated.models.activity_resource import ActivityResource
 from api.generated.models.booking import Booking
 from api.generated.models.location import Location
+from api.generated.models.tenant import Tenant
 from api.opening import is_open
 from fastendpoints.runtime import Database
 
-MAX_AHEAD = timedelta(days=365)
 
-
-async def schedule(db: Database, booking: Booking, location: Location, activity: Activity) -> None:
+async def schedule(
+    db: Database, booking: Booking, tenant: Tenant, location: Location, activity: Activity
+) -> None:
     """Set the end and a free resource, or refuse the booking."""
     now = datetime.now(UTC)
-    if not now < booking.starts_at < now + MAX_AHEAD:
-        raise HTTPException(422, "The start must be within the next year")
+    if not now < booking.starts_at < now + timedelta(days=tenant.max_days_ahead):
+        raise HTTPException(422, f"The start must be within the next {tenant.max_days_ahead} days")
     booking.ends_at = booking.starts_at + timedelta(minutes=activity.duration_minutes)
     if not is_open(location, booking.starts_at, booking.ends_at):
         raise HTTPException(422, "The location is not open for the whole activity")

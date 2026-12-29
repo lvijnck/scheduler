@@ -1,0 +1,56 @@
+@AGENTS.md
+
+# Frontend
+
+Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/0001-frontend`.
+
+## Server and client
+
+- Components are Server Components. Add `"use client"` only for interaction, and as low in the tree
+  as possible.
+- Pages load data on the server and pass on only the fields that the client needs.
+- Change data with Server Actions. Treat their arguments as untrusted: the API decides what is allowed.
+- Do not fetch from the browser, and do not add Route Handlers for our own pages.
+- `API_URL` and other settings are read on the server only. Never use `NEXT_PUBLIC_` for them.
+
+## API client
+
+- Call the API only through `src/lib/api.ts`, which sets up the generated client. Never write a path or
+  `fetch` to the API by hand, and take types from `@/api/generated`.
+- `src/api/generated` comes from the API. Do not edit it; run `make client` in the repository root after
+  the API changes, and commit the result.
+
+## Look
+
+- Use shadcn components from `src/components/ui`; add one with `npx shadcn@latest add <name>`. Leave those
+  files as they come, and style them where they are used.
+- Colours come from the variables in `src/app/globals.css`. Never write a colour in a component.
+
+## Tenants
+
+- The tenant comes from the URL (`/[tenantId]/...`) and is passed on as an argument.
+- Never keep a tenant in an environment variable, a cookie, a module variable or a default.
+- Cached functions take `tenantId` as an argument, so that it is part of the cache key.
+
+## State
+
+Use the first that fits:
+
+1. **Derive it.** If it follows from props or other state, calculate it while rendering.
+2. **Server data** stays on the server: load it in a Server Component. Do not copy it into state.
+3. **URL** for what should survive a reload or be shared: location, activity, filters, page.
+4. **The form itself** for typed text: uncontrolled inputs, read from `FormData`.
+5. **`useActionState`** for the result of a Server Action: pending, errors, success.
+6. **`useState`** in the lowest component that needs it, for other interaction.
+
+Do not use `useEffect` to load data or to keep two states equal. Do not add a state library (Redux,
+Zustand, TanStack Query) without updating the ADR.
+
+## Code
+
+- Files used by one route live next to it. Move them to `src/components` or `src/lib` when a second
+  route needs them.
+- Use Tailwind with the theme colours from `globals.css`; no hardcoded colours in components.
+- Every input has a label, everything works with a keyboard, and errors are announced.
+- Show errors from the API in plain words, next to the form.
+- Run `npm run lint` and `npm run build` before you push.

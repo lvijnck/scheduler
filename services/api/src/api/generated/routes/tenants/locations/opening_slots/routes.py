@@ -42,7 +42,7 @@ async def list_opening_slots(
     scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
     db: Database,
     params: Annotated[ListParams, Depends()],
-    sort: Annotated[Literal["opens_day", "-opens_day"], Query()] = "opens_day",
+    sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
     deleted: bool = False,
 ) -> Page[OpeningSlotRead]:
     await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlmodel import Field, UniqueConstraint
+from sqlmodel import Enum, Field, UniqueConstraint
 
 from ..base import Base
 
@@ -13,6 +13,6 @@ class Membership(Base, table=True):
         UniqueConstraint("user_id", "tenant_id"),
     )
 
-    role: str
+    role: str = Field(sa_type=Enum('owner', 'manager', 'staff', name="role_enum"))
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     user_id: UUID = Field(foreign_key="users.id", index=True, ondelete="RESTRICT")

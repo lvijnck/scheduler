@@ -3,14 +3,21 @@
 import sqlalchemy as sa
 import sqlmodel
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision = "0004"
 down_revision = "0003"
 branch_labels = None
 depends_on = None
 
+# Two tables use it, so it is created once, separately.
+frequency = postgresql.ENUM(
+    "once", "daily", "weekly", "monthly", "yearly", name="frequency_enum", create_type=False
+)
+
 
 def upgrade() -> None:
+    frequency.create(op.get_bind())
     # First, because the new foreign keys need it.
     op.create_unique_constraint(op.f("uq_locations_tenant_id_id"), "locations", ["tenant_id", "id"])
     op.create_table(
@@ -63,6 +70,7 @@ def upgrade() -> None:
         ),
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("ends_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.Column("frequency", frequency, nullable=False),
         sa.Column("location_id", sa.Uuid(), nullable=False),
         sa.Column("starts_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
@@ -102,11 +110,10 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
-        sa.Column("closes_at", sa.Time(), nullable=False),
-        sa.Column("closes_day", sa.BigInteger(), nullable=False),
+        sa.Column("ends_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.Column("frequency", frequency, nullable=False),
         sa.Column("location_id", sa.Uuid(), nullable=False),
-        sa.Column("opens_at", sa.Time(), nullable=False),
-        sa.Column("opens_day", sa.BigInteger(), nullable=False),
+        sa.Column("starts_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
         sa.ForeignKeyConstraint(
             ["tenant_id", "location_id"],
@@ -297,6 +304,12 @@ def upgrade() -> None:
     )
     op.create_index(op.f("ix_bookings_resource_id"), "bookings", ["resource_id"], unique=False)
     op.create_index(op.f("ix_bookings_tenant_id"), "bookings", ["tenant_id"], unique=False)
+    op.create_index(
+        op.f("ix_bookings_tenant_id_starts_at"),
+        "bookings",
+        ["tenant_id", "starts_at"],
+        unique=False,
+    )
     op.add_column(
         "countries",
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
@@ -321,14 +334,22 @@ def upgrade() -> None:
         "users", sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False)
     )
 
+    op.add_column(
+        "tenants",
+        sa.Column("max_days_ahead", sa.BigInteger(), server_default="365", nullable=False),
+    )
+    op.alter_column("tenants", "max_days_ahead", server_default=None)
+
 
 def downgrade() -> None:
+    op.drop_column("tenants", "max_days_ahead")
     op.drop_column("users", "deleted")
     op.drop_column("timezones", "deleted")
     op.drop_column("tenants", "deleted")
     op.drop_column("memberships", "deleted")
     op.drop_column("locations", "deleted")
     op.drop_column("countries", "deleted")
+    op.drop_index(op.f("ix_bookings_tenant_id_starts_at"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_tenant_id"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_resource_id"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_location_id_ends_at"), table_name="bookings")
@@ -354,6 +375,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_closing_slots_tenant_id"), table_name="closing_slots")
     op.drop_index(op.f("ix_closing_slots_location_id"), table_name="closing_slots")
     op.drop_table("closing_slots")
+    frequency.drop(op.get_bind())
     op.drop_index(
         op.f("ix_activities_tenant_id_name"),
         table_name="activities",

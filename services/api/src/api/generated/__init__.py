@@ -17,6 +17,7 @@ from .models.timezone import Timezone as Timezone
 from .models.user import User as User
 from .routes.tenants.activities.routes import router as activities_router
 from .routes.tenants.activity_resources.routes import router as activity_resources_router
+from .routes.tenants.locations.bookings.routes import all_router as bookings_all_router
 from .routes.tenants.locations.bookings.routes import router as bookings_router
 from .routes.tenants.locations.closing_slots.routes import router as closing_slots_router
 from .routes.countries.routes import router as countries_router
@@ -30,6 +31,7 @@ from .routes.timezones.routes import router as timezones_router
 router = APIRouter()
 router.include_router(activities_router)
 router.include_router(activity_resources_router)
+router.include_router(bookings_all_router)
 router.include_router(bookings_router)
 router.include_router(closing_slots_router)
 router.include_router(countries_router)

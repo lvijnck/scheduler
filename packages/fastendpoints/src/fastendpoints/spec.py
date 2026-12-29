@@ -54,7 +54,6 @@ class FieldSpec(Strict):
             "boolean",
             "date",
             "datetime",
-            "time",
             "timezone",
             "enum",
         ]
@@ -181,6 +180,7 @@ class Delete(Operation):
 class Operations(Strict):
     create: Create | None = None
     list: List | None = None
+    list_all: List | None = None  # across all parents
     get: Get | None = None
     update: Update | None = None
     delete: Delete | None = None
@@ -255,6 +255,10 @@ class Spec(Strict):
             return f"{self.base_path(self.published(parent))}/{{{snake(parent)}_id}}/{name}"
         path = self.scopes[resource.scope].path
         return path.rsplit("/", 1)[0] if self.is_self(resource) else f"{path}/{name}"
+
+    def all_path(self, name: str) -> str:
+        """The path of `list_all`, which leaves out the parent."""
+        return f"{self.scopes[self.resources[name].scope].path}/{name}"
 
 
 def snake(name: str) -> str:
@@ -357,6 +361,7 @@ class _Checker:
                 seen.add(value)
 
     def models(self) -> None:
+        enums: dict[str, list[str]] = {}
         for name, model in self.spec.models.items():
             at = ("models", name)
             columns = set(AUTOMATIC_FIELDS)
@@ -366,6 +371,11 @@ class _Checker:
                     self.add(*at, "fields", field_name, message=f"'{col}' is reserved or in use")
                 columns.add(col)
                 self.field(field, *at, "fields", field_name)
+                # shortcut: one Postgres type per field name, add a type name when two must differ
+                if field.values and enums.setdefault(field_name, field.values) != field.values:
+                    self.add(*at, "fields", field_name, "values", message=(
+                        f"another model has '{field_name}' with other values, and they share a type"
+                    ))  # fmt: skip
             for key in ("unique", "index"):
                 for i, group in enumerate(getattr(model, key)):
                     if not group or len(set(group)) != len(group):
@@ -531,10 +541,13 @@ class _Checker:
                              message=f"{relation.model} needs a resource, "
                                      "because responses include it")  # fmt: skip
             if self.resource_scope(resource, *at) and self.parent(resource, *at):
-                path = self.spec.base_path(name)
-                if path in paths:
-                    self.add(*at, message=f"path '{path}' is already used by '{paths[path]}'")
-                paths[path] = name
+                used_paths = [self.spec.base_path(name)]
+                if resource.operations.list_all and resource.parent:
+                    used_paths.append(self.spec.all_path(name))
+                for path in used_paths:
+                    if path in paths:
+                        self.add(*at, message=f"path '{path}' is already used by '{paths[path]}'")
+                    paths[path] = name
                 if not resource.operations.items():
                     self.add(*at, "operations", message="needs at least one operation")
                 for operation, settings in resource.operations.items():
@@ -584,12 +597,14 @@ class _Checker:
     def operation(self, resource: ResourceSpec, name: str, op: Any, *at: Any) -> None:
         spec, model = self.spec, self.spec.models[resource.model]
         self.access(resource, name, op, *at, "access")
-        if name == "list" and op.paging.size > op.paging.max_size:
+        if name in ("list", "list_all") and op.paging.size > op.paging.max_size:
             self.add(*at, "paging", message="'size' is larger than 'max_size'")
+        if name == "list_all" and not resource.parent:
+            self.add(*at, message="needs a 'parent'; without one, 'list' already shows all")
 
         if name == "delete" and op.soft and spec.auth and resource.model == spec.auth.user.model:
             self.add(*at, "soft", message="not possible for users; they could still sign in")
-        if GUEST in op.access and name not in ("get", "list") and op.rate_limit is None:
+        if GUEST in op.access and name not in ("get", "list", "list_all") and op.rate_limit is None:
             self.add(*at, message=(
                 "needs a 'rate_limit' because guests may use it, such as "
                 "{ requests: 10, seconds: 3600 }"
@@ -610,7 +625,7 @@ class _Checker:
                     self.add(*at, key, message=f"'{field_name}' can only be set in the database")
                 elif field_name == scope_field:
                     self.add(*at, key, message=f"'{field_name}' is set by the scope")
-                elif field_name == resource.parent:
+                elif field_name == resource.parent and name != "list_all":
                     self.add(*at, key, message=f"'{field_name}' is set by the path")
                 elif key != "fields" and field.hidden:
                     self.add(*at, key, message=f"'{field_name}' is hidden")

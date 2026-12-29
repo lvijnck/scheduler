@@ -17,6 +17,8 @@ models:
     table: tenants
     fields:
       name: { type: string, min_length: 1, max_length: 200 }
+      # How many days ahead bookings can be made.
+      max_days_ahead: { type: integer, default: 365, ge: 1, le: 3650 }
 
   Membership:
     table: memberships
@@ -93,19 +95,21 @@ models:
     unique:
       - [activity, resource]
 
-  # Repeats every week, in the location's timezone. Days are 1 (Monday) to 7 (Sunday).
-  # If it closes at or before the moment it opens, it closes in the next week.
+  # When a location is open. Stores the first period; `frequency` says how it repeats, like FREQ in
+  # iCalendar (RFC 5545). It repeats in the location's timezone, so 18:00 stays 18:00 all year.
   OpeningSlot:
     table: opening_slots
     fields:
       tenant: { ref: Tenant }
       location: { ref: Location, on_delete: restrict }
-      opens_day: { type: integer, ge: 1, le: 7 }
-      opens_at: { type: time }
-      closes_day: { type: integer, ge: 1, le: 7 }
-      closes_at: { type: time }
+      starts_at: { type: datetime }
+      ends_at: { type: datetime }
+      frequency:
+        type: enum
+        values: [once, daily, weekly, monthly, yearly]
+        default: weekly
 
-  # A period in which the location is closed, whatever its opening slots say.
+  # When a location is closed. Always overrides opening slots.
   ClosingSlot:
     table: closing_slots
     fields:
@@ -113,6 +117,10 @@ models:
       location: { ref: Location, on_delete: restrict }
       starts_at: { type: datetime }
       ends_at: { type: datetime }
+      frequency:
+        type: enum
+        values: [once, daily, weekly, monthly, yearly]
+        default: once
 
   Booking:
     table: bookings
@@ -133,6 +141,7 @@ models:
       phone: { type: string, optional: true, min_length: 1, max_length: 50 }
     index:
       - [location, ends_at] # to find overlapping bookings without reading past ones
+      - [tenant, starts_at] # to list all bookings of a tenant
 
 auth:
   user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
@@ -150,11 +159,11 @@ resources:
     operations:
       create:
         access: [user]
-        fields: [name]
+        fields: [name, max_days_ahead]
         also_create:
           - model: Membership
             set: { user: $user, tenant: $created, role: owner }
-      update: { access: [owner], fields: [name] }
+      update: { access: [owner], fields: [name, max_days_ahead] }
       get: { access: [owner, manager, staff] }
       list: { access: [user], sort: [name] }
 
@@ -257,19 +266,23 @@ resources:
     operations:
       create:
         access: [owner, manager]
-        fields: [opens_day, opens_at, closes_day, closes_at]
+        fields: [starts_at, ends_at, frequency]
       update:
         access: [owner, manager]
-        fields: [opens_day, opens_at, closes_day, closes_at]
+        fields: [starts_at, ends_at, frequency]
       delete: { access: [owner, manager] }
-      list: { access: [guest], sort: [opens_day] }
+      list: { access: [guest], sort: [starts_at] }
 
   closing_slots:
     model: ClosingSlot
     scope: tenant
     parent: location
     operations:
-      create: { access: [owner, manager], fields: [starts_at, ends_at] }
+      create:
+        { access: [owner, manager], fields: [starts_at, ends_at, frequency] }
+      update:
+        access: [owner, manager]
+        fields: [starts_at, ends_at, frequency]
       delete: { access: [owner, manager] }
       list: { access: [guest], sort: [starts_at] }
 
@@ -289,4 +302,8 @@ resources:
       list:
         access: [owner, manager, staff]
         filters: [activity, resource]
+        sort: [starts_at]
+      list_all:
+        access: [owner]
+        filters: [location, activity, resource]
         sort: [starts_at]
