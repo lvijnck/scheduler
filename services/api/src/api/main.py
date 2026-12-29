@@ -1,6 +1,8 @@
 """FastAPI application for the scheduler API service."""
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from uuid import UUID
 
 from fastapi import FastAPI
@@ -11,15 +13,26 @@ from api.generated import router
 from api.generated.auth import CurrentUser
 from fastendpoints import FastEndpoints, OIDCAuth
 
-app = FastAPI(title="scheduler-api")
-FastEndpoints(
-    engine=create_async_engine(os.environ["DATABASE_URL"]),
-    auth=OIDCAuth(
-        issuer=os.environ["OIDC_ISSUER"],
-        audience=os.environ["OIDC_AUDIENCE"],
-        discovery_url=os.environ.get("OIDC_DISCOVERY_URL"),
-    ),
-).install(app)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Read the settings when the server starts, so that importing the app needs none."""
+    FastEndpoints(
+        engine=create_async_engine(os.environ["DATABASE_URL"]),
+        auth=OIDCAuth(
+            issuer=os.environ["OIDC_ISSUER"],
+            audience=os.environ["OIDC_AUDIENCE"],
+            discovery_url=os.environ.get("OIDC_DISCOVERY_URL"),
+        ),
+    ).install(app)
+    yield
+
+
+app = FastAPI(
+    title="scheduler-api",
+    lifespan=lifespan,
+    generate_unique_id_function=lambda route: route.name,  # names the functions in the client
+)
 app.include_router(router)
 
 

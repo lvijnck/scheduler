@@ -1,7 +1,7 @@
 # Run `make` to list all commands.
 
 .DEFAULT_GOAL := help
-.PHONY: up down reset logs ps token psql generate migration migrate install test test-api lint format help
+.PHONY: up down reset logs ps token psql generate client migration migrate install test test-api lint format help
 
 ##@ Run the scheduler
 
@@ -37,6 +37,12 @@ psql: ## Open a database shell
 
 generate: ## Regenerate the code after editing services/api/api.yaml
 	uv run --directory services/api fastendpoints generate
+
+client: ## Regenerate the frontend's API client after changing the API (needs Docker)
+	uv run --directory services/api python -m api.openapi > services/frontend/openapi.json
+	rm -rf services/frontend/src/api/generated
+	docker run --rm --user "$$(id -u):$$(id -g)" --volume "$(CURDIR)/services/frontend:/frontend" --workdir /frontend \
+		openapitools/openapi-generator-cli:v7.29.0 generate --config openapi-generator.yaml
 
 migration: ## Create a migration from model changes, needs `make up` first: make migration m="add phone"
 	@test -n "$(m)" || { echo 'Describe the change: make migration m="add phone"'; exit 1; }

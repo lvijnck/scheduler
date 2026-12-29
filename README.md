@@ -75,10 +75,12 @@ With the scheduler running:
 ```sh
 # 1. edit services/api/api.yaml
 make generate
-# 2. only if a model changed:
+# 2. update the frontend's API client:
+make client
+# 3. only if a model changed:
 make migration m="add phone"      # review the new file
 make migrate
-# 3. only without hot reload:
+# 4. only without hot reload:
 make up
 ```
 
