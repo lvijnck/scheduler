@@ -58,7 +58,8 @@ async def _load_tenant(
 def tenant_scope(access: list[str], *, any_location: bool = False) -> Callable[..., Awaitable[TenantScope]]:
     """Dependency that loads the tenant in the path and checks the user's access to it.
 
-    A membership for one location does not count, unless `any_location` is set.
+    The path has no location, so the role must be for the whole tenant.
+    With `any_location`, a role for one location is enough.
     """
 
     async def guest(tenant_id: UUID, db: Database) -> TenantScope:
@@ -73,7 +74,7 @@ def tenant_scope(access: list[str], *, any_location: bool = False) -> Callable[.
 
 
 def tenant_location_scope(access: list[str]) -> Callable[..., Awaitable[TenantScope]]:
-    """Like `tenant_scope`, and memberships for the location in the path count too."""
+    """Like `tenant_scope`, but a role for the location in the path is enough."""
 
     async def signed_in(
         tenant_id: UUID, location_id: UUID, user: CurrentUser, db: Database

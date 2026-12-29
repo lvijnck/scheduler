@@ -397,7 +397,7 @@ We still store the email for display and contact. It is optional because many pr
 
 **Roles come from the membership row**, not the token. A user can belong to several tenants with a different role in each, and changes apply immediately. The dependency loads the tenant and memberships in one query.
 
-**A membership can be limited to a part of the scope**, such as staff who work at one location, with `limit: { field: location, roles: [manager, staff] }`. It then only counts for endpoints with that location in their path, and for reading the tenant itself. Without a location, it counts everywhere. Postgres refuses other roles with a location, and two memberships of one user for the same location.
+**A role applies to a location**, or to another part of the scope, with `within: location` on the `membership`. Every endpoint with a location in its path checks that the role is for that location. An empty location is the exception: it gives access to all locations, and endpoints without a location in their path need it. Only reading the tenant itself works with a role at any location. Postgres refuses two memberships of one user for the same location.
 
 ### 9. What happens on a request
 

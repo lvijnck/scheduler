@@ -249,18 +249,6 @@ stages:
       save:
         json:
           staff: id
-  - name: An owner cannot be limited to one location
-    request:
-      method: POST
-      url: "{tavern.env_vars.API_URL}/tenants/{company}/memberships"
-      headers:
-        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
-      json:
-        user_id: "{staff}"
-        role: owner
-        location_id: "{location}"
-    response:
-      status_code: 422
   - name: The owner adds the staff member to the first location
     request:
       method: POST

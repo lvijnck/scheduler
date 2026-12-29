@@ -2,9 +2,9 @@
 #   guest   everyone, also without an account
 #   user    anyone who is signed in, with or without a role in the tenant
 #   admin   platform admins only. They may also do everything that needs any other role.
-#   owner, manager, staff   the user's role in the tenant from the path (see Membership).
-#           For managers and staff it can be limited to one location. It then only counts for paths
-#           with that location, and for reading the tenant.
+#   owner, manager, staff   the user's role in the tenant from the path (see Membership),
+#           at the location from the path. Paths without one need a role for all locations,
+#           except for reading the tenant.
 
 models:
   User:
@@ -28,7 +28,7 @@ models:
       user: { ref: User }
       tenant: { ref: Tenant }
       role: { type: enum, values: [owner, manager, staff] }
-      # Empty: the role is for the whole tenant.
+      # Where the role applies. Empty gives access to all locations.
       location: { ref: Location, optional: true, on_delete: restrict }
     unique:
       - [user, tenant, location]
@@ -159,7 +159,7 @@ scopes:
       user: user
       scope: tenant
       role: role
-      limit: { field: location, roles: [manager, staff] }
+      within: location
 
 resources:
   tenants:

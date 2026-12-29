@@ -51,10 +51,11 @@ the frontend can fill them from an address search service.
 
 ## Team
 
-Owners add people with `POST /tenants/{tenant_id}/memberships`: a `user_id` and a `role`. With a `location_id`,
-a manager or staff member only has that role at that location. They can have one membership per location, each
-with its own role. Activities, the links to resources and the team belong to the whole tenant, so
-those need a membership without a location.
+Owners add people with `POST /tenants/{tenant_id}/memberships`: a `user_id`, a `role` and the `location_id` where
+they have that role. For several locations, add one membership for each; the roles may differ.
+
+Without a `location_id`, the role is for **all** locations, so ask for confirmation before sending that.
+Activities, the links to resources and the team belong to the whole tenant, so those need such a role.
 
 ## Bookings
 

@@ -27,12 +27,6 @@ def upgrade() -> None:
         ["user_id", "tenant_id", "location_id"],
         postgresql_nulls_not_distinct=True,
     )
-    # Alembic does not compare check constraints, so changes to this one need a migration by hand.
-    op.create_check_constraint(
-        op.f("ck_memberships_location_id"),
-        "memberships",
-        "location_id IS NULL OR role IN ('manager', 'staff')",
-    )
 
 
 def downgrade() -> None:

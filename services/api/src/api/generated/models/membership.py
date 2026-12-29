@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlmodel import CheckConstraint, Enum, Field, ForeignKeyConstraint, UniqueConstraint
+from sqlmodel import Enum, Field, ForeignKeyConstraint, UniqueConstraint
 
 from ..base import Base
 
@@ -12,7 +12,6 @@ class Membership(Base, table=True):
     __table_args__ = (
         ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
         UniqueConstraint("user_id", "tenant_id", "location_id", postgresql_nulls_not_distinct=True),
-        CheckConstraint("location_id IS NULL OR role IN ('manager', 'staff')", name="ck_memberships_location_id"),
     )
 
     location_id: UUID | None = Field(default=None, index=True)

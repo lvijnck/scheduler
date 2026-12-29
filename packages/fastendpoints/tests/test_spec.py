@@ -31,8 +31,7 @@ MISTAKES = [
     ("[[user, team, item]]", "[[user, group]]", "unknown field 'group'"),
     ("    unique: [[user, team, item]]\n", "", "so a user has one role"),
     ("[[user, team, item]]", "[[user, team]]", "needs 'unique: [[user, team, item]]'"),
-    ("field: item, roles", "field: user, roles", "must be an optional reference"),
-    ("field: item, roles: [helper]", "field: item, roles: [king]", "unknown role 'king'"),
+    ("within: item", "within: user", "must be an optional reference"),
     ("claims: { subject: sub,", "claims: { subject: name,", "'sub' must fill a required field"),
     ("email: { type: string, optional: true }", "email: { type: string }", "may not contain it"),
     ("/teams/{team_id}", "/teams/{id}", "must look like '/teams/{team_id}'"),
@@ -118,11 +117,11 @@ def test_mistake_is_reported(tmp_path: Path, old: str, new: str, message: str) -
     assert message in str(error.value)
 
 
-def test_limit_is_optional(tmp_path: Path) -> None:
+def test_within_is_optional(tmp_path: Path) -> None:
     path = tmp_path / "api.yaml"
-    limit = "      limit: { field: item, roles: [helper] }\n"
-    assert limit in SAMPLE
-    path.write_text(SAMPLE.replace(limit, "").replace("[[user, team, item]]", "[[user, team]]"))
+    within = "      within: item\n"
+    assert within in SAMPLE
+    path.write_text(SAMPLE.replace(within, "").replace("[[user, team, item]]", "[[user, team]]"))
     files = render(load(path))
     for name, content in files.items():
         if name.endswith(".py"):

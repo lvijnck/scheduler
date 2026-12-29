@@ -447,7 +447,7 @@ def test_roles_come_from_the_membership(client, items, boss, issuer) -> None:
 
 
 def test_role_for_one_item(client, items, boss, issuer) -> None:
-    """The sample limits helpers to an item, like staff to a location."""
+    """A role in the sample is for one item, like a role at a location, or for all of them."""
     team, helper = items.removesuffix("/items"), issuer.headers(f"helper-{uuid.uuid4()}")
     own = client.post("/teams", json={"name": "Own"}, headers=helper).json()["id"]
     helper_id = client.get(f"/teams/{own}/members", headers=helper).json()["items"][0]["user_id"]
@@ -465,7 +465,10 @@ def test_role_for_one_item(client, items, boss, issuer) -> None:
         return [client.get(url, headers=helper).status_code for url in urls]
 
     assert statuses() == [404] * 6
-    assert add("boss", here).status_code == 422  # only helpers can be limited
+    boss_here = add("boss", here)  # every role works the same
+    changes = [client.patch(url, json={"count": 2}, headers=helper) for url in (here, there)]
+    assert [response.status_code for response in changes] == [200, 403]
+    client.delete(f"{team}/members/{boss_here.json()['id']}", headers=boss)
     assert add(item=foreign).status_code == 422
     first = add(item=here)
     assert first.status_code == 201 and add(item=here).status_code == 409

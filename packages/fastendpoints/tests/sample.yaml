@@ -85,7 +85,7 @@ scopes:
       user: user
       scope: team
       role: role
-      limit: { field: item, roles: [helper] }
+      within: item
 
 resources:
   teams:
