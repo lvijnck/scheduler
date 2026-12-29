@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlmodel import and_, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from fastendpoints.runtime import Database, not_found, one_or_404
 
@@ -19,36 +20,66 @@ from .models.user import User
 class TenantScope:
     tenant: Tenant
     user: User | None  # None on endpoints for guests
-    role: str | None  # None when the user is not a member
+    roles: frozenset[str]  # the user's roles that count here
 
 
-def tenant_scope(access: list[str]) -> Callable[..., Awaitable[TenantScope]]:
-    """Dependency that loads the tenant in the path and checks the user's access to it."""
+async def _load_tenant(
+    tenant_id: UUID,
+    user: User,
+    db: AsyncSession,
+    access: list[str],
+    counts: Callable[[Membership], bool],
+) -> TenantScope:
+    query = (
+        select(Tenant, Membership)
+        .outerjoin(
+            Membership,
+            and_(
+                Membership.tenant_id == Tenant.id,
+                Membership.user_id == user.id,
+                Membership.deleted.is_(False),
+            ),
+        )
+        .where(Tenant.id == tenant_id, Tenant.deleted.is_(False))
+    )
+    rows = (await db.exec(query)).all()
+    if not rows:
+        not_found()
+    members = [member for _, member in rows if member is not None]
+    roles = frozenset(member.role for member in members if counts(member))
+    if "user" not in access and not user.is_admin:
+        if not members:
+            not_found()  # do not reveal that it exists
+        if roles.isdisjoint(access):
+            raise HTTPException(403, "Your role does not allow this")
+    return TenantScope(tenant=rows[0][0], user=user, roles=roles)
+
+
+def tenant_scope(access: list[str], *, any_location: bool = False) -> Callable[..., Awaitable[TenantScope]]:
+    """Dependency that loads the tenant in the path and checks the user's access to it.
+
+    A membership for one location does not count, unless `any_location` is set.
+    """
 
     async def guest(tenant_id: UUID, db: Database) -> TenantScope:
         query = select(Tenant).where(Tenant.id == tenant_id, Tenant.deleted.is_(False))
         row = await one_or_404(db, query)
-        return TenantScope(tenant=row, user=None, role=None)
+        return TenantScope(tenant=row, user=None, roles=frozenset())
 
     async def signed_in(tenant_id: UUID, user: CurrentUser, db: Database) -> TenantScope:
-        query = (
-            select(Tenant, Membership.role)
-            .outerjoin(
-                Membership,
-                and_(
-                    Membership.tenant_id == Tenant.id,
-                    Membership.user_id == user.id,
-                    Membership.deleted.is_(False),
-                ),
-            )
-            .where(Tenant.id == tenant_id, Tenant.deleted.is_(False))
-        )
-        row, role = await one_or_404(db, query)
-        if "user" not in access and not user.is_admin:
-            if role is None:
-                not_found()  # do not reveal that it exists
-            if role not in access:
-                raise HTTPException(403, "Your role does not allow this")
-        return TenantScope(tenant=row, user=user, role=role)
+        return await _load_tenant(tenant_id, user, db, access, lambda member: any_location or member.location_id is None)
 
     return guest if "guest" in access else signed_in
+
+
+def tenant_location_scope(access: list[str]) -> Callable[..., Awaitable[TenantScope]]:
+    """Like `tenant_scope`, and memberships for the location in the path count too."""
+
+    async def signed_in(
+        tenant_id: UUID, location_id: UUID, user: CurrentUser, db: Database
+    ) -> TenantScope:
+        return await _load_tenant(
+            tenant_id, user, db, access, lambda member: member.location_id in (None, location_id)
+        )
+
+    return tenant_scope(access) if "guest" in access else signed_in

@@ -15,7 +15,8 @@ models:
       user: { ref: User }
       team: { ref: Team, on_delete: cascade }
       role: { type: enum, values: [boss, helper] }
-    unique: [[user, team]]
+      item: { ref: Item, optional: true } # empty: the role is for the whole team
+    unique: [[user, team, item]]
   Country:
     table: countries
     fields:
@@ -79,7 +80,12 @@ scopes:
   team:
     model: Team
     path: /teams/{team_id}
-    membership: { model: TeamMember, user: user, scope: team, role: role }
+    membership:
+      model: TeamMember
+      user: user
+      scope: team
+      role: role
+      limit: { field: item, roles: [helper] }
 
 resources:
   teams:
@@ -108,7 +114,7 @@ resources:
     model: TeamMember
     scope: team
     operations:
-      create: { access: [boss], fields: [user, role] }
+      create: { access: [boss], fields: [user, role, item] }
       list: { access: [boss, helper] }
       delete: { access: [boss], soft: true }
   items:
@@ -167,8 +173,8 @@ resources:
         before_save: sample_hooks:summarise
       update: { access: [boss], fields: [tag, starts] }
       get: { access: [boss] }
-      list: { access: [boss], filters: [tag] }
-      list_all: { access: [boss], filters: [item], sort: [starts] }
+      list: { access: [boss, helper], filters: [tag] }
+      list_all: { access: [boss, helper], filters: [item], sort: [starts] }
       delete: { access: [boss], soft: true }
   launches:
     model: Launch

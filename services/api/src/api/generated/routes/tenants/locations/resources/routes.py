@@ -12,7 +12,7 @@ from fastendpoints.runtime import Database, flush, one_or_404, ordered, save
 
 from .....models.location import Location
 from .....models.resource import Resource
-from .....scopes import TenantScope, tenant_scope
+from .....scopes import TenantScope, tenant_location_scope
 from .schemas import ResourceCreate, ResourceRead, ResourceUpdate
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/resources", tags=["resources"])
@@ -23,7 +23,7 @@ async def create_resource(
     location_id: UUID,
     body: ResourceCreate,
     db: Database,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner"]))],
 ) -> Resource:
     location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     row = Resource(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
@@ -39,7 +39,7 @@ class ListParams(Params):
 @router.get("", response_model=Page[ResourceRead])
 async def list_resources(
     location_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["guest"]))],
     db: Database,
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
@@ -54,7 +54,7 @@ async def list_resources(
 async def get_resource(
     location_id: UUID,
     resource_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["guest"]))],
     db: Database,
 ) -> Resource:
     query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id, Resource.deleted.is_(False))
@@ -67,7 +67,7 @@ async def update_resource(
     location_id: UUID,
     resource_id: UUID,
     body: ResourceUpdate,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner"]))],
     db: Database,
 ) -> Resource:
     query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id, Resource.deleted.is_(False)).with_for_update()
@@ -83,7 +83,7 @@ async def update_resource(
 async def delete_resource(
     location_id: UUID,
     resource_id: UUID,
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
+    scope: Annotated[TenantScope, Depends(tenant_location_scope(["manager", "owner"]))],
     db: Database,
 ) -> None:
     query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id, Resource.deleted.is_(False)).with_for_update()

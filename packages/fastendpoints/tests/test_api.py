@@ -446,6 +446,47 @@ def test_roles_come_from_the_membership(client, items, boss, issuer) -> None:
     assert client.get(url, headers=helper).status_code == 404
 
 
+def test_role_for_one_item(client, items, boss, issuer) -> None:
+    """The sample limits helpers to an item, like staff to a location."""
+    team, helper = items.removesuffix("/items"), issuer.headers(f"helper-{uuid.uuid4()}")
+    own = client.post("/teams", json={"name": "Own"}, headers=helper).json()["id"]
+    helper_id = client.get(f"/teams/{own}/members", headers=helper).json()["items"][0]["user_id"]
+    here, there = (add_item(client, items)[0] for _ in range(2))
+    foreign, _ = add_item(client, f"/teams/{own}/items")
+
+    def add(role: str = "helper", item: str | None = None):
+        body = {"user_id": helper_id, "role": role, "item_id": item and item.split("/")[-1]}
+        return client.post(f"{team}/members", json=body, headers=boss)
+
+    def statuses() -> list[int]:
+        """For this item and its visits, the other item and its visits, and the whole team."""
+        urls = (here, f"{here}/visits", there, f"{there}/visits", f"{team}/visits",
+                f"{team}/members")  # fmt: skip
+        return [client.get(url, headers=helper).status_code for url in urls]
+
+    assert statuses() == [404] * 6
+    assert add("boss", here).status_code == 422  # only helpers can be limited
+    assert add(item=foreign).status_code == 422
+    first = add(item=here)
+    assert first.status_code == 201 and add(item=here).status_code == 409
+    assert statuses() == [200, 200, 403, 403, 403, 403]
+    assert client.patch(here, json={"count": 2}, headers=helper).status_code == 403
+
+    second = add(item=there)
+    assert statuses() == [200, 200, 200, 200, 403, 403]
+    teams = [t["id"] for t in client.get("/teams", headers=helper).json()["items"]]
+    assert sorted(teams) == sorted([own, team.split("/")[-1]])  # each team once
+
+    whole = add()
+    assert whole.status_code == 201 and add().status_code == 409
+    assert statuses() == [200] * 6
+    for member in (whole, second):
+        client.delete(f"{team}/members/{member.json()['id']}", headers=boss)
+    assert statuses() == [200, 200, 403, 403, 403, 403]
+    client.delete(f"{team}/members/{first.json()['id']}", headers=boss)
+    assert statuses() == [404] * 6
+
+
 def test_scopes_are_isolated(client, items, boss, issuer) -> None:
     other_boss = issuer.headers(f"other-{uuid.uuid4()}")
     other = client.post("/teams", json={"name": "B"}, headers=other_boss).json()["id"]

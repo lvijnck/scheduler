@@ -24,6 +24,7 @@ NAMING_CONVENTION = {
 }
 NOT_NULL_VIOLATION = "23502"
 UNIQUE_VIOLATION = "23505"
+CHECK_VIOLATION = "23514"
 
 
 class FastEndpoints:
@@ -66,6 +67,8 @@ async def flush(db: AsyncSession) -> None:
             raise  # requests are validated, so this is a bug, such as in a before_save function
         if state == UNIQUE_VIOLATION:
             raise HTTPException(409, "Already exists") from error
+        if state == CHECK_VIOLATION:
+            raise HTTPException(422, "These values are not possible together") from error
         raise HTTPException(409, "A related row is missing or still in use") from error
 
 

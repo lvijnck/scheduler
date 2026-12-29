@@ -77,6 +77,10 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   them, whatever the `access` of the related resource. They are read-only, and lists are not paged, so
   only use them for short lists.
 
+- `limit: { field: location, roles: [manager, staff] }` on a scope's `membership` lets those roles apply to one
+  location. The field is an optional reference; empty means the whole scope. Such a membership counts for
+  every endpoint with that location in its path, and for reading the scope itself, but nowhere else. A user
+  can have one membership per location, and one for the whole scope; their roles add up.
 - `rate_limit: { requests: 10, seconds: 3600 }` on an operation limits each IP address, per endpoint.
   Generating fails if guests can create, update or delete without one. Requests are counted in memory,
   so each process counts separately.

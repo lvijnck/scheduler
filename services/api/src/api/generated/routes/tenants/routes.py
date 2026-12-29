@@ -45,13 +45,13 @@ async def list_tenants(
 ) -> Page[TenantRead]:
     query = select(Tenant).where(Tenant.deleted == deleted)
     if not user.is_admin:
-        query = query.join(Membership, Membership.tenant_id == Tenant.id).where(Membership.user_id == user.id, Membership.deleted.is_(False))
+        query = query.where(Tenant.id.in_(select(Membership.tenant_id).where(Membership.user_id == user.id, Membership.deleted.is_(False))))
     return await apaginate(db, ordered(query, Tenant, sort), params)
 
 
 @router.get("/{tenant_id}", response_model=TenantRead)
 async def get_tenant(
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"], any_location=True))],
 ) -> Tenant:
     row = scope.tenant
     return row
