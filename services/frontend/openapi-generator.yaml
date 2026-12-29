@@ -1,0 +1,10 @@
+# Settings for `make client`. All of them: https://openapi-generator.tech/docs/generators/typescript-fetch
+generatorName: typescript-fetch
+inputSpec: openapi.json
+outputDir: src/api/generated
+globalProperties:
+  apis: ""
+  models: ""
+  supportingFiles: ""
+  apiDocs: "false"
+  modelDocs: "false"
