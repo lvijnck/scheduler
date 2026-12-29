@@ -44,7 +44,7 @@ migration: ## Create a migration from model changes, needs `make up` first: make
 		uv run --directory services/api alembic revision --autogenerate -m "$(m)"
 
 migrate: ## Apply new migrations to the local database
-	docker compose -f deploy/docker-compose.yml run --rm --build migrate
+	docker compose -f deploy/docker-compose.yml run --rm --build migrate alembic upgrade head
 
 ##@ Check the code
 
@@ -54,12 +54,10 @@ install: ## Install all Python dependencies
 test: ## Run all tests (needs Docker)
 	uv run --all-packages pytest
 
-# Attach only these two: the run stops when an attached container exits, and migrate and seed always do.
 test-api: ## Run the API tests against a temporary copy of everything
 	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build \
-		--abort-on-container-exit --exit-code-from tavern --attach api --attach tavern; \
+		--abort-on-container-exit --exit-code-from tavern; \
 	status=$$?; \
-	[ $$status -eq 0 ] || docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml logs migrate seed; \
 	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml down --volumes; \
 	exit $$status
 
