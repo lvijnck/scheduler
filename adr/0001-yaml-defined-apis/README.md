@@ -43,7 +43,7 @@ We want to declare that work once per endpoint and have one tested engine carry 
 | Types | Generated code, committed to the repo |
 | Business logic | Classes that implement generated base classes |
 | YAML coverage | Writes and simple reads; computed reads are normal FastAPI routes |
-| Packaging | Standalone library plus a separate booking app |
+| Packaging | Standalone library |
 
 ## Design
 
