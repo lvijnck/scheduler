@@ -1,7 +1,7 @@
 # Run `make` to list all commands.
 
 .DEFAULT_GOAL := help
-.PHONY: up down reset logs ps token psql generate migration migrate install test test-api lint format help
+.PHONY: up down reset logs ps token psql generate client migration migrate install test test-api lint format help
 
 ##@ Run the scheduler
 
@@ -37,6 +37,16 @@ psql: ## Open a database shell
 
 generate: ## Regenerate the code after editing services/api/api.yaml
 	uv run --directory services/api fastendpoints generate
+
+client: ## Regenerate the frontend's API client after changing the API (needs Docker)
+	rm -rf services/web/src/api/generated
+	DATABASE_URL=postgresql+asyncpg://unused OIDC_ISSUER=https://unused.invalid OIDC_AUDIENCE=unused \
+		uv run --all-packages --directory services/api python -c \
+		"import json; from api.main import app; print(json.dumps(app.openapi()))" > services/web/openapi.json
+	docker run --rm --user "$$(id -u):$$(id -g)" --volume "$(CURDIR)/services/web:/web" \
+		openapitools/openapi-generator-cli:v7.29.0 generate --generator-name typescript-fetch \
+		--input-spec /web/openapi.json --output /web/src/api/generated \
+		--global-property apis,models,supportingFiles,apiDocs=false,modelDocs=false
 
 migration: ## Create a migration from model changes, needs `make up` first: make migration m="add phone"
 	@test -n "$(m)" || { echo 'Describe the change: make migration m="add phone"'; exit 1; }

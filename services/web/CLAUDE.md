@@ -13,6 +13,13 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/web/0001-fro
 - Do not fetch from the browser, and do not add Route Handlers for our own pages.
 - `API_URL` and other settings are read on the server only. Never use `NEXT_PUBLIC_` for them.
 
+## API client
+
+- Call the API only through `src/lib/api.ts`, which sets up the generated client. Never write a path or
+  `fetch` to the API by hand, and take types from `@/api/generated`.
+- `src/api/generated` comes from the API. Do not edit it; run `make client` in the repository root after
+  the API changes, and commit the result.
+
 ## Tenants
 
 - The tenant comes from the URL (`/[tenantId]/...`) and is passed on as an argument.

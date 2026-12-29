@@ -11,7 +11,10 @@ from api.generated import router
 from api.generated.auth import CurrentUser
 from fastendpoints import FastEndpoints, OIDCAuth
 
-app = FastAPI(title="scheduler-api")
+app = FastAPI(
+    title="scheduler-api",
+    generate_unique_id_function=lambda route: route.name,  # names the functions in the client
+)
 FastEndpoints(
     engine=create_async_engine(os.environ["DATABASE_URL"]),
     auth=OIDCAuth(
