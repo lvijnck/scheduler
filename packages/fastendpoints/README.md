@@ -59,6 +59,8 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 - `parent: location` on a resource puts that reference in the path:
   `/tenants/{tenant_id}/locations/{location_id}/bookings`. It limits every query and is set on new rows.
   The parent needs a resource of its own, and only one level is supported.
+- `list_all` on such a resource also lists the rows of all parents, at `/tenants/{tenant_id}/bookings`. It
+  has the same options as `list`, and can filter on the parent.
 - `relations` on a model load related rows with it, and add them to its responses:
 
   ```yaml

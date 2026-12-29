@@ -71,6 +71,9 @@ Lists show what was deleted with `?deleted=true`. Bookings can be made up to
 `max_days_ahead` days ahead, a setting of the tenant that is 365 by default. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
 bookings that already exist.
 
+Staff see the bookings of a location at `/locations/{location_id}/bookings`. Owners also see those of all
+locations at `/bookings`, and can filter them with `?location_id=`.
+
 Guests may try 10 bookings per hour from one IP address, counted per process. Behind a proxy, set
 uvicorn's `FORWARDED_ALLOW_IPS` to the proxy's address. Otherwise all visitors share one limit.
 

@@ -168,6 +168,7 @@ resources:
       update: { access: [boss], fields: [tag, starts] }
       get: { access: [boss] }
       list: { access: [boss], filters: [tag] }
+      list_all: { access: [boss], filters: [item], sort: [starts] }
       delete: { access: [boss], soft: true }
   launches:
     model: Launch

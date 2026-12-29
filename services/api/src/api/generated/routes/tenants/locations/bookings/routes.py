@@ -19,6 +19,7 @@ from .....scopes import TenantScope, tenant_scope
 from .schemas import BookingCreate, BookingRead
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/bookings", tags=["bookings"])
+all_router = APIRouter(prefix="/tenants/{tenant_id}/bookings", tags=["bookings"])
 
 
 @router.post("", status_code=201, response_model=BookingRead, dependencies=[Depends(rate_limit(10, 3600))])
@@ -56,6 +57,31 @@ async def list_bookings(
     query = select(Booking).where(Booking.tenant_id == scope.tenant.id).where(Booking.location_id == location_id).where(Booking.deleted == deleted)
     if activity_id is not None:
         query = query.where(Booking.activity_id == activity_id)
+    if resource_id is not None:
+        query = query.where(Booking.resource_id == resource_id)
+    return await apaginate(db, ordered(query, Booking, sort), params)
+
+
+class ListAllParams(Params):
+    size: int = Query(50, ge=1, le=100)
+
+
+@all_router.get("", response_model=Page[BookingRead])
+async def list_all_bookings(
+    scope: Annotated[TenantScope, Depends(tenant_scope(["owner"]))],
+    db: Database,
+    params: Annotated[ListAllParams, Depends()],
+    activity_id: UUID | None = None,
+    location_id: UUID | None = None,
+    resource_id: UUID | None = None,
+    sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
+    deleted: bool = False,
+) -> Page[BookingRead]:
+    query = select(Booking).where(Booking.tenant_id == scope.tenant.id).where(Booking.deleted == deleted)
+    if activity_id is not None:
+        query = query.where(Booking.activity_id == activity_id)
+    if location_id is not None:
+        query = query.where(Booking.location_id == location_id)
     if resource_id is not None:
         query = query.where(Booking.resource_id == resource_id)
     return await apaginate(db, ordered(query, Booking, sort), params)

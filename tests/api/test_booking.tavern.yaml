@@ -149,6 +149,18 @@ stages:
       save:
         json:
           second_booking: id
+  - name: The owner lists the bookings of all locations
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/bookings"
+      headers:
+        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
+    response:
+      status_code: 200
+      json:
+        total: 1
+        items:
+          - id: "{second_booking}"
   - name: The owner deletes the room
     request:
       method: DELETE

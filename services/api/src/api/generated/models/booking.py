@@ -16,6 +16,7 @@ class Booking(Base, table=True):
         ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "resource_id"], ["resources.tenant_id", "resources.id"], ondelete="RESTRICT"),
         Index(None, "location_id", "ends_at"),
+        Index(None, "tenant_id", "starts_at"),
     )
 
     activity_id: UUID = Field(index=True)

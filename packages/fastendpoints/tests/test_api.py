@@ -244,6 +244,26 @@ def test_parent_is_in_the_path(client, visitor, items, boss) -> None:
         assert right.status_code in (200, 204), right.text
 
 
+def test_list_all_ignores_the_parent(client, visitor, items, boss, issuer) -> None:
+    other_boss = issuer.headers(f"other-{uuid.uuid4()}")
+    other = client.post("/teams", json={"name": "B"}, headers=other_boss).json()["id"]
+    urls = [add_item(client, i)[0] for i in (items, items, f"/teams/{other}/items")]
+    later, first, _ = (
+        visitor.post(f"{url}/visits", json={"starts": f"2027-01-0{day}T10:00:00Z"}).json()["id"]
+        for url, day in zip(urls, (3, 2, 1), strict=True)
+    )
+
+    def ids(**params):
+        response = client.get(items.replace("/items", "/visits"), params=params, headers=boss)
+        return [visit["id"] for visit in response.json()["items"]]
+
+    assert ids() == [first, later]
+    assert ids(item_id=urls[0].split("/")[-1]) == [later]
+    visits = items.replace("/items", "/visits")
+    assert client.get(visits, headers=other_boss).status_code == 404
+    assert client.get(visits).status_code == 401
+
+
 def test_parent_and_references_stay_in_the_scope(client, visitor, items, boss, issuer) -> None:
     other_boss = issuer.headers(f"other-{uuid.uuid4()}")
     other = client.post("/teams", json={"name": "B"}, headers=other_boss).json()["id"]

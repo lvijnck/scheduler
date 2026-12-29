@@ -304,6 +304,12 @@ def upgrade() -> None:
     )
     op.create_index(op.f("ix_bookings_resource_id"), "bookings", ["resource_id"], unique=False)
     op.create_index(op.f("ix_bookings_tenant_id"), "bookings", ["tenant_id"], unique=False)
+    op.create_index(
+        op.f("ix_bookings_tenant_id_starts_at"),
+        "bookings",
+        ["tenant_id", "starts_at"],
+        unique=False,
+    )
     op.add_column(
         "countries",
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
@@ -343,6 +349,7 @@ def downgrade() -> None:
     op.drop_column("memberships", "deleted")
     op.drop_column("locations", "deleted")
     op.drop_column("countries", "deleted")
+    op.drop_index(op.f("ix_bookings_tenant_id_starts_at"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_tenant_id"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_resource_id"), table_name="bookings")
     op.drop_index(op.f("ix_bookings_location_id_ends_at"), table_name="bookings")

@@ -465,6 +465,10 @@ class _Routes:
 
     def render(self) -> str:
         parts = [getattr(self, name)(op) for name, op in self.resource.operations.items()]
+        all_router = ""
+        if self.resource.operations.list_all:
+            path = self.spec.all_path(self.name)
+            all_router = f'all_router = APIRouter(prefix="{path}", tags=["{self.name}"])\n'
         names = [f"{self.model}Read"]
         ops = self.resource.operations
         names += [f"{self.model}{s}" for s, o in (("Create", ops.create), ("Update", ops.update))
@@ -487,7 +491,7 @@ from fastendpoints import types
 
 {self.hook}{_imports(self.imports)}
 router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}"])
-{"".join(parts)}'''
+{all_router}{"".join(parts)}'''
 
     def access(self, op: Any, *, scoped: bool = True) -> list[str]:
         """The parameters that check access, before anything else runs."""
@@ -500,13 +504,20 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         return ["user: CurrentAdmin" if ADMIN in op.access else "user: CurrentUser"]
 
     def function(
-        self, op: Any, decorator: str, name: str, params: list[str], returns: str, body: str
+        self,
+        op: Any,
+        decorator: str,
+        name: str,
+        params: list[str],
+        returns: str,
+        body: str,
+        router: str = "router",
     ) -> str:
         if limit := op.rate_limit:
             check = f"Depends(rate_limit({limit.requests}, {limit.seconds}))"
             decorator = f"{decorator[:-1]}, dependencies=[{check}])"
         arguments = "".join(f"    {p},\n" for p in params)
-        return f"\n\n@router.{decorator}\nasync def {name}(\n{arguments}) -> {returns}:\n{body}"
+        return f"\n\n@{router}.{decorator}\nasync def {name}(\n{arguments}) -> {returns}:\n{body}"
 
     def one(self, *, lock: bool) -> str:
         """Code that loads the requested row, limited to the scope."""
@@ -600,12 +611,18 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             f"create_{self.item}", params, self.model, body,
         )  # fmt: skip
 
-    def list(self, op: Any) -> str:
+    def list_all(self, op: Any) -> str:
+        return self.list(op, everywhere=True)
+
+    def list(self, op: Any, *, everywhere: bool = False) -> str:
+        parent = None if everywhere else self.parent
+        suffix, router = ("_all", "all_router") if everywhere else ("", "router")
+        paging_class = "ListAllParams" if everywhere else "ListParams"
         params = [
-            *self.parent_params,
+            *(self.parent_params if parent else []),
             *self.access(op, scoped=not self.own),
             "db: Database",
-            "params: Annotated[ListParams, Depends()]",
+            f"params: Annotated[{paging_class}, Depends()]",
         ]
         filters = ""
         for name in sorted(op.filters):
@@ -634,7 +651,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         elif self.scope:
             query += f".where({self.model}.{self.scope_column} == scope.{self.scope}.id)"
         load_parent = ""
-        if self.parent:
+        if parent:
             load_parent = f"    {self.load_parent()}"
             query += f".where({self.model}.{self.resource.parent}_id == {snake(self.parent)}_id)"
         params.append("deleted: bool = False")
@@ -645,12 +662,12 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             f"    return await apaginate(db, ordered(query, {self.model}, {sort}), params)\n"
         )
         paging = (
-            "\n\nclass ListParams(Params):\n"
+            f"\n\nclass {paging_class}(Params):\n"
             f"    size: int = Query({op.paging.size}, ge=1, le={op.paging.max_size})\n"
         )
         return paging + self.function(
             op, f'get("", response_model=Page[{self.model}Read])',
-            f"list_{self.name}", params, f"Page[{self.model}Read]", body,
+            f"list{suffix}_{self.name}", params, f"Page[{self.model}Read]", body, router,
         )  # fmt: skip
 
     def get(self, op: Any) -> str:
@@ -696,11 +713,13 @@ def _routes(spec: Spec, name: str) -> str:
 def _package(spec: Spec) -> str:
     # Every model is imported, so Alembic sees its table.
     models = "".join(f"from .models.{snake(m)} import {m} as {m}\n" for m in sorted(spec.models))
+    names = [(n, "router") for n in spec.resources]
+    names += [(n, "all_router") for n, r in spec.resources.items() if r.operations.list_all]
     routers = "".join(
-        f"from .{'.'.join(_directory(spec, n))}.routes import router as {n}_router\n"
-        for n in sorted(spec.resources)
+        f"from .{'.'.join(_directory(spec, n))}.routes import {router} as {n}_{router}\n"
+        for n, router in sorted(names)
     )
-    includes = "".join(f"router.include_router({n}_router)\n" for n in sorted(spec.resources))
+    includes = "".join(f"router.include_router({n}_{router})\n" for n, router in sorted(names))
     return f"""{HEADER}
 from fastapi import APIRouter
 

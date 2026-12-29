@@ -40,7 +40,7 @@ A `ClosingSlot` closes a location from one moment to another, such as for a holi
 
 **Deleting** never touches bookings. Activities and resources are only marked as deleted: they take no new bookings, and existing bookings keep referring to them. The link between an activity and a resource is really removed, which the database refuses while any booking uses it (409).
 
-Guests create bookings. Owners, managers and staff can read and cancel them. A booking cannot be changed: cancel it and book again.
+Guests create bookings. Owners, managers and staff can read and cancel them. Owners can also list the bookings of all locations at once, at `/tenants/{tenant_id}/bookings`. A booking cannot be changed: cancel it and book again.
 
 Resources, opening slots and bookings belong to a location, so the location is in their path, like the tenant:
 

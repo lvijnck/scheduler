@@ -141,6 +141,7 @@ models:
       phone: { type: string, optional: true, min_length: 1, max_length: 50 }
     index:
       - [location, ends_at] # to find overlapping bookings without reading past ones
+      - [tenant, starts_at] # to list all bookings of a tenant
 
 auth:
   user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
@@ -301,4 +302,8 @@ resources:
       list:
         access: [owner, manager, staff]
         filters: [activity, resource]
+        sort: [starts_at]
+      list_all:
+        access: [owner]
+        filters: [location, activity, resource]
         sort: [starts_at]
