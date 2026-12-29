@@ -84,8 +84,8 @@ Run `make lint`, `make test` and `make test-api` before you push.
 ### Test the API
 
 `make test-api` starts a temporary copy of everything, runs the [Tavern](https://tavern.readthedocs.io)
-tests from `tests/api` in their own container, and removes it all again. It has its own database and no
-ports, so it can run next to `make up`. GitHub runs the same command on every pull request.
+tests from `tests/api` in their own container, and stops. Its database lives in memory, so every run
+starts empty. It uses no ports, so it can run next to `make up`. GitHub runs the same command on every pull request.
 
 This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` to the real
 provider.

@@ -55,11 +55,8 @@ test: ## Run all tests (needs Docker)
 	uv run --all-packages pytest
 
 test-api: ## Run the API tests against a temporary copy of everything
-	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build \
-		--abort-on-container-exit --exit-code-from tavern; \
-	status=$$?; \
-	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml down --volumes; \
-	exit $$status
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build --force-recreate \
+		--abort-on-container-exit --exit-code-from tavern
 
 lint: ## Check style, formatting and generated code
 	uv run ruff check .

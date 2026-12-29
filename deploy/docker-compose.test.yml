@@ -25,6 +25,9 @@ services:
   # `make up` already uses these ports on your machine. Without them, both can run at the same time.
   db:
     ports: !reset []
+    # In memory, so every run starts empty.
+    volumes: !reset []
+    tmpfs: /var/lib/postgresql
   api:
     image: scheduler-test-api
     ports: !reset []
