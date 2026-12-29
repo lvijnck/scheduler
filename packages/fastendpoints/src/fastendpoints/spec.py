@@ -34,6 +34,7 @@ GUEST, USER, ADMIN = "guest", "user", "admin"
 RESERVED_PARAMS = set(
     "apaginate db ordered page params query scope select size sort types user".split()
 )
+RESERVED_QUERY_PARAMS = RESERVED_PARAMS | {"row", "one_or_404", "rate_limit"}
 
 
 class SpecError(Exception):
@@ -189,11 +190,23 @@ class Operations(Strict):
         return [(n, getattr(self, n)) for n in type(self).model_fields if getattr(self, n)]
 
 
+Scalar = Literal["string", "integer", "float", "decimal", "boolean", "date", "datetime", "timezone"]
+
+
+class Query(Operation):
+    """An endpoint that only reads, and whose answer comes from a function of the service."""
+
+    params: dict[str, FieldSpec] = {}
+    returns: Scalar | Annotated[list[Scalar], Field(min_length=1, max_length=1)]
+    call: Hook
+
+
 class ResourceSpec(Strict):
     model: str
     scope: str
     parent: str | None = None
     operations: Operations
+    queries: dict[str, Query] = {}
 
 
 class Spec(Strict):
@@ -255,6 +268,12 @@ class Spec(Strict):
             return f"{self.base_path(self.published(parent))}/{{{snake(parent)}_id}}/{name}"
         path = self.scopes[resource.scope].path
         return path.rsplit("/", 1)[0] if self.is_self(resource) else f"{path}/{name}"
+
+    def item_path(self, name: str) -> str:
+        """The path of one row."""
+        resource = self.resources[name]
+        param = resource.scope if self.is_self(resource) else snake(resource.model)
+        return f"{self.base_path(name)}/{{{param}_id}}"
 
     def all_path(self, name: str) -> str:
         """The path of `list_all`, which leaves out the parent."""
@@ -346,6 +365,11 @@ class _Checker:
         for section in ("scopes", "resources"):
             for name in getattr(self.spec, section):
                 identifier(name, section, name)
+        for name, resource in self.spec.resources.items():
+            for query_name, query in resource.queries.items():
+                identifier(query_name, "resources", name, "queries", query_name)
+                for param in query.params:
+                    identifier(param, "resources", name, "queries", query_name, "params", param)
         for name in {"routes", "schemas"} & self.spec.resources.keys():
             self.add("resources", name, message=f"'{name}' is reserved for a generated file")
         if "none" in self.spec.scopes:
@@ -453,8 +477,12 @@ class _Checker:
     def auth(self) -> None:
         spec = self.spec
         if spec.auth is None:
-            needs = [r for r, s in spec.resources.items() for _, o in s.operations.items()
-                     if GUEST not in o.access]  # fmt: skip
+            needs = [
+                name
+                for name, resource in spec.resources.items()
+                for op in (*dict(resource.operations.items()).values(), *resource.queries.values())
+                if GUEST not in op.access
+            ]
             if spec.scopes or needs:
                 self.add(message="'auth' is required for scopes and for any role but 'guest'")
             return
@@ -541,17 +569,22 @@ class _Checker:
                              message=f"{relation.model} needs a resource, "
                                      "because responses include it")  # fmt: skip
             if self.resource_scope(resource, *at) and self.parent(resource, *at):
-                used_paths = [self.spec.base_path(name)]
+                used_paths = [(self.spec.base_path(name), at)]
                 if resource.operations.list_all and resource.parent:
-                    used_paths.append(self.spec.all_path(name))
-                for path in used_paths:
+                    used_paths.append((self.spec.all_path(name), at))
+                for query in resource.queries:
+                    path = f"{self.spec.item_path(name)}/{query}"
+                    used_paths.append((path, (*at, "queries", query)))
+                for path, loc in used_paths:
                     if path in paths:
-                        self.add(*at, message=f"path '{path}' is already used by '{paths[path]}'")
+                        self.add(*loc, message=f"path '{path}' is already used by '{paths[path]}'")
                     paths[path] = name
                 if not resource.operations.items():
                     self.add(*at, "operations", message="needs at least one operation")
                 for operation, settings in resource.operations.items():
                     self.operation(resource, operation, settings, *at, "operations", operation)
+                for query_name, query in resource.queries.items():
+                    self.query(resource, query, *at, "queries", query_name)
 
     def resource_scope(self, resource: ResourceSpec, *at: Any) -> bool:
         spec, at = self.spec, (*at, "scope")
@@ -641,6 +674,34 @@ class _Checker:
                     self.add(*at, "fields", message=f"required field '{field_name}' is missing")
             for i, extra in enumerate(op.also_create):
                 self.also_create(resource, op, extra, *at, "also_create", i)
+
+    def query(self, resource: ResourceSpec, query: Query, *at: Any) -> None:
+        spec = self.spec
+        self.access(resource, "", query, *at, "access")
+        scope = None if resource.scope == "none" else spec.scopes[resource.scope].model
+        # Everything that the generated endpoint and the call have a name for.
+        taken = {*RESERVED_QUERY_PARAMS, query.call.split(".")[0].split(":")[0]}
+        taken |= {snake(resource.model), f"{snake(resource.model)}_id", f"{resource.scope}_id"}
+        taken |= {spec.scope_field(resource), f"{resource.parent}_id"}
+        if resource.parent:
+            taken.add(f"{snake(spec.models[resource.model].fields[resource.parent].ref)}_id")
+        for name, field in query.params.items():
+            loc = (*at, "params", name)
+            names = {name, column(name, field), *([f"{name}_row"] if field.ref else [])}
+            if used := sorted(names & taken):
+                self.add(*loc, message=f"'{used[0]}' is reserved or in use")
+            taken |= names
+            for option in {"hidden", "unique", "on_delete"} & field.model_fields_set:
+                self.add(*loc, option, message="not possible on a parameter")
+            self.field(field, *loc)
+            if field.ref not in spec.models:
+                continue
+            tie = spec.tied_by(field.ref)
+            tied_to = spec.models[field.ref].fields[tie].ref if tie else None
+            if field.ref in {s.model for s in spec.scopes.values()} or (
+                spec.scope_refs(field.ref) and (scope is None or tied_to != scope)
+            ):
+                self.add(*loc, "ref", message=f"{field.ref} must belong to the same scope")
 
     def is_admin_flag(self, model: str, field: str) -> bool:
         user = self.spec.auth.user if self.spec.auth else None

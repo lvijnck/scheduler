@@ -27,6 +27,10 @@ export interface ActivityUpdate {
      * 
      */
     name?: string | undefined;
+    /**
+     * 
+     */
+    price?: number | null | undefined;
 }
 
 /**
@@ -48,6 +52,7 @@ export function ActivityUpdateFromJSONTyped(json: any, ignoreDiscriminator: bool
         
         'durationMinutes': json['duration_minutes'] == null ? undefined : json['duration_minutes'],
         'name': json['name'] == null ? undefined : json['name'],
+        'price': json['price'] === undefined ? undefined : json['price'] === null ? null : json['price'],
     };
 }
 
@@ -64,6 +69,7 @@ export function ActivityUpdateToJSONTyped(value?: ActivityUpdate | null, ignoreD
         
         'duration_minutes': value['durationMinutes'],
         'name': value['name'],
+        'price': value['price'],
     };
 }
 

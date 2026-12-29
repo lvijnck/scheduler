@@ -66,6 +66,10 @@ export interface BookingRead {
     /**
      * 
      */
+    price: number | null;
+    /**
+     * 
+     */
     resourceId: string;
     /**
      * 
@@ -92,6 +96,7 @@ export function instanceOfBookingRead(value: object): value is BookingRead {
     if (!('name' in value) || value['name'] === undefined) return false;
     if (!('people' in value) || value['people'] === undefined) return false;
     if (!('phone' in value) || value['phone'] === undefined) return false;
+    if (!('price' in value) || value['price'] === undefined) return false;
     if ((!('resourceId' in (value as Record<string, any>)) && !('resource_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['resourceId'] === undefined && (value as Record<string, any>)['resource_id'] === undefined)) return false;
     if ((!('startsAt' in (value as Record<string, any>)) && !('starts_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['startsAt'] === undefined && (value as Record<string, any>)['starts_at'] === undefined)) return false;
     if ((!('tenantId' in (value as Record<string, any>)) && !('tenant_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['tenantId'] === undefined && (value as Record<string, any>)['tenant_id'] === undefined)) return false;
@@ -119,6 +124,7 @@ export function BookingReadFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'name': json['name'],
         'people': json['people'],
         'phone': json['phone'],
+        'price': json['price'],
         'resourceId': json['resource_id'],
         'startsAt': (json['starts_at'] == null ? json['starts_at'] : parseDateTime(json['starts_at'])),
         'tenantId': json['tenant_id'],
@@ -147,6 +153,7 @@ export function BookingReadToJSONTyped(value?: BookingRead | null, ignoreDiscrim
         'name': value['name'],
         'people': value['people'],
         'phone': value['phone'],
+        'price': value['price'],
         'resource_id': value['resourceId'],
         'starts_at': value['startsAt'] == null ? value['startsAt'] : serializeDateTime(value['startsAt']),
         'tenant_id': value['tenantId'],

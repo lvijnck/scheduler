@@ -17,11 +17,13 @@ from fastendpoints.runtime import Database
 async def schedule(
     db: Database, booking: Booking, tenant: Tenant, location: Location, activity: Activity
 ) -> None:
-    """Set the end and a free resource, or refuse the booking."""
+    """Set the end, the price and a free resource, or refuse the booking."""
     now = datetime.now(UTC)
     if not now < booking.starts_at < now + timedelta(days=tenant.max_days_ahead):
         raise HTTPException(422, f"The start must be within the next {tenant.max_days_ahead} days")
     booking.ends_at = booking.starts_at + timedelta(minutes=activity.duration_minutes)
+    if activity.price is not None:
+        booking.price = round(activity.price * booking.people, 2)
     if not is_open(location, booking.starts_at, booking.ends_at):
         raise HTTPException(422, "The location is not open for the whole activity")
 

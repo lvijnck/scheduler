@@ -20,7 +20,7 @@ Guests can book an activity at a location. The API checks the opening slots and 
 | Opening             | Weekly slots that may span days. The whole booking must fit in one                                                                                                                          |
 | Recurrence          | Slots store their first period and a `frequency`, as in iCalendar (RFC 5545): `once`, `daily`, `weekly`, `monthly` or `yearly`. Opening slots are `weekly` by default, closing slots `once` |
 | Closing             | Closing slots always override opening slots                                                                                                                                                 |
-| Start time          | Any time that fits; fixed start times can come later                                                                                                                                        |
+| Start time          | Any time that fits. The API offers guests every half hour, whether or not it is already booked                                                                                                                                        |
 | Rate limits         | Set in `api.yaml`. Generation fails if guests can write without one                                                                                                                         |
 
 ## Models
@@ -30,12 +30,12 @@ All belong to a tenant. Everyone can read all but the bookings; owners and manag
 | Model              | Fields                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------- |
 | `Resource`         | location, name, min_capacity, max_capacity                                              |
-| `Activity`         | name, duration_minutes                                                                  |
+| `Activity`         | name, duration_minutes, price (optional): per person, in euros                          |
 | `ActivityItem`     | activity, name, start_minute: such as game 1, a break and game 2                        |
 | `ActivityResource` | activity, resource: where an activity may take place                                    |
 | `OpeningSlot`      | location, starts_at, ends_at, frequency                                                 |
 | `ClosingSlot`      | location, starts_at, ends_at, frequency                                                 |
-| `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email, phone (optional) |
+| `Booking`          | location, activity, resource, starts_at, ends_at, people, price (optional): for the whole group, name, email, phone (optional) |
 
 A `ClosingSlot` closes a location from one moment to another, such as for a holiday, whatever its opening slots say. No booking may overlap it. Bookings that already exist stay.
 
@@ -77,7 +77,7 @@ A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It do
 A guest sends the activity, start time, number of people, name, email and optionally a phone number to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
 
 1. Checks the rate limit (429).
-2. Calculates the end from the activity's duration. The start must be within the tenant's `max_days_ahead` (422), which is 365 by default and set by the owner.
+2. Calculates the end from the activity's duration, and the price from its price per person. The booking keeps that price. The start must be within the tenant's `max_days_ahead` (422), which is 365 by default and set by the owner.
 3. Checks that the booking fits in an opening slot and overlaps no closing slot (422). Slots that touch count as one.
 4. Finds resources there that allow the activity and fit the group (422 if none).
 5. Locks the location, so two simultaneous requests cannot get the same resource, and takes the smallest that is free (409 if none).
@@ -106,6 +106,7 @@ A guest sends the activity, start time, number of people, name, email and option
 
 - **`rate_limit: { requests: 10, seconds: 3600 }`** on an operation. It counts per IP address and endpoint, and is required when guests can create, update or delete.
 - **`before_save`**, explained below.
+- **`queries`** on a resource: endpoints that only read, such as the days and start times that guests can choose. The generated code checks access and parameters and loads the rows; a function makes the answer, such as `call: api.availability:start_times`.
 - **A `deleted` column** on every model, which all endpoints filter on (lists show deleted rows with `?deleted=true`), and **`soft: true`** on a `delete` to set it instead of removing the row.
 - **`index`** on a model, for a database index.
 
@@ -180,4 +181,4 @@ With `before_save`, the generator no longer reports required fields that are mis
 ## Testing
 
 - `fastendpoints`: each addition once, with `tests/sample.yaml`.
-- `services/api`: only the `schedule` function, including nights, weekends, clock changes and simultaneous bookings.
+- `services/api`: only `schedule` and the available days and start times, including nights, weekends, clock changes and simultaneous bookings.

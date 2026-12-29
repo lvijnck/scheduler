@@ -19,6 +19,7 @@ class Activity(Base, table=True):
 
     duration_minutes: int = Field(sa_type=BigInteger)
     name: str
+    price: float | None = None
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     items: list[ActivityItem] = Relationship(
         sa_relationship_kwargs={

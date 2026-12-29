@@ -63,9 +63,32 @@ function SelectContent({
   align = "center",
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const content = React.useRef<HTMLDivElement>(null);
+  // Set when the mouse or a finger closes the menu, and not the keyboard.
+  const pointerTrigger = React.useRef<HTMLElement>(null);
+  const byPointer = () => {
+    pointerTrigger.current = document.querySelector(
+      `[aria-controls="${content.current?.id}"]`,
+    );
+  };
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
+        ref={content}
+        onPointerUpCapture={byPointer}
+        onPointerDownOutside={byPointer}
+        onKeyDownCapture={() => {
+          pointerTrigger.current = null;
+        }}
+        // The focus returns to the trigger. Browsers then show the ring for keyboard users to everyone.
+        onCloseAutoFocus={(event) => {
+          if (!pointerTrigger.current) return;
+          event.preventDefault();
+          pointerTrigger.current.focus({
+            preventScroll: true,
+            focusVisible: false,
+          });
+        }}
         data-slot="select-content"
         data-align-trigger={position === "item-aligned"}
         className={cn(

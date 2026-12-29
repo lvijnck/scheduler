@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ResponseError, type ActivityRead } from "@/api/generated";
+import { ResponseError } from "@/api/generated";
 import { activitiesApi, locationsApi, tenantsApi } from "@/lib/api";
 import { COLORS } from "@/lib/colors";
 import { getDictionary } from "@/lib/dictionary";
 import { BookingForm } from "./booking-form";
-import type { Slot } from "./start-times";
 
 type Props = PageProps<"/[lang]/[tenantId]/book">;
 
@@ -69,7 +68,7 @@ async function load(tenantId: string) {
     id: activity.id,
     name: activity.name,
     durationMinutes: activity.durationMinutes,
-    items: items(activity),
+    price: activity.price ?? undefined,
     groups: activity.resources.map((resource) => ({
       locationId: resource.locationId,
       min: resource.minCapacity,
@@ -84,23 +83,6 @@ async function load(tenantId: string) {
       id: location.id,
       name: location.name,
       timezone: location.timezone.name,
-      openingSlots: location.openingSlots.map(slot),
-      closingSlots: location.closingSlots.map(slot),
     }));
   return { tenant, locations, activities, now: Date.now() };
 }
-
-/** In order. An activity without items is one item itself. */
-function items({ name, durationMinutes, items }: ActivityRead) {
-  const during = items
-    .filter(({ startMinute }) => startMinute < durationMinutes)
-    .map(({ name, startMinute }) => ({ name, startMinute }))
-    .sort((a, b) => a.startMinute - b.startMinute);
-  return during.length ? during : [{ name, startMinute: 0 }];
-}
-
-const slot = ({ startsAt, endsAt, frequency }: Slot): Slot => ({
-  startsAt,
-  endsAt,
-  frequency,
-});

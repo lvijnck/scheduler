@@ -55,7 +55,8 @@ Set up a location in this order, as owner or manager. Paths start with `/tenants
 
 1. `POST /locations/{location_id}/resources`: what can be booked, such as an escape room. For three
    identical rooms, create three. `min_capacity` and `max_capacity` are the smallest and largest group.
-2. `POST /activities`: what people do there, and how long it takes. Optionally split it with
+2. `POST /activities`: what people do there, how long it takes, and optionally `price`: the price per
+   person, in euros. Optionally split it with
    `POST /activities/{activity_id}/items`, such as game 1 at minute 0, a break at 15 and game 2 at 30.
 3. `POST /activity_resources`: in which resources the activity can take place.
 4. `POST /locations/{location_id}/opening_slots`: when the location is open. Send the first period, as
@@ -65,11 +66,15 @@ Set up a location in this order, as owner or manager. Paths start with `/tenants
    It happens once, unless you choose another `frequency`. Closing always overrides opening.
    Bookings already made for that period stay, so cancel those yourself.
 
+Guests see when they can start at `/locations/{location_id}/available_days?activity_id=&month=2027-01` and
+`/locations/{location_id}/start_times?activity_id=&day=2027-01-04`: every half hour that fits within the opening
+hours. These do not look at bookings yet, so a time can turn out to be taken.
+
 Guests then book with `POST /locations/{location_id}/bookings`. The API picks the smallest free resource.
 An activity and a resource with bookings cannot be unlinked: the database refuses it. Deleting an
 activity or resource only hides it, so it takes no new bookings and existing ones stay.
 Lists show what was deleted with `?deleted=true`. Bookings can be made up to
-`max_days_ahead` days ahead, a setting of the tenant that is 365 by default. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
+`max_days_ahead` days ahead, a setting of the tenant that is 365 by default. The rules are in `src/api/bookings.py`, `src/api/availability.py` and `src/api/opening.py`. Changing slots, durations, prices or capacity does not change
 bookings that already exist.
 
 Staff see the bookings of a location at `/locations/{location_id}/bookings`. Owners also see those of all

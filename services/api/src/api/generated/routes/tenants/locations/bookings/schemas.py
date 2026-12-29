@@ -34,6 +34,7 @@ class BookingRead(BaseModel):
     name: str
     people: int
     phone: str | None
+    price: float | None
     resource_id: UUID
     starts_at: datetime
     tenant_id: UUID

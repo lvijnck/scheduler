@@ -27,6 +27,7 @@ class Booking(Base, table=True):
     name: str
     people: int = Field(sa_type=BigInteger)
     phone: str | None = None
+    price: float | None = None
     resource_id: UUID = Field(index=True)
     starts_at: datetime
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")

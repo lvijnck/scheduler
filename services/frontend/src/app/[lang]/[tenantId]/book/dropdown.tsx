@@ -10,7 +10,8 @@ import type { Color } from "@/lib/colors";
 
 type Props = {
   title: string;
-  options: { id: string; label: string; disabled?: boolean }[];
+  /** The detail is on the right. */
+  options: { id: string; label: string; detail?: string; disabled?: boolean }[];
   value: string;
   onChange: (id: string) => void;
   /** The menu opens outside the page's own element, so it needs the colour again. */
@@ -27,9 +28,9 @@ export function Dropdown({ title, options, value, onChange, color }: Props) {
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger
           aria-labelledby={`${id} ${id}-value`}
-          className="w-full cursor-pointer border-0 bg-raised px-3.5 text-base focus-visible:ring-2 focus-visible:ring-ring data-[size=default]:h-11 [&>svg]:size-[18px] [&>svg]:text-current [&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180"
+          className="w-full cursor-pointer border-0 bg-raised px-3.5 text-base hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[size=default]:h-11 [&>svg]:size-[18px] [&>svg]:text-current [&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180"
         >
-          <span id={`${id}-value`} className="truncate">
+          <span id={`${id}-value`} className="min-w-0 flex-1 text-left">
             <SelectValue />
           </span>
         </SelectTrigger>
@@ -38,10 +39,19 @@ export function Dropdown({ title, options, value, onChange, color }: Props) {
             <SelectItem
               key={option.id}
               value={option.id}
+              textValue={option.label}
               disabled={option.disabled}
-              className="min-h-11 cursor-pointer px-3.5 text-base underline decoration-transparent decoration-[1.5px] underline-offset-[7px] focus:bg-transparent focus:decoration-line data-disabled:opacity-30 data-[state=checked]:font-medium data-[state=checked]:decoration-current [&>span:first-child]:hidden"
+              className="group min-h-11 cursor-pointer rounded-none px-3.5 text-base focus:bg-hover data-disabled:opacity-30 data-[state=checked]:font-medium [&>span:first-child]:hidden [&>span:last-child]:min-w-0 [&>span:last-child]:flex-1"
             >
-              {option.label}
+              {/* The closed dropdown shows this too. */}
+              <span className="flex w-full items-center justify-between gap-4">
+                <span className="truncate py-1.5 decoration-[1.5px] underline-offset-[7px] group-data-[state=checked]:underline">
+                  {option.label}
+                </span>
+                <span className="flex-none font-normal opacity-75">
+                  {option.detail}
+                </span>
+              </span>
             </SelectItem>
           ))}
         </SelectContent>

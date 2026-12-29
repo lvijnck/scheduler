@@ -85,6 +85,28 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   name, including the scope: `schedule(db, booking, tenant, location, activity)`. It may fill fields or raise an `HTTPException`. The
   generator no longer reports required fields missing from `fields`; if your function forgets one, the
   request fails with a 500.
+- `queries` on a resource add endpoints that only read, below one of its rows. Your async function makes the
+  answer, such as for `GET /tenants/{tenant_id}/locations/{location_id}/start_times?activity_id=&day=`:
+
+  ```yaml
+  locations:
+    model: Location
+    scope: tenant
+    operations: ...
+    queries:
+      start_times:
+        access: [guest]
+        params:
+          activity: { ref: Activity }
+          day: { type: date }
+        returns: [datetime] # a list; or one value: `returns: datetime`
+        call: my_service.availability:start_times
+  ```
+
+  Parameters have the same types and rules as fields. The generated code checks them and the access, and
+  gives a 404 if a row does not exist in this scope. The function gets the session, and by name the row, its
+  scope and the parameters: `start_times(db, location, tenant, activity, day)`. It may raise an
+  `HTTPException`. Lists are not paged, so keep them short.
 - Every model has a `deleted` column, which responses include. Generated endpoints leave out rows where it
   is set: they give a 404 and cannot be referred to. Lists have a filter for it, which is `false` by
   default: `?deleted=true` shows only deleted rows, to everyone who may use the list.
@@ -95,6 +117,7 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 
 ## Not supported yet
 
-- `json` fields, the audit log, and custom logic in generated endpoints other than `before_save`.
+- `json` fields, the audit log, and custom logic in generated endpoints other than `before_save` and
+  `queries`.
 
 `fastendpoints.testing.TokenIssuer` is a small sign-in provider for tests.

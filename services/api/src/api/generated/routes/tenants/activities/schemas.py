@@ -17,6 +17,7 @@ class ActivityCreate(BaseModel):
 
     duration_minutes: Annotated[types.Integer, Field(ge=1, le=10080)]
     name: Annotated[types.Text, Field(max_length=200, min_length=1)]
+    price: Annotated[types.Float, Field(ge=0)] | None = None
 
 
 class ActivityUpdate(BaseModel):
@@ -24,6 +25,7 @@ class ActivityUpdate(BaseModel):
 
     duration_minutes: Annotated[types.Integer, Field(ge=1, le=10080)] = None
     name: Annotated[types.Text, Field(max_length=200, min_length=1)] = None
+    price: Annotated[types.Float, Field(ge=0)] | None = None
 
 
 class ActivityRead(BaseModel):
@@ -35,6 +37,7 @@ class ActivityRead(BaseModel):
     deleted: bool
     duration_minutes: int
     name: str
+    price: float | None
     tenant_id: UUID
     items: list[ActivityItemRead]
     resources: list[ResourceRead]

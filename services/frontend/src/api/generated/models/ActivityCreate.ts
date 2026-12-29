@@ -27,6 +27,10 @@ export interface ActivityCreate {
      * 
      */
     name: string;
+    /**
+     * 
+     */
+    price?: number | null | undefined;
 }
 
 /**
@@ -50,6 +54,7 @@ export function ActivityCreateFromJSONTyped(json: any, ignoreDiscriminator: bool
         
         'durationMinutes': json['duration_minutes'],
         'name': json['name'],
+        'price': json['price'] === undefined ? undefined : json['price'] === null ? null : json['price'],
     };
 }
 
@@ -66,6 +71,7 @@ export function ActivityCreateToJSONTyped(value?: ActivityCreate | null, ignoreD
         
         'duration_minutes': value['durationMinutes'],
         'name': value['name'],
+        'price': value['price'],
     };
 }
 

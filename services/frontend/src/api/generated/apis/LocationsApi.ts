@@ -61,6 +61,44 @@ export interface GetLocationRequest {
     tenantId: string;
 }
 
+export interface GetLocationAvailableDaysRequest {
+    /**
+     * 
+     */
+    locationId: string;
+    /**
+     * 
+     */
+    tenantId: string;
+    /**
+     * 
+     */
+    activityId: string;
+    /**
+     * 
+     */
+    month: string;
+}
+
+export interface GetLocationStartTimesRequest {
+    /**
+     * 
+     */
+    locationId: string;
+    /**
+     * 
+     */
+    tenantId: string;
+    /**
+     * 
+     */
+    activityId: string;
+    /**
+     * 
+     */
+    day: Date;
+}
+
 export interface ListLocationsRequest {
     /**
      * 
@@ -225,6 +263,156 @@ export class LocationsApi extends runtime.BaseAPI {
      */
     async getLocation(requestParameters: GetLocationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<LocationRead> {
         const response = await this.getLocationRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getLocationAvailableDays without sending the request
+     */
+    async getLocationAvailableDaysRequestOpts(requestParameters: GetLocationAvailableDaysRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['locationId'] == null) {
+            throw new runtime.RequiredError(
+                'locationId',
+                'Required parameter "locationId" was null or undefined when calling getLocationAvailableDays().'
+            );
+        }
+
+        if (requestParameters['tenantId'] == null) {
+            throw new runtime.RequiredError(
+                'tenantId',
+                'Required parameter "tenantId" was null or undefined when calling getLocationAvailableDays().'
+            );
+        }
+
+        if (requestParameters['activityId'] == null) {
+            throw new runtime.RequiredError(
+                'activityId',
+                'Required parameter "activityId" was null or undefined when calling getLocationAvailableDays().'
+            );
+        }
+
+        if (requestParameters['month'] == null) {
+            throw new runtime.RequiredError(
+                'month',
+                'Required parameter "month" was null or undefined when calling getLocationAvailableDays().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['activityId'] != null) {
+            queryParameters['activity_id'] = requestParameters['activityId'];
+        }
+
+        if (requestParameters['month'] != null) {
+            queryParameters['month'] = requestParameters['month'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/tenants/{tenant_id}/locations/{location_id}/available_days`;
+        urlPath = urlPath.replace('{location_id}', encodeURIComponent(String(requestParameters['locationId'])));
+        urlPath = urlPath.replace('{tenant_id}', encodeURIComponent(String(requestParameters['tenantId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Get Location Available Days
+     */
+    async getLocationAvailableDaysRaw(requestParameters: GetLocationAvailableDaysRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<Date>>> {
+        const requestOptions = await this.getLocationAvailableDaysRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse<any>(response);
+    }
+
+    /**
+     * Get Location Available Days
+     */
+    async getLocationAvailableDays(requestParameters: GetLocationAvailableDaysRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<Date>> {
+        const response = await this.getLocationAvailableDaysRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getLocationStartTimes without sending the request
+     */
+    async getLocationStartTimesRequestOpts(requestParameters: GetLocationStartTimesRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['locationId'] == null) {
+            throw new runtime.RequiredError(
+                'locationId',
+                'Required parameter "locationId" was null or undefined when calling getLocationStartTimes().'
+            );
+        }
+
+        if (requestParameters['tenantId'] == null) {
+            throw new runtime.RequiredError(
+                'tenantId',
+                'Required parameter "tenantId" was null or undefined when calling getLocationStartTimes().'
+            );
+        }
+
+        if (requestParameters['activityId'] == null) {
+            throw new runtime.RequiredError(
+                'activityId',
+                'Required parameter "activityId" was null or undefined when calling getLocationStartTimes().'
+            );
+        }
+
+        if (requestParameters['day'] == null) {
+            throw new runtime.RequiredError(
+                'day',
+                'Required parameter "day" was null or undefined when calling getLocationStartTimes().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['activityId'] != null) {
+            queryParameters['activity_id'] = requestParameters['activityId'];
+        }
+
+        if (requestParameters['day'] != null) {
+            queryParameters['day'] = runtime.serializeDate(requestParameters['day'] as any);
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/tenants/{tenant_id}/locations/{location_id}/start_times`;
+        urlPath = urlPath.replace('{location_id}', encodeURIComponent(String(requestParameters['locationId'])));
+        urlPath = urlPath.replace('{tenant_id}', encodeURIComponent(String(requestParameters['tenantId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Get Location Start Times
+     */
+    async getLocationStartTimesRaw(requestParameters: GetLocationStartTimesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<Date>>> {
+        const requestOptions = await this.getLocationStartTimesRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse<any>(response);
+    }
+
+    /**
+     * Get Location Start Times
+     */
+    async getLocationStartTimes(requestParameters: GetLocationStartTimesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<Date>> {
+        const response = await this.getLocationStartTimesRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

@@ -10,6 +10,7 @@
   --color-foreground: var(--foreground);
   --color-panel: var(--panel);
   --color-raised: var(--raised);
+  --color-hover: var(--hover);
   --color-line: var(--line);
   --color-popover: var(--raised);
   --color-popover-foreground: var(--foreground);
@@ -36,6 +37,7 @@
 [data-color] {
   --panel: color-mix(in srgb, #fff var(--glass), var(--background));
   --raised: color-mix(in srgb, #fff calc(var(--glass) * 1.2), var(--panel));
+  --hover: color-mix(in srgb, #000 8%, var(--raised));
   --line: color-mix(in srgb, var(--foreground) 28%, transparent);
   --soft: color-mix(in srgb, var(--foreground) 80%, var(--panel));
 }
@@ -56,11 +58,35 @@
   --background: #6b5038;
   --foreground: #efeae4;
   --glass: 8%;
+  --hover: color-mix(in srgb, #fff 10%, var(--raised));
 }
 [data-color="navy"] {
   --background: #232b49;
   --foreground: #efeae4;
   --glass: 8%;
+  --hover: color-mix(in srgb, #fff 10%, var(--raised));
+}
+
+/* Fades the bottom of a scrolling element, but only while there is more below. Without anything to scroll
+   the animation does not run. Browsers without scroll timelines show no fade. */
+@property --fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes scroll-fade {
+  from {
+    --fade: 32px;
+  }
+  to {
+    --fade: 0px;
+  }
+}
+@utility scroll-fade {
+  mask: linear-gradient(#000 calc(100% - var(--fade)), transparent);
+  animation: scroll-fade linear both;
+  animation-timeline: scroll(self);
+  animation-range: calc(100% - 32px) 100%;
 }
 
 @layer base {

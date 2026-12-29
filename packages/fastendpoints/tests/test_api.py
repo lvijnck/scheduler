@@ -24,6 +24,8 @@ from fastendpoints.spec import load
 
 # Handwritten code that sample.yaml refers to. It imports a generated model, like real hooks do.
 HOOKS = """
+from datetime import date, timedelta
+
 from fastapi import HTTPException
 
 from sample_api.models.visit import Visit
@@ -35,6 +37,17 @@ async def summarise(db, visit: Visit, item, tag, team) -> None:
     assert team.id == visit.team_id
     if visit.starts.hour < 23:  # later, it forgets to fill the field
         visit.summary = f"{item.title} {tag.name if tag else '-'}"
+
+
+async def free_days(db, item, team, tag, first, code, amount) -> list[date]:
+    assert item.team_id == team.id and (tag is None or tag.team_id == team.id)
+    if code == "full":
+        raise HTTPException(409, "Full")
+    return [first + timedelta(days=n) for n in range(amount)]
+
+
+async def team_summary(db, team) -> str:
+    return f"Team {team.name}"
 """
 
 
@@ -378,6 +391,31 @@ def test_before_save(client, visitor, items, boss) -> None:
         visitor.post(f"{item}/visits", json={"starts": "2027-01-02T23:00:00Z"}).status_code == 500
     )
     assert client.get(f"{item}/visits", headers=boss).json()["total"] == 1
+
+
+def test_query(client, visitor, items, boss) -> None:
+    item, tag = add_item(client, items, "red", boss)
+    url, params = f"{item}/free_days", {"first": "2027-01-31", "code": "a"}
+
+    def status(**change) -> int:
+        return visitor.get(url, params=params | change).status_code
+
+    assert visitor.get(url, params=params).json() == ["2027-01-31", "2027-02-01"]
+    assert visitor.get(url, params=params | {"amount": 1, "tag_id": tag}).json() == ["2027-01-31"]
+    assert status(code="A1") == status(first="soon") == status(amount=0) == 422
+    assert status(code="full") == 409
+    assert status(tag_id=str(uuid.uuid4())) == 404
+
+    other = client.post("/teams", json={"name": "Other"}, headers=boss).json()["id"]
+    foreign = client.post(f"/teams/{other}/tags", json={"name": "blue"}, headers=boss).json()["id"]
+    assert status(tag_id=foreign) == 404
+    elsewhere = f"/teams/{other}/items/{item.rsplit('/', 1)[1]}/free_days"
+    assert visitor.get(elsewhere, params=params).status_code == 404
+    assert client.delete(item, headers=boss).status_code == 204
+    assert status() == 404
+
+    assert client.get(f"/teams/{other}/summary", headers=boss).json() == "Team Other"
+    assert visitor.get(f"/teams/{other}/summary").status_code == 401
 
 
 def test_rate_limit(client, visitor, items) -> None:

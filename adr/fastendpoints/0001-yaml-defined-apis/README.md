@@ -29,7 +29,7 @@ We want to declare that work once and generate the rest.
 
 **Non-goals for the first version**
 
-- Custom logic in generated endpoints, except one function before a new row is saved (`before_save`)
+- Custom logic in generated endpoints, except one function before a new row is saved (`before_save`), or one that answers a read-only `query`
 - Conditions, arithmetic, loops or templates in YAML
 - Computed fields, and joins other than `relations`
 - A PyPI release
@@ -496,7 +496,7 @@ The library's tests generate a sample API and run it against real Postgres:
 2. Sign-in, scopes and access
 3. Generated schemas and routes for the five operations, and paging
 4. First use in `services/api`
-5. References between two models in the same scope, with foreign keys that include the tenant, and the options for the [booking system](../../api/0001-booking-system/README.md): `parent`, `relations`, `rate_limit` and `before_save`
+5. References between two models in the same scope, with foreign keys that include the tenant, and the options for the [booking system](../../api/0001-booking-system/README.md): `parent`, `relations`, `rate_limit`, `before_save` and `queries`
 6. Audit
 
 Custom logic, including checks, handlers, jobs and row locking, follows in a separate ADR.

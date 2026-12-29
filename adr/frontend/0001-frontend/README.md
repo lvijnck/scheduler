@@ -56,7 +56,8 @@ Most state problems come from keeping the same thing in two places. So each kind
 
 | Kind                    | Place                          | Example                        |
 | ----------------------- | ------------------------------ | ------------------------------ |
-| Data from the API       | The server, sent as HTML/props | Activities, opening slots      |
+| Data from the API       | The server, sent as HTML/props | Activities, locations          |
+| Data for a choice       | `useState`, asked per choice   | Days and times to book         |
 | What you are looking at | The URL                        | Language, tenant, location     |
 | A visitor's preference  | A cookie, read by the server   | Colours                        |
 | Text being typed        | The form                       | Name, email                    |

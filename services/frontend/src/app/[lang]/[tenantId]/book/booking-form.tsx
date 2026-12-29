@@ -1,10 +1,18 @@
 "use client";
 
 import { TZDate } from "@date-fns/tz";
-import { ArrowLeft, ArrowRight, ChevronDown, Minus, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { enGB, nlBE } from "react-day-picker/locale";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -16,17 +24,18 @@ import { LANGUAGES } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 import { book, type Result } from "./actions";
 import { ColorPicker } from "./color-picker";
+import { iso, nearestDay } from "./days";
 import { Dropdown } from "./dropdown";
 import { OptionGroup } from "./option-group";
-import { startTimes, type OpeningHours } from "./start-times";
-import { Timeline, type Item } from "./timeline";
+import { useAnswers } from "./use-answers";
 
-type Location = OpeningHours & { id: string; name: string };
+type Location = { id: string; name: string; timezone: string };
 type Activity = {
   id: string;
   name: string;
   durationMinutes: number;
-  items: Item[];
+  /** Per person, in euros. */
+  price?: number;
   groups: { locationId: string; min: number; max: number }[];
 };
 type Props = {
@@ -41,8 +50,17 @@ type Props = {
 };
 
 const width = "w-full lg:w-[calc(max(440px,36vw)-max(5vw,20px))]";
+/** Fades in from the side that you move to: 1 is forward, -1 is back and 0 is not at all. */
+const slide = (direction: number) =>
+  direction !== 0 &&
+  cn(
+    "duration-300 animate-in fade-in motion-reduce:animate-none",
+    direction > 0 ? "slide-in-from-right-3" : "slide-in-from-left-3",
+  );
+const stepper =
+  "size-11 border-0 hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:not-aria-[haspopup]:translate-y-0";
 const textButton =
-  "h-auto min-h-11 gap-2 px-0 text-base font-medium underline decoration-transparent decoration-[1.5px] underline-offset-[7px] hover:bg-transparent hover:decoration-current";
+  "h-auto min-h-11 gap-2 px-0 text-base font-medium underline decoration-transparent decoration-[1.5px] underline-offset-[7px] hover:bg-transparent hover:decoration-current aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:decoration-transparent aria-disabled:[&_svg]:translate-x-0!";
 const field =
   "h-11 rounded-none border-0 border-b border-foreground px-0 text-base placeholder:text-muted-foreground focus-visible:shadow-[inset_0_-2px_0_currentColor] focus-visible:ring-0 md:text-base";
 
@@ -59,14 +77,22 @@ export function BookingForm({
   const search = useSearchParams();
   const [color, setColor] = useState(savedColor);
   const [step, setStep] = useState(0);
+  const [stepMove, setStepMove] = useState(0);
+  const [dayMove, setDayMove] = useState(0);
   const [chosenDay, setDay] = useState<Date>();
+  const [chosenMonth, setMonth] = useState<Date>();
+  const [choosingDay, setChoosingDay] = useState(true);
   const [chosenStart, setStart] = useState<number>();
   const [chosenPeople, setPeople] = useState(2);
   const [needsTime, setNeedsTime] = useState(false);
+  const [detailsValid, setDetailsValid] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const dayPicker = useRef<HTMLDivElement>(null);
+  const dayButton = useRef<HTMLButtonElement>(null);
   const timePicker = useRef<HTMLDivElement>(null);
-  const timeline = useRef<HTMLDivElement>(null);
+  const lastDay = useRef<Date>(undefined);
+  const { answers, ask, retry } = useAnswers();
 
   // A choice that is no longer possible, falls back to the first that is.
   const location =
@@ -85,19 +111,44 @@ export function BookingForm({
   const people = sizes.includes(chosenPeople) ? chosenPeople : sizes[0];
   const size = sizes.indexOf(people);
 
-  const timesOn = (day: Date) =>
-    startTimes(location, day, activity.durationMinutes, now, maxDaysAhead);
+  // What the page needs from the server now: the days of a month and the times of a day.
+  const needed: string[] = [];
+  const url = (what: string) =>
+    `book/${what}&${new URLSearchParams({ location: location.id, activity: activity.id })}`;
+  const answer = (url: string) => {
+    needed.push(url);
+    const found = answers[url];
+    return found === "failed" ? undefined : found;
+  };
+  const daysIn = (month: Date) =>
+    answer(url(`available-days?month=${iso(month).slice(0, 7)}`));
+  const timesUrl = (day: Date) => url(`start-times?day=${iso(day)}`);
+
   const local = new TZDate(now, location.timezone);
   const later = (days: number) =>
     new Date(local.getFullYear(), local.getMonth(), local.getDate() + days);
   const today = later(0);
-  let daysUntilOpen = 0;
-  while (daysUntilOpen < maxDaysAhead && !timesOn(later(daysUntilOpen)).length)
-    daysUntilOpen++;
-  const firstDay = later(daysUntilOpen);
-  const times = chosenDay ? timesOn(chosenDay) : [];
-  const day = times.length ? chosenDay : undefined;
-  const start = times.find((time) => +time === chosenStart);
+  const range: [Date, Date] = [today, later(maxDaysAhead)];
+  const firstDay = nearestDay(later(-1), 1, range, daysIn);
+  const times =
+    chosenDay && answer(timesUrl(chosenDay))?.map((time) => new Date(time));
+  // While it loads, a chosen day stays chosen.
+  const day =
+    chosenDay &&
+    times?.length !== 0 &&
+    daysIn(chosenDay)?.includes(iso(chosenDay)) !== false
+      ? chosenDay
+      : undefined;
+  const previousDay = day && nearestDay(day, -1, range, daysIn);
+  const nextDay = day && nearestDay(day, 1, range, daysIn);
+  const month = chosenMonth ?? day ?? firstDay ?? today;
+  const daysOfMonth = daysIn(month);
+  const failed = needed.some((url) => answers[url] === "failed");
+  const loading = needed.some((url) => !(url in answers));
+  useEffect(() => needed.forEach((url) => void ask(url)));
+
+  const calendarOpen = choosingDay || !day;
+  const start = times?.find((time) => +time === chosenStart);
   const time = (date: Date) =>
     date.toLocaleTimeString(t.locale, {
       timeZone: location.timezone,
@@ -107,14 +158,21 @@ export function BookingForm({
     day?.toLocaleDateString(t.locale, options) ?? "";
   const when = `${date({ weekday: "short", day: "numeric", month: "long" })}${start ? `, ${time(start)}` : ""}`;
 
-  const length = activity.durationMinutes * 60_000;
-  const duration = [
-    [Math.floor(activity.durationMinutes / 60), t.hours],
-    [activity.durationMinutes % 60, t.minutes],
-  ]
-    .filter(([amount]) => amount)
-    .map((part) => part.join(" "))
-    .join(" ");
+  const price =
+    activity.price !== undefined &&
+    (activity.price * people).toLocaleString(t.locale, {
+      style: "currency",
+      currency: "EUR",
+    });
+
+  const duration = (minutes: number) =>
+    [
+      [Math.floor(minutes / 60), t.hours],
+      [minutes % 60, t.minutes],
+    ]
+      .filter(([amount]) => amount)
+      .map((part) => part.join(" "))
+      .join(" ");
 
   const [result, submit, pending] = useActionState<Result, FormData>(
     book.bind(null, {
@@ -133,12 +191,20 @@ export function BookingForm({
     const next = new URLSearchParams(search);
     next.set(name, id);
     window.history.replaceState(null, "", `?${next}`);
+    if (name === "location") setMonth(undefined);
   }
 
-  // The next choice appears below the previous one, which can be outside the panel.
-  function show(change: () => void, next: typeof timeline) {
-    flushSync(change);
-    next.current?.scrollIntoView({ block: "nearest" });
+  /** Shows a day together with its times, so nothing moves twice. */
+  async function chooseDay(next: Date) {
+    lastDay.current = next;
+    await ask(timesUrl(next));
+    if (lastDay.current !== next) return; // another day was chosen meanwhile
+    flushSync(() => {
+      setDayMove(day ? Math.sign(+next - +day) : 0);
+      setDay(next);
+      setMonth(undefined);
+      setChoosingDay(false);
+    });
   }
 
   function chooseColor(next: Color) {
@@ -150,7 +216,14 @@ export function BookingForm({
   function go(to: number) {
     if (to > 0 && !start) return setNeedsTime(true);
     const incomplete = to === 2 && !form.current?.checkValidity();
-    flushSync(() => setStep(incomplete ? 1 : to));
+    const next = incomplete ? 1 : to;
+    flushSync(() => {
+      setStepMove(next - step);
+      // The browser may have filled in the details itself.
+      setDetailsValid(form.current?.checkValidity() ?? false);
+      setDayMove(0);
+      setStep(next);
+    });
     window.scrollTo({ top: 0, behavior: "instant" });
     panel.current
       ?.querySelector<HTMLElement>("[data-step]:not([hidden]) h1")
@@ -159,9 +232,15 @@ export function BookingForm({
   }
 
   const summary = (
-    <details className="group rounded-lg bg-raised px-3.5">
+    <details
+      // Once booked, the day and time have to be visible.
+      open={result.status === "booked"}
+      className={cn("group rounded-lg bg-raised px-3.5", slide(stepMove))}
+    >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg [&::-webkit-details-marker]:hidden">
-        <strong className="font-medium">{when}</strong>
+        <strong className="font-medium">
+          {price ? `${t.total}: ${price}` : when}
+        </strong>
         <span className="flex items-center gap-2">
           {t.details}
           <ChevronDown
@@ -172,9 +251,10 @@ export function BookingForm({
       </summary>
       <dl className="pb-3">
         {[
+          [t.day, when],
           [t.location, location.name],
           [t.activity, activity.name],
-          [t.duration, duration],
+          [t.duration, duration(activity.durationMinutes)],
           [t.people, people],
         ].map(([name, value]) => (
           <div key={name} className="flex justify-between gap-5 py-px">
@@ -192,7 +272,7 @@ export function BookingForm({
       className="flex min-h-svh flex-col items-center gap-3 bg-background p-3 text-foreground transition-colors duration-500 lg:justify-center"
     >
       <header className={width}>
-        <p className="truncate text-xl leading-8 font-medium tracking-[-0.03em]">
+        <p className="truncate text-center text-xl leading-8 font-medium tracking-[-0.03em]">
           {business}
         </p>
       </header>
@@ -238,12 +318,15 @@ export function BookingForm({
               <div
                 data-step
                 hidden={step !== 0}
-                className="flex min-h-0 flex-col [&[hidden]]:hidden"
+                className={cn(
+                  "flex min-h-0 flex-col [&[hidden]]:hidden",
+                  slide(stepMove),
+                )}
               >
                 <h1 className="sr-only" tabIndex={-1}>
                   {t.step1Title}
                 </h1>
-                <div className="-mx-3.5 grid min-h-0 gap-6 px-3.5 pb-5 lg:overflow-y-auto lg:overscroll-contain lg:[mask:linear-gradient(#000_calc(100%-32px),transparent)] lg:[scrollbar-color:var(--line)_transparent] lg:[scrollbar-width:thin]">
+                <div className="-mx-3.5 grid min-h-0 gap-6 px-3.5 pb-5 lg:overflow-y-auto lg:overscroll-contain lg:scroll-fade lg:[scrollbar-color:var(--line)_transparent] lg:[scrollbar-width:thin]">
                   <Dropdown
                     title={t.location}
                     color={color}
@@ -262,6 +345,7 @@ export function BookingForm({
                     options={activities.map((a) => ({
                       id: a.id,
                       label: a.name,
+                      detail: duration(a.durationMinutes),
                       disabled: !possible.includes(a),
                     }))}
                   />
@@ -276,7 +360,7 @@ export function BookingForm({
                     >
                       <Button
                         variant="ghost"
-                        className="size-11"
+                        className={cn(stepper, "rounded-r-none")}
                         aria-label={t.fewerPeople}
                         disabled={size === 0}
                         onClick={() => setPeople(sizes[size - 1])}
@@ -288,7 +372,7 @@ export function BookingForm({
                       </output>
                       <Button
                         variant="ghost"
-                        className="size-11"
+                        className={cn(stepper, "rounded-l-none")}
                         aria-label={t.morePeople}
                         disabled={size === sizes.length - 1}
                         onClick={() => setPeople(sizes[size + 1])}
@@ -298,62 +382,151 @@ export function BookingForm({
                     </div>
                   </section>
                   <section>
-                    <h2 className="mb-1.5 font-medium">{t.day}</h2>
-                    <Calendar
-                      key={location.id}
-                      mode="single"
-                      required
-                      locale={t.locale === "nl-BE" ? nlBE : enGB}
-                      today={today}
-                      defaultMonth={day ?? firstDay}
-                      startMonth={today}
-                      endMonth={later(maxDaysAhead)}
-                      selected={day}
-                      onSelect={(day) => show(() => setDay(day), timePicker)}
-                      disabled={(d) => timesOn(d).length === 0}
-                      showOutsideDays={false}
-                      className="w-full bg-transparent p-0 [--cell-radius:999px] [--cell-size:--spacing(10)]"
-                      classNames={{
-                        root: "w-full",
-                        caption_label: "text-base font-medium",
-                        today: "font-medium",
-                        day: "group/day flex-1 p-0 text-center",
-                        weekday: "flex-1 text-sm font-normal",
-                        week: "mt-1 flex w-full",
-                        disabled: "opacity-70",
-                      }}
-                    />
+                    <h2 className="mb-1.5 font-medium" id="day">
+                      {t.day}
+                    </h2>
+                    {failed ? (
+                      <p role="alert" className="mb-3">
+                        {t.notLoaded}{" "}
+                        <button
+                          type="button"
+                          onClick={retry}
+                          className="cursor-pointer font-medium underline decoration-[1.5px] underline-offset-[7px]"
+                        >
+                          {t.retry}
+                        </button>
+                      </p>
+                    ) : (
+                      !loading &&
+                      !firstDay && <p className="mb-3">{t.noTimes}</p>
+                    )}
+                    <div
+                      ref={dayPicker}
+                      className="scroll-mb-8 rounded-lg bg-raised"
+                    >
+                      {day && !calendarOpen && (
+                        <div
+                          role="group"
+                          aria-labelledby="day"
+                          className="flex"
+                        >
+                          <Button
+                            variant="ghost"
+                            className={cn(stepper, "rounded-r-none")}
+                            aria-label={t.previousDay}
+                            disabled={!previousDay}
+                            onClick={() =>
+                              previousDay && chooseDay(previousDay)
+                            }
+                          >
+                            <ChevronLeft aria-hidden="true" />
+                          </Button>
+                          <button
+                            ref={dayButton}
+                            type="button"
+                            aria-labelledby="day chosen-day"
+                            aria-expanded={false}
+                            onClick={(event) => {
+                              flushSync(() => setChoosingDay(true));
+                              // The calendar can be outside the panel.
+                              dayPicker.current?.scrollIntoView({
+                                block: "nearest",
+                              });
+                              // This button is gone now. Without a mouse, go on from the chosen day.
+                              if (event.detail === 0)
+                                dayPicker.current
+                                  ?.querySelector<HTMLElement>(
+                                    "[data-selected-single=true]",
+                                  )
+                                  ?.focus();
+                            }}
+                            className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 transition-colors outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                          >
+                            <span
+                              id="chosen-day"
+                              aria-live="polite"
+                              className="truncate font-medium"
+                            >
+                              <span
+                                key={+day}
+                                className={cn("inline-block", slide(dayMove))}
+                              >
+                                {date({
+                                  weekday: "long",
+                                  day: "numeric",
+                                  month: "long",
+                                })}
+                              </span>
+                            </span>
+                            <ChevronDown
+                              className="size-[18px] flex-none"
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <Button
+                            variant="ghost"
+                            className={cn(stepper, "rounded-l-none")}
+                            aria-label={t.nextDay}
+                            disabled={!nextDay}
+                            onClick={() => nextDay && chooseDay(nextDay)}
+                          >
+                            <ChevronRight aria-hidden="true" />
+                          </Button>
+                        </div>
+                      )}
+                      {calendarOpen && (
+                        <Calendar
+                          aria-busy={!daysOfMonth}
+                          mode="single"
+                          required
+                          locale={t.locale === "nl-BE" ? nlBE : enGB}
+                          today={today}
+                          month={month}
+                          onMonthChange={setMonth}
+                          startMonth={today}
+                          endMonth={later(maxDaysAhead)}
+                          selected={day}
+                          onSelect={async (day) => {
+                            await chooseDay(day);
+                            // The times can be outside the panel.
+                            timePicker.current?.scrollIntoView({
+                              block: "nearest",
+                            });
+                            // The calendar had the focus and is gone now.
+                            dayButton.current?.focus({ preventScroll: true });
+                          }}
+                          disabled={(d) => !daysOfMonth?.includes(iso(d))}
+                          showOutsideDays={false}
+                          className="w-full bg-transparent p-3 [--cell-radius:999px] [--cell-size:--spacing(10)] [&_button:not([data-selected-single=true]):hover]:bg-hover"
+                          classNames={{
+                            root: "w-full",
+                            caption_label: "text-base font-medium",
+                            today: "font-medium",
+                            day: "group/day flex-1 p-0 text-center",
+                            weekday: "flex-1 text-sm font-normal",
+                            week: "mt-1 flex w-full",
+                            disabled: "opacity-50",
+                          }}
+                        />
+                      )}
+                    </div>
                   </section>
-                  {!timesOn(firstDay).length && <p>{t.noTimes}</p>}
-                  {day && (
+                  {!calendarOpen && (
                     <div ref={timePicker} className="scroll-mb-8">
-                      <OptionGroup
-                        title={t.time}
-                        value={start ? String(+start) : ""}
-                        onChange={(id) =>
-                          show(() => {
+                      <div key={+(day ?? 0)} className={cn(slide(dayMove))}>
+                        <OptionGroup
+                          title={t.time}
+                          value={start ? String(+start) : ""}
+                          onChange={(id) => {
                             setStart(Number(id));
                             setNeedsTime(false);
-                          }, timeline)
-                        }
-                        options={times.map((t) => ({
-                          id: String(+t),
-                          label: time(t),
-                        }))}
-                      />
-                    </div>
-                  )}
-                  {start && (
-                    <div ref={timeline} className="scroll-mb-8">
-                      <Timeline
-                        title={t.schedule}
-                        from={+times[0]}
-                        to={+times[times.length - 1] + length}
-                        start={+start}
-                        end={+start + length}
-                        items={activity.items}
-                        time={time}
-                      />
+                          }}
+                          options={(times ?? []).map((t) => ({
+                            id: String(+t),
+                            label: time(t),
+                          }))}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -362,6 +535,8 @@ export function BookingForm({
                   <Button
                     variant="ghost"
                     className={cn(textButton, "group")}
+                    // Not `disabled`: a click says what is missing.
+                    aria-disabled={!start}
                     onClick={() => go(1)}
                   >
                     {t.next}
@@ -376,6 +551,9 @@ export function BookingForm({
               <form
                 ref={form}
                 action={submit}
+                onInput={(event) =>
+                  setDetailsValid(event.currentTarget.checkValidity())
+                }
                 hidden={step === 0}
                 className="-mx-3.5 grid min-h-0 gap-6 px-3.5 lg:overflow-y-auto [&[hidden]]:hidden"
                 onSubmit={(event) => {
@@ -388,7 +566,10 @@ export function BookingForm({
                 <div
                   data-step
                   hidden={step !== 1}
-                  className="grid gap-3.5 [&[hidden]]:hidden"
+                  className={cn(
+                    "grid gap-3.5 [&[hidden]]:hidden",
+                    slide(stepMove),
+                  )}
                 >
                   <h1 className="sr-only" tabIndex={-1}>
                     {t.step2Title}
@@ -440,6 +621,7 @@ export function BookingForm({
                     <Button
                       variant="ghost"
                       type="submit"
+                      aria-disabled={!detailsValid}
                       className={cn(textButton, "group")}
                     >
                       {t.next}
@@ -453,7 +635,10 @@ export function BookingForm({
                 <div
                   data-step
                   hidden={step !== 2}
-                  className="grid gap-3.5 [&[hidden]]:hidden"
+                  className={cn(
+                    "grid gap-3.5 [&[hidden]]:hidden",
+                    slide(stepMove),
+                  )}
                 >
                   <h1 className="font-medium outline-none" tabIndex={-1}>
                     {t.step3Title}

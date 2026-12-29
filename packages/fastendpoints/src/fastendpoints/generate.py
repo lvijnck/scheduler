@@ -9,6 +9,7 @@ from fastendpoints.spec import (
     GUEST,
     FieldSpec,
     ModelSpec,
+    Query,
     RelationSpec,
     ResourceSpec,
     Spec,
@@ -449,7 +450,7 @@ class _Routes:
         parent = self.resource.parent
         self.parent = self.fields[parent].ref if parent else None
         self.parent_params = [f"{snake(self.parent)}_id: UUID"] if parent else []
-        self.hook = ""
+        self.hooks: set[str] = set()
         self.root = "." * (len(_directory(spec, name)) + 1)  # the generated package
         self.imports: list[tuple[str, str]] = []
         self.import_model(self.model)
@@ -465,6 +466,10 @@ class _Routes:
 
     def render(self) -> str:
         parts = [getattr(self, name)(op) for name, op in self.resource.operations.items()]
+        parts += [self.query(name, query) for name, query in self.resource.queries.items()]
+        # Not `from`: a module may be half loaded, because it imports generated models itself.
+        hooks = "".join(f"import {module}\n" for module in sorted(self.hooks))
+        hooks += "\n" if hooks else ""
         all_router = ""
         if self.resource.operations.list_all:
             path = self.spec.all_path(self.name)
@@ -483,13 +488,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from fastapi_pagination import Page, Params
 from fastapi_pagination.ext.sqlmodel import apaginate
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 from sqlmodel import select
 
 from fastendpoints import types
 {RUNTIME}
 
-{self.hook}{_imports(self.imports)}
+{hooks}{_imports(self.imports)}
 router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}"])
 {all_router}{"".join(parts)}'''
 
@@ -590,8 +595,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             if self.scope_column:
                 rows += f", {self.scope_column.removesuffix('_id')}=scope.{self.scope}"
             module, function = op.before_save.split(":")
-            # Not `from`: the module may be half loaded, because it imports generated models itself.
-            self.hook = f"import {module}\n\n"
+            self.hooks.add(module)
             body += f"    await {module}.{function}(db, row{rows})\n"
         body += "    await save(db, row)\n"
         for extra in op.also_create:
@@ -703,6 +707,48 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         return self.function(
             op, f'delete("/{{{self.param}}}", status_code=204)',
             f"delete_{self.item}", params, "None", body,
+        )  # fmt: skip
+
+    def query(self, name: str, query: Query) -> str:
+        """An endpoint below one row. A function of the service makes the answer."""
+        required, optional, load, passed = [], [], "", [f"{self.item}=row"]
+        if self.scope_column:
+            passed.append(f"{self.scope_column.removesuffix('_id')}=scope.{self.scope}")
+        for param, field in sorted(query.params.items()):
+            col = column(param, field)
+            line = f"{col}: {_schema_type(field)}{' | None' if field.optional else ''}"
+            if field.required:
+                required.append(line)
+            else:
+                optional.append(f"{line} = {_default(field) if field.has_default else 'None'}")
+            passed.append(f"{param}={param}_row" if field.ref else f"{param}={param}")
+            if field.ref:
+                self.import_model(field.ref)
+                where = f"{field.ref}.id == {col}"
+                if self.spec.scope_refs(field.ref):
+                    tie = self.spec.tied_by(field.ref)
+                    where += f", {field.ref}.{tie}_id == scope.{self.scope}.id"
+                where += f", {field.ref}.deleted.is_(False)"
+                found = f"await one_or_404(db, select({field.ref}).where({where}))"
+                missing = f"None if {col} is None else " if field.optional else ""
+                load += f"    {param}_row = {missing}{found}\n"
+        module, function = query.call.split(":")
+        self.hooks.add(module)
+        many = isinstance(query.returns, list)
+        returns = TYPES[query.returns[0] if many else query.returns][1]
+        returns = f"list[{returns}]" if many else returns
+        params = [
+            *self.item_params(),
+            *self.access(query),
+            "db: Database",
+            *required,
+            *optional,
+        ]
+        body = f"{self.one(lock=False)}{load}"
+        body += f"    return await {module}.{function}(db, {', '.join(passed)})\n"
+        return self.function(
+            query, f'get("/{{{self.param}}}/{name}", response_model={returns})',
+            f"get_{self.item}_{name}", params, returns, body,
         )  # fmt: skip
 
 

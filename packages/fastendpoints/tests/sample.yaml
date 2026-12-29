@@ -95,6 +95,11 @@ resources:
       get: { access: [user] }
       list: { access: [user] }
       delete: { access: [boss] }
+    queries:
+      summary:
+        access: [boss]
+        returns: string
+        call: sample_hooks:team_summary
   countries:
     model: Country
     scope: none
@@ -141,6 +146,16 @@ resources:
           sort: [count, created_at],
         }
       delete: { access: [boss], soft: true }
+    queries:
+      free_days:
+        access: [guest]
+        params:
+          tag: { ref: Tag, optional: true }
+          first: { type: date }
+          code: { type: string, pattern: "^[a-z]+$" }
+          amount: { type: integer, default: 2, ge: 1 }
+        returns: [date]
+        call: sample_hooks:free_days
   tags:
     model: Tag
     scope: team
