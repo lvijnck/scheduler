@@ -30,35 +30,37 @@
   --radius-lg: 12px;
 }
 
-/* Everything follows from three values: the background, the text on it, and how light a panel is.
-   A page can switch them with data-tone. */
+/* The colours that a visitor can choose, see lib/colors.ts. Everything follows from three values: the
+   background, the text on it, and how light a panel is. An element can switch them with data-color. */
 :root,
-[data-tone="0"] {
-  --background: #232b49;
-  --foreground: #efeae4;
-  --glass: 8%;
-}
-[data-tone="1"] {
-  --background: #6b5038;
-  --foreground: #efeae4;
-  --glass: 8%;
-}
-[data-tone="2"] {
-  --background: #e3d7c7;
-  --foreground: #232b49;
-  --glass: 45%;
-}
-[data-tone="3"] {
-  --background: #dcd8d1;
-  --foreground: #232b49;
-  --glass: 45%;
-}
-:root,
-[data-tone] {
+[data-color] {
   --panel: color-mix(in srgb, #fff var(--glass), var(--background));
   --raised: color-mix(in srgb, #fff calc(var(--glass) * 1.2), var(--panel));
   --line: color-mix(in srgb, var(--foreground) 28%, transparent);
   --soft: color-mix(in srgb, var(--foreground) 80%, var(--panel));
+}
+/* Nothing is lighter than white, so here the panel is darker. */
+:root,
+[data-color="white"] {
+  --background: #fff;
+  --foreground: #232b49;
+  --panel: color-mix(in srgb, var(--foreground) 6%, #fff);
+  --raised: #fff;
+}
+[data-color="sand"] {
+  --background: #e3d7c7;
+  --foreground: #232b49;
+  --glass: 45%;
+}
+[data-color="brown"] {
+  --background: #6b5038;
+  --foreground: #efeae4;
+  --glass: 8%;
+}
+[data-color="navy"] {
+  --background: #232b49;
+  --foreground: #efeae4;
+  --glass: 8%;
 }
 
 @layer base {

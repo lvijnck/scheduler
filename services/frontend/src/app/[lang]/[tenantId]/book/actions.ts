@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { ResponseError } from "@/api/generated";
 import { bookingsApi } from "@/lib/api";
+import type { Dictionary } from "@/lib/dictionary";
 
 export type Choice = {
   tenantId: string;
@@ -13,8 +14,8 @@ export type Choice = {
 };
 export type Result = {
   status: "new" | "booked" | "refused";
-  message?: string;
-  /** The start that was refused, so that the message disappears for another one. */
+  error?: keyof Dictionary["errors"];
+  /** The start that was refused, so that the error disappears for another one. */
   startsAt?: string;
   /** What was typed, because React empties a form after its action. */
   typed?: { name: string; email: string; phone: string };
@@ -62,23 +63,24 @@ export async function book(
   } catch (error) {
     return {
       status: "refused",
-      message: await explain(error),
+      error: await explain(error),
       startsAt,
       typed,
     };
   }
 }
 
-async function explain(error: unknown): Promise<string> {
+async function explain(error: unknown): Promise<Result["error"]> {
   if (error instanceof ResponseError) {
-    if (error.response.status === 429)
-      return "You have tried too often. Please try again in an hour.";
-    const { detail } = await error.response.json().catch(() => ({}));
-    if (typeof detail === "string" && error.response.status < 500)
-      return `${detail}.`;
-    if (error.response.status === 422)
-      return "Please check your name, email address and phone number.";
+    const { status } = error.response;
+    if (status === 429) return "tooOften";
+    if (status === 409) return "full";
+    if (status === 422) {
+      // The booking rules answer with a text, and validation with a list of fields.
+      const { detail } = await error.response.json().catch(() => ({}));
+      return typeof detail === "string" ? "notPossible" : "details";
+    }
   }
   console.error(error);
-  return "Something went wrong and nothing was booked. Please try again.";
+  return "unknown";
 }

@@ -2,16 +2,23 @@
 
 import { TZDate } from "@date-fns/tz";
 import { ArrowLeft, ArrowRight, ChevronDown, Minus, Plus } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
+import { enGB, nlBE } from "react-day-picker/locale";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import type { Color } from "@/lib/colors";
+import type { Dictionary } from "@/lib/dictionary";
+import { LANGUAGES } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 import { book, type Result } from "./actions";
-import { OptionGroup } from "./option-group";
+import { ColorPicker } from "./color-picker";
+import { Dropdown } from "./dropdown";
 import styles from "./floor.module.css";
+import { OptionGroup } from "./option-group";
 import { startTimes, type OpeningHours } from "./start-times";
 
 type Location = OpeningHours & { id: string; name: string };
@@ -22,36 +29,36 @@ type Activity = {
   groups: { locationId: string; min: number; max: number }[];
 };
 type Props = {
+  t: Dictionary;
   tenantId: string;
   locations: Location[];
   activities: Activity[];
   now: number;
+  savedColor: Color;
 };
 
-const STEPS = ["Your booking", "Your details"];
-const TONES = 4;
 const textButton =
   "h-auto min-h-11 gap-2 px-0 text-base font-medium underline decoration-transparent decoration-[1.5px] underline-offset-[7px] hover:bg-transparent hover:decoration-current";
 const field =
   "h-11 rounded-none border-0 border-b border-foreground px-0 text-base placeholder:text-muted-foreground focus-visible:shadow-[inset_0_-2px_0_currentColor] focus-visible:ring-0 md:text-base";
 
-const duration = (minutes: number) =>
-  [
-    [Math.floor(minutes / 60), "h"],
-    [minutes % 60, "min"],
-  ]
-    .filter(([amount]) => amount)
-    .map((part) => part.join(" "))
-    .join(" ");
-
-export function BookingForm({ tenantId, locations, activities, now }: Props) {
+export function BookingForm({
+  t,
+  tenantId,
+  locations,
+  activities,
+  now,
+  savedColor,
+}: Props) {
   const search = useSearchParams();
+  const [color, setColor] = useState(savedColor);
   const [step, setStep] = useState(0);
   const [chosenDay, setDay] = useState<Date>();
   const [chosenStart, setStart] = useState<number>();
   const [chosenPeople, setPeople] = useState(2);
   const [needsTime, setNeedsTime] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   // A choice that is no longer possible, falls back to the first that is.
   const location =
@@ -84,13 +91,21 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
   const times = timesOn(day);
   const start = times.find((time) => +time === chosenStart);
   const time = (date: Date) =>
-    date.toLocaleTimeString("en-GB", {
+    date.toLocaleTimeString(t.locale, {
       timeZone: location.timezone,
       timeStyle: "short",
     });
   const date = (options: Intl.DateTimeFormatOptions) =>
-    day.toLocaleDateString("en-GB", options);
+    day.toLocaleDateString(t.locale, options);
   const when = `${date({ weekday: "short", day: "numeric", month: "long" })}${start ? `, ${time(start)}` : ""}`;
+
+  const duration = [
+    [Math.floor(activity.durationMinutes / 60), t.hours],
+    [activity.durationMinutes % 60, t.minutes],
+  ]
+    .filter(([amount]) => amount)
+    .map((part) => part.join(" "))
+    .join(" ");
 
   const [result, submit, pending] = useActionState<Result, FormData>(
     book.bind(null, {
@@ -111,14 +126,21 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
     window.history.replaceState(null, "", `?${next}`);
   }
 
+  function chooseColor(next: Color) {
+    setColor(next);
+    document.cookie = `color=${next}; path=/; max-age=31536000; samesite=lax`;
+  }
+
   // The panel changes: start at the top again, with the focus on its new title.
   function go(to: number) {
-    if (to === 1 && !start) return setNeedsTime(true);
-    flushSync(() => setStep(to));
+    if (to > 0 && !start) return setNeedsTime(true);
+    const incomplete = to === 2 && !form.current?.checkValidity();
+    flushSync(() => setStep(incomplete ? 1 : to));
     window.scrollTo({ top: 0, behavior: "instant" });
     panel.current
       ?.querySelector<HTMLElement>("[data-step]:not([hidden]) h1")
       ?.focus({ preventScroll: true });
+    if (incomplete) form.current?.reportValidity();
   }
 
   const summary = (
@@ -126,7 +148,7 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg [&::-webkit-details-marker]:hidden">
         <strong className="font-medium">{when}</strong>
         <span className="flex items-center gap-2">
-          Details
+          {t.details}
           <ChevronDown
             className="size-[18px] transition-transform group-open:rotate-180"
             aria-hidden="true"
@@ -135,10 +157,10 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
       </summary>
       <dl className="pb-3">
         {[
-          ["Location", location.name],
-          ["Activity", activity.name],
-          ["Duration", duration(activity.durationMinutes)],
-          ["People", people],
+          [t.location, location.name],
+          [t.activity, activity.name],
+          [t.duration, duration],
+          [t.people, people],
         ].map(([name, value]) => (
           <div key={name} className="flex justify-between gap-5 py-px">
             <dt>{name}</dt>
@@ -151,13 +173,29 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
 
   return (
     <div
-      data-tone={activities.indexOf(activity) % TONES}
+      data-color={color}
       className="relative min-h-svh bg-background text-foreground transition-colors duration-500"
     >
-      <header className="absolute inset-x-0 top-0 z-10 px-[max(5vw,20px)] py-3 lg:py-5">
+      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-5 px-[max(5vw,20px)] py-3 lg:py-5">
         <p className="flex min-h-12 items-center text-2xl font-medium tracking-[-0.045em] lg:min-h-14 lg:text-[1.75rem]">
           {location.name}
         </p>
+        <div className="flex items-center gap-4">
+          <nav aria-label={t.language} className="flex gap-4">
+            {LANGUAGES.map((language) => (
+              <Link
+                key={language}
+                href={`/${language}/${tenantId}/book?${search}`}
+                hrefLang={language}
+                aria-current={t.locale.startsWith(language) || undefined}
+                className="flex min-h-11 items-center uppercase underline decoration-transparent decoration-[1.5px] underline-offset-[7px] hover:decoration-line aria-[current]:font-medium aria-[current]:decoration-current"
+              >
+                {language}
+              </Link>
+            ))}
+          </nav>
+          <ColorPicker t={t} value={color} onChange={chooseColor} />
+        </div>
       </header>
 
       <main className="grid lg:h-svh lg:grid-cols-[minmax(0,1fr)_max(440px,36vw)]">
@@ -170,7 +208,7 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
           <div className={styles.floor} aria-hidden="true" />
           <p className="absolute bottom-2.5 left-[max(5vw,20px)] leading-snug lg:bottom-8 lg:text-[1.0625rem]">
             <strong className="block font-medium">
-              {activity.name}, {duration(activity.durationMinutes)}
+              {activity.name}, {duration}
             </strong>
             {when}
           </p>
@@ -184,28 +222,25 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
             <div className="grid gap-6" role="status">
               <div>
                 <h1 className="text-2xl font-medium tracking-[-0.03em]">
-                  See you {date({ weekday: "long" })}
+                  {t.bookedTitle.replace("{day}", date({ weekday: "long" }))}
                 </h1>
-                <p className="mt-2">
-                  Your booking is confirmed. Write down the day and time: we do
-                  not send an email yet.
-                </p>
+                <p className="mt-2">{t.booked}</p>
               </div>
               {summary}
             </div>
           ) : (
             <>
               <ol
-                className="mb-6 grid flex-none grid-cols-2 gap-3.5"
-                aria-label="Steps"
+                className="mb-6 grid flex-none grid-cols-3 gap-2.5 sm:gap-3.5"
+                aria-label={t.steps}
               >
-                {STEPS.map((name, i) => (
+                {[t.step1, t.step2, t.step3].map((name, i) => (
                   <li key={name}>
                     <button
                       type="button"
                       aria-current={step === i ? "step" : undefined}
                       onClick={() => step !== i && go(i)}
-                      className="group flex min-h-11 w-full cursor-pointer items-center gap-2.5 border-b-2 pb-2 text-left transition-colors hover:border-foreground/55 aria-[current]:border-foreground aria-[current]:font-medium"
+                      className="group flex min-h-11 w-full cursor-pointer items-center gap-1.5 border-b-2 text-sm sm:gap-2.5 sm:text-base pb-2 text-left transition-colors hover:border-foreground/55 aria-[current]:border-foreground aria-[current]:font-medium"
                     >
                       <span className="grid size-6 flex-none place-items-center rounded-full text-sm leading-none ring-1 ring-line ring-inset group-aria-[current]:bg-foreground group-aria-[current]:text-panel group-aria-[current]:ring-0">
                         {i + 1}
@@ -216,18 +251,19 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                 ))}
               </ol>
 
-              {/* Both steps stay on the page, so that nothing typed or chosen gets lost. */}
+              {/* All steps stay on the page, so that nothing typed or chosen gets lost. */}
               <div
                 data-step
                 hidden={step !== 0}
                 className="flex min-h-0 flex-col [&[hidden]]:hidden"
               >
                 <h1 className="sr-only" tabIndex={-1}>
-                  Choose what and when
+                  {t.step1Title}
                 </h1>
                 <div className="-mx-3.5 grid min-h-0 gap-6 px-3.5 pb-5 lg:overflow-y-auto lg:overscroll-contain lg:[mask:linear-gradient(#000_calc(100%-32px),transparent)] lg:[scrollbar-color:var(--line)_transparent] lg:[scrollbar-width:thin]">
-                  <OptionGroup
-                    title="Location"
+                  <Dropdown
+                    title={t.location}
+                    color={color}
                     value={location.id}
                     onChange={(id) => choose("location", id)}
                     options={locations.map(({ id, name }) => ({
@@ -235,8 +271,9 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                       label: name,
                     }))}
                   />
-                  <OptionGroup
-                    title="Activity"
+                  <Dropdown
+                    title={t.activity}
+                    color={color}
                     value={activity.id}
                     onChange={(id) => choose("activity", id)}
                     options={activities.map((a) => ({
@@ -247,7 +284,7 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                   />
                   <section>
                     <h2 className="mb-1.5 font-medium" id="people">
-                      People
+                      {t.people}
                     </h2>
                     <div
                       role="group"
@@ -257,7 +294,7 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                       <Button
                         variant="ghost"
                         className="size-11"
-                        aria-label="Fewer people"
+                        aria-label={t.fewerPeople}
                         disabled={size === 0}
                         onClick={() => setPeople(sizes[size - 1])}
                       >
@@ -269,7 +306,7 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                       <Button
                         variant="ghost"
                         className="size-11"
-                        aria-label="More people"
+                        aria-label={t.morePeople}
                         disabled={size === sizes.length - 1}
                         onClick={() => setPeople(sizes[size + 1])}
                       >
@@ -278,12 +315,12 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                     </div>
                   </section>
                   <section>
-                    <h2 className="mb-1.5 font-medium">Day</h2>
+                    <h2 className="mb-1.5 font-medium">{t.day}</h2>
                     <Calendar
                       key={location.id}
                       mode="single"
                       required
-                      weekStartsOn={1}
+                      locale={t.locale === "nl-BE" ? nlBE : enGB}
                       today={today}
                       defaultMonth={day}
                       startMonth={today}
@@ -308,7 +345,7 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                   </section>
                   {times.length > 0 ? (
                     <OptionGroup
-                      title="Time"
+                      title={t.time}
                       value={start ? String(+start) : ""}
                       onChange={(id) => {
                         setDay(day);
@@ -321,19 +358,17 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                       }))}
                     />
                   ) : (
-                    <p>There is no time for this activity in the next year.</p>
+                    <p>{t.noTimes}</p>
                   )}
                 </div>
                 <div className="flex flex-none items-center justify-between gap-5">
-                  <p role="alert">
-                    {needsTime && !start && "Choose a time first."}
-                  </p>
+                  <p role="alert">{needsTime && !start && t.chooseTime}</p>
                   <Button
                     variant="ghost"
                     className={cn(textButton, "group")}
                     onClick={() => go(1)}
                   >
-                    Next
+                    {t.next}
                     <ArrowRight
                       className="size-[1.15em] transition-transform group-hover:translate-x-1"
                       aria-hidden="true"
@@ -342,20 +377,30 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                 </div>
               </div>
 
-              <div
-                data-step
-                hidden={step !== 1}
+              <form
+                ref={form}
+                action={submit}
+                hidden={step === 0}
                 className="-mx-3.5 grid min-h-0 gap-6 px-3.5 lg:overflow-y-auto [&[hidden]]:hidden"
+                onSubmit={(event) => {
+                  if (step === 2) return;
+                  event.preventDefault();
+                  go(2);
+                }}
               >
-                <h1 className="sr-only" tabIndex={-1}>
-                  Your details
-                </h1>
                 {summary}
-                <form action={submit} className="grid gap-3.5">
+                <div
+                  data-step
+                  hidden={step !== 1}
+                  className="grid gap-3.5 [&[hidden]]:hidden"
+                >
+                  <h1 className="sr-only" tabIndex={-1}>
+                    {t.step2Title}
+                  </h1>
                   <Input
                     name="name"
-                    placeholder="Name"
-                    aria-label="Name"
+                    placeholder={t.name}
+                    aria-label={t.name}
                     autoComplete="name"
                     maxLength={200}
                     required
@@ -365,8 +410,8 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                   <Input
                     name="email"
                     type="email"
-                    placeholder="Email"
-                    aria-label="Email"
+                    placeholder={t.email}
+                    aria-label={t.email}
                     autoComplete="email"
                     maxLength={320}
                     required
@@ -376,28 +421,66 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                   <Input
                     name="phone"
                     type="tel"
-                    placeholder="Phone (optional)"
-                    aria-label="Phone (optional)"
+                    placeholder={t.phone}
+                    aria-label={t.phone}
                     autoComplete="tel"
                     maxLength={50}
                     defaultValue={result.typed?.phone}
                     className={field}
                   />
-                  <p role="alert" className="min-h-6">
-                    {refused && !pending && result.message}
-                  </p>
-                  <div className="flex justify-between gap-5">
+                  <div className="mt-3.5 flex justify-between gap-5">
                     <Button
                       variant="ghost"
+                      type="button"
                       className={cn(textButton, "group")}
                       onClick={() => go(0)}
-                      type="button"
                     >
                       <ArrowLeft
                         className="size-[1.15em] transition-transform group-hover:-translate-x-1"
                         aria-hidden="true"
                       />
-                      Back
+                      {t.back}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      type="submit"
+                      className={cn(textButton, "group")}
+                    >
+                      {t.next}
+                      <ArrowRight
+                        className="size-[1.15em] transition-transform group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </div>
+                </div>
+                <div
+                  data-step
+                  hidden={step !== 2}
+                  className="grid gap-3.5 [&[hidden]]:hidden"
+                >
+                  <h1 className="font-medium outline-none" tabIndex={-1}>
+                    {t.step3Title}
+                  </h1>
+                  <p>{t.payment}</p>
+                  <p role="alert" className="min-h-6">
+                    {refused &&
+                      !pending &&
+                      result.error &&
+                      t.errors[result.error]}
+                  </p>
+                  <div className="flex justify-between gap-5">
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      className={cn(textButton, "group")}
+                      onClick={() => go(1)}
+                    >
+                      <ArrowLeft
+                        className="size-[1.15em] transition-transform group-hover:-translate-x-1"
+                        aria-hidden="true"
+                      />
+                      {t.back}
                     </Button>
                     <Button
                       variant="ghost"
@@ -405,15 +488,15 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
                       className={cn(textButton, "group")}
                       disabled={pending || !start}
                     >
-                      {pending ? "Booking…" : "Book"}
+                      {pending ? t.booking : t.book}
                       <ArrowRight
                         className="size-[1.15em] transition-transform group-hover:translate-x-1"
                         aria-hidden="true"
                       />
                     </Button>
                   </div>
-                </form>
-              </div>
+                </div>
+              </form>
             </>
           )}
         </div>

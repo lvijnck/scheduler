@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ResponseError } from "@/api/generated";
 import { activitiesApi, locationsApi } from "@/lib/api";
+import { COLORS } from "@/lib/colors";
+import { getDictionary } from "@/lib/dictionary";
 import { BookingForm } from "./booking-form";
 import type { Slot } from "./start-times";
 
-export const metadata: Metadata = { title: "Book" };
+type Props = PageProps<"/[lang]/[tenantId]/book">;
 
-export default function BookPage({ params }: PageProps<"/[tenantId]/book">) {
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getDictionary()).title };
+}
+
+export default function BookPage({ params }: Props) {
   return (
     <Suspense fallback={<div className="min-h-svh" aria-busy="true" />}>
       <Booking params={params} />
@@ -16,23 +23,25 @@ export default function BookPage({ params }: PageProps<"/[tenantId]/book">) {
   );
 }
 
-async function Booking({
-  params,
-}: Pick<PageProps<"/[tenantId]/book">, "params">) {
+async function Booking({ params }: Pick<Props, "params">) {
   const { tenantId } = await params;
+  const t = await getDictionary();
+  const saved = (await cookies()).get("color")?.value;
   const { locations, activities, now } = await load(tenantId);
   if (locations.length === 0)
     return (
       <main className="grid min-h-svh place-items-center p-8">
-        <p>Nothing can be booked here yet.</p>
+        <p>{t.nothingToBook}</p>
       </main>
     );
   return (
     <BookingForm
+      t={t}
       tenantId={tenantId}
       locations={locations}
       activities={activities}
       now={now}
+      savedColor={COLORS.find((color) => color === saved) ?? COLORS[0]}
     />
   );
 }

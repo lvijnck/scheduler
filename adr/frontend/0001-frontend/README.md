@@ -21,6 +21,7 @@ The rules that follow from this are in `services/frontend/CLAUDE.md`.
 | Changing data | Server Actions that call the API                                                         |
 | API client    | Generated from the API's OpenAPI description with OpenAPI Generator (`typescript-fetch`) |
 | Tenants       | One deployment; the tenant is in the URL                                                 |
+| Languages     | Dutch and English, in the URL; one file with texts per language, without a library       |
 | State         | URL, forms and local state; no state library                                             |
 | Components    | shadcn/ui: copied into the repo, so we can change them                                   |
 
@@ -34,7 +35,7 @@ All visitors now reach the API through one server, so the frontend must pass on 
 
 ## Tenants
 
-The tenant is the first part of every path: `/[tenantId]/book`. Pages pass it to every API call. Nothing about a tenant is configured or built in, so a new tenant needs no deployment.
+The tenant is in every path, after the language: `/[lang]/[tenantId]/book`. Pages pass it to every API call. Nothing about a tenant is configured or built in, so a new tenant needs no deployment.
 
 | Alternative               | Why not now                                                                                 |
 | ------------------------- | ------------------------------------------------------------------------------------------- |
@@ -43,6 +44,12 @@ The tenant is the first part of every path: `/[tenantId]/book`. Pages pass it to
 | Tenant in a cookie        | Links cannot be shared, and two tabs can mix up tenants                                     |
 | Readable name in the path | Nicer, but the API has no such name yet, and guests cannot read the tenant's name           |
 
+## Languages
+
+The language is the first part of the path, as the Next.js documentation recommends. So every page can be linked to and rendered on the server in the right language. Links without a language go to the first language of the browser that we have, and otherwise to English.
+
+The texts are two JSON files, and a text that is missing in one of them does not compile. Reconsider a library such as next-intl when we need plurals or let translators work on the texts.
+
 ## State
 
 Most state problems come from keeping the same thing in two places. So each kind has one place:
@@ -50,7 +57,8 @@ Most state problems come from keeping the same thing in two places. So each kind
 | Kind                    | Place                          | Example                        |
 | ----------------------- | ------------------------------ | ------------------------------ |
 | Data from the API       | The server, sent as HTML/props | Activities, opening slots      |
-| What you are looking at | The URL                        | Tenant, location, activity     |
+| What you are looking at | The URL                        | Language, tenant, location     |
+| A visitor's preference  | A cookie, read by the server   | Colours                        |
 | Text being typed        | The form                       | Name, email                    |
 | Result of a change      | `useActionState`               | "Nothing is free at this time" |
 | Other interaction       | `useState`, close to its use   | Which step of the form is open |
