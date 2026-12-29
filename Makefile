@@ -64,6 +64,7 @@ install: ## Install all dependencies
 
 test: ## Run all tests (needs Docker)
 	uv run --all-packages pytest
+	npm --prefix services/web test
 
 test-api: ## Run the API tests against a temporary copy of everything
 	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build --force-recreate \

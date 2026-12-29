@@ -72,6 +72,8 @@ services:
       OIDC_ISSUER: http://localhost:8180/realms/scheduler
       OIDC_DISCOVERY_URL: http://keycloak:8080/realms/scheduler/.well-known/openid-configuration
       OIDC_AUDIENCE: scheduler-api
+      # The website passes on the address of its visitor, for the limit on bookings.
+      FORWARDED_ALLOW_IPS: "*"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

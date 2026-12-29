@@ -20,6 +20,12 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/web/0001-fro
 - `src/api/generated` comes from the API. Do not edit it; run `make client` in the repository root after
   the API changes, and commit the result.
 
+## Look
+
+- Use shadcn components from `src/components/ui`; add one with `npx shadcn@latest add <name>`. Leave those
+  files as they come, and style them where they are used.
+- Colours come from the variables in `src/app/globals.css`. Never write a colour in a component.
+
 ## Tenants
 
 - The tenant comes from the URL (`/[tenantId]/...`) and is passed on as an argument.

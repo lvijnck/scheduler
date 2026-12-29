@@ -1,0 +1,98 @@
+/* The chosen moment as a block on a floor, like the table in a configurator. */
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: 1100px;
+  perspective-origin: 50% 20%;
+  mask: linear-gradient(to left, transparent, #000 160px);
+}
+.floor {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 3000px;
+  height: 3000px;
+  margin: -1500px;
+  transform: rotateX(76deg) rotateZ(32deg);
+  background:
+    repeating-linear-gradient(0deg, var(--line) 0 2px, transparent 2px 150px),
+    repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 150px);
+  mask: radial-gradient(closest-side, #000 25%, transparent 85%);
+}
+.block {
+  --w: 300px;
+  --h: 330px;
+  --d: 84px;
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: var(--w);
+  height: var(--h);
+  margin: calc(var(--h) * -0.98) 0 0 calc(var(--w) / -2);
+  transform-style: preserve-3d;
+  transform: rotateX(-9deg) rotateY(32deg);
+  color: #232b49;
+}
+.face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #dedbd0;
+}
+.front {
+  inset: 0;
+  transform: translateZ(calc(var(--d) / 2));
+  background: linear-gradient(160deg, #e9e6dc, #d6d2c5);
+}
+.side {
+  width: var(--d);
+  height: var(--h);
+  left: calc(var(--d) / -2);
+  transform: rotateY(-90deg);
+  background: linear-gradient(180deg, #b5b1a5, #a19d91);
+}
+.top {
+  width: var(--w);
+  height: var(--d);
+  top: calc(var(--d) / -2);
+  transform: rotateX(90deg);
+  background: #f2efe7;
+}
+.shadow {
+  position: absolute;
+  left: -30%;
+  top: 100%;
+  width: 190%;
+  height: 340px;
+  transform-origin: top;
+  transform: rotateX(90deg) translateY(-90px);
+  background: radial-gradient(closest-side, rgb(0 0 0 / 38%), transparent);
+}
+.changed {
+  animation: changed 0.35s ease-out;
+}
+@keyframes changed {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@media (max-width: 1023px) {
+  .scene {
+    mask: none;
+  }
+  .floor,
+  .block {
+    top: 70%;
+  }
+  .block {
+    scale: 0.62;
+    transform-origin: bottom;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .changed {
+    animation: none;
+  }
+}

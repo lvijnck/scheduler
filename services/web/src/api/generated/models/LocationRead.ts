@@ -13,6 +13,28 @@
  */
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import type { OpeningSlotRead } from './OpeningSlotRead';
+import {
+    OpeningSlotReadFromJSON,
+    OpeningSlotReadFromJSONTyped,
+    OpeningSlotReadToJSON,
+    OpeningSlotReadToJSONTyped,
+} from './OpeningSlotRead';
+import type { TimezoneRead } from './TimezoneRead';
+import {
+    TimezoneReadFromJSON,
+    TimezoneReadFromJSONTyped,
+    TimezoneReadToJSON,
+    TimezoneReadToJSONTyped,
+} from './TimezoneRead';
+import type { ClosingSlotRead } from './ClosingSlotRead';
+import {
+    ClosingSlotReadFromJSON,
+    ClosingSlotReadFromJSONTyped,
+    ClosingSlotReadToJSON,
+    ClosingSlotReadToJSONTyped,
+} from './ClosingSlotRead';
+
 /**
  * 
  * @export
@@ -31,6 +53,10 @@ export interface LocationRead {
      * 
      */
     lastUpdatedAt: Date;
+    /**
+     * 
+     */
+    deleted: boolean;
     /**
      * 
      */
@@ -67,6 +93,18 @@ export interface LocationRead {
      * 
      */
     timezoneId: string;
+    /**
+     * 
+     */
+    closingSlots: Array<ClosingSlotRead>;
+    /**
+     * 
+     */
+    openingSlots: Array<OpeningSlotRead>;
+    /**
+     * 
+     */
+    timezone: TimezoneRead;
 }
 
 /**
@@ -76,6 +114,7 @@ export function instanceOfLocationRead(value: object): value is LocationRead {
     if (!('id' in value) || value['id'] === undefined) return false;
     if ((!('createdAt' in (value as Record<string, any>)) && !('created_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['createdAt'] === undefined && (value as Record<string, any>)['created_at'] === undefined)) return false;
     if ((!('lastUpdatedAt' in (value as Record<string, any>)) && !('last_updated_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['lastUpdatedAt'] === undefined && (value as Record<string, any>)['last_updated_at'] === undefined)) return false;
+    if (!('deleted' in value) || value['deleted'] === undefined) return false;
     if (!('city' in value) || value['city'] === undefined) return false;
     if ((!('countryId' in (value as Record<string, any>)) && !('country_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['countryId'] === undefined && (value as Record<string, any>)['country_id'] === undefined)) return false;
     if (!('latitude' in value) || value['latitude'] === undefined) return false;
@@ -85,6 +124,9 @@ export function instanceOfLocationRead(value: object): value is LocationRead {
     if (!('street' in value) || value['street'] === undefined) return false;
     if ((!('tenantId' in (value as Record<string, any>)) && !('tenant_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['tenantId'] === undefined && (value as Record<string, any>)['tenant_id'] === undefined)) return false;
     if ((!('timezoneId' in (value as Record<string, any>)) && !('timezone_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['timezoneId'] === undefined && (value as Record<string, any>)['timezone_id'] === undefined)) return false;
+    if ((!('closingSlots' in (value as Record<string, any>)) && !('closing_slots' in (value as Record<string, any>))) || ((value as Record<string, any>)['closingSlots'] === undefined && (value as Record<string, any>)['closing_slots'] === undefined)) return false;
+    if ((!('openingSlots' in (value as Record<string, any>)) && !('opening_slots' in (value as Record<string, any>))) || ((value as Record<string, any>)['openingSlots'] === undefined && (value as Record<string, any>)['opening_slots'] === undefined)) return false;
+    if (!('timezone' in value) || value['timezone'] === undefined) return false;
     return true;
 }
 
@@ -101,6 +143,7 @@ export function LocationReadFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'id': json['id'],
         'createdAt': (json['created_at'] == null ? json['created_at'] : parseDateTime(json['created_at'])),
         'lastUpdatedAt': (json['last_updated_at'] == null ? json['last_updated_at'] : parseDateTime(json['last_updated_at'])),
+        'deleted': json['deleted'],
         'city': json['city'],
         'countryId': json['country_id'],
         'latitude': json['latitude'],
@@ -110,6 +153,9 @@ export function LocationReadFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'street': json['street'],
         'tenantId': json['tenant_id'],
         'timezoneId': json['timezone_id'],
+        'closingSlots': ((json['closing_slots'] as Array<any>).map(ClosingSlotReadFromJSON)),
+        'openingSlots': ((json['opening_slots'] as Array<any>).map(OpeningSlotReadFromJSON)),
+        'timezone': TimezoneReadFromJSON(json['timezone']),
     };
 }
 
@@ -127,6 +173,7 @@ export function LocationReadToJSONTyped(value?: LocationRead | null, ignoreDiscr
         'id': value['id'],
         'created_at': value['createdAt'] == null ? value['createdAt'] : serializeDateTime(value['createdAt']),
         'last_updated_at': value['lastUpdatedAt'] == null ? value['lastUpdatedAt'] : serializeDateTime(value['lastUpdatedAt']),
+        'deleted': value['deleted'],
         'city': value['city'],
         'country_id': value['countryId'],
         'latitude': value['latitude'],
@@ -136,6 +183,9 @@ export function LocationReadToJSONTyped(value?: LocationRead | null, ignoreDiscr
         'street': value['street'],
         'tenant_id': value['tenantId'],
         'timezone_id': value['timezoneId'],
+        'closing_slots': ((value['closingSlots'] as Array<any>).map(ClosingSlotReadToJSON)),
+        'opening_slots': ((value['openingSlots'] as Array<any>).map(OpeningSlotReadToJSON)),
+        'timezone': TimezoneReadToJSON(value['timezone']),
     };
 }
 
