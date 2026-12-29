@@ -1,23 +1,27 @@
 # scheduler
 
-Python services for the scheduler, managed as a [uv](https://docs.astral.sh/uv/) workspace.
+Python services and packages for the scheduler, managed as a [uv](https://docs.astral.sh/uv/) workspace.
 
 ## Layout
 
 ```
 pyproject.toml     # workspace root: members, shared dev tools (pytest, httpx2, ruff)
 uv.lock            # single lockfile for the whole workspace
+conftest.py        # test fixtures shared by all members
+adr/               # decisions, one directory per topic
+packages/
+  fastendpoints/   # generates a FastAPI API from YAML (see packages/fastendpoints/README.md)
 services/
   api/             # FastAPI service (see services/api/README.md)
 ```
 
 ## Getting started
 
-Requires uv and Python 3.12 or newer.
+Requires uv, Python 3.12 or newer, and Docker (the tests start a temporary Postgres).
 
 ```sh
-uv sync                        # create .venv with all workspace members and dev tools
-uv run pytest                  # run every service's tests
+uv sync --all-packages         # create .venv with all workspace members and dev tools
+uv run pytest                  # run all tests
 uv run ruff check .            # lint
 uv run ruff format --check .   # check formatting
 ```

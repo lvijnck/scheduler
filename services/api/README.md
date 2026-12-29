@@ -2,19 +2,43 @@
 
 FastAPI service for the scheduler. It is a member of the repository's uv workspace.
 
+`api.yaml` defines the models, access rules and endpoints. The code in `src/api/generated` comes
+from it, so do not edit that by hand.
+
 ## Run
+
+The service needs Postgres and an OpenID Connect provider:
+
+| Variable | Example |
+|---|---|
+| `DATABASE_URL` | `postgresql+asyncpg://user:password@localhost:5432/scheduler` |
+| `OIDC_ISSUER` | The provider's issuer URL, exactly as the provider reports it |
+| `OIDC_AUDIENCE` | The audience the provider puts in access tokens for this API |
 
 From the repository root:
 
 ```sh
-uv sync
+uv sync --all-packages
+uv run --directory services/api alembic upgrade head
 uv run --package api api                      # serves on http://127.0.0.1:8000
 uv run uvicorn api.main:app --reload          # development server with auto-reload
 ```
 
-Endpoints:
+All endpoints are listed at `/docs`.
 
-- `GET /health` returns `{"status": "ok"}`.
+## Change the API
+
+Run these in `services/api`:
+
+```sh
+# 1. edit api.yaml
+uv run fastendpoints generate
+# 2. only if a model changed:
+uv run alembic revision --autogenerate -m "describe the change"   # review the file
+uv run alembic upgrade head
+```
+
+Alembic sees a rename as a removal plus an addition, which loses data. Correct those by hand.
 
 ## Test
 

@@ -1,0 +1,26 @@
+[project]
+name = "fastendpoints"
+version = "0.1.0"
+description = "Generate a FastAPI API from one YAML file"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.30",
+    "fastapi>=0.115",
+    "fastapi-pagination>=0.17",
+    "pyjwt[crypto]>=2.10",
+    "ruamel.yaml>=0.18",
+    "sqlalchemy[asyncio]>=2.0.40",
+    "sqlmodel>=0.0.50",
+    "tzdata",
+]
+
+[project.scripts]
+fastendpoints = "fastendpoints.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fastendpoints"]
