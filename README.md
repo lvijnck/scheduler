@@ -11,6 +11,7 @@ conftest.py        # test fixtures shared by all members
 adr/               # decisions, one directory per topic
 packages/
   fastendpoints/   # generates a FastAPI API from YAML (see packages/fastendpoints/README.md)
+tests/api/         # Tavern tests for the running API
 deploy/            # Docker Compose files and the local Keycloak setup
 Makefile           # all common commands
 services/
@@ -78,7 +79,13 @@ make migrate
 make up
 ```
 
-Run `make lint` and `make test` before you push.
+Run `make lint`, `make test` and `make test-api` before you push.
+
+### Test the API
+
+`make test-api` starts a temporary copy of everything, runs the [Tavern](https://tavern.readthedocs.io)
+tests from `tests/api` in their own container, and removes it all again. It has its own database and no
+ports, so it can run next to `make up`. GitHub runs the same command on every pull request.
 
 This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` to the real
 provider.
@@ -114,7 +121,7 @@ Run `pre-commit autoupdate` to bump the pinned hook versions.
 
 - Hooks only run locally after `pre-commit install`. Nothing enforces them without CI.
 - The prettier hook pins its own prettier version. Match it to the app's prettier and plugins once an app exists.
-- `check-yaml` rejects custom tags such as `!reference` and `!Ref`.
+- `check-yaml` only checks the syntax, because Tavern and Compose use custom tags.
 - ESLint is not in the shared config: Next.js ESLint needs the app's installed `eslint-config-next`. Add it per app as a local hook, for example:
 
 ```yaml

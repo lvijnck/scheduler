@@ -1,0 +1,21 @@
+---
+test_name: All countries fit on one page, for everyone
+stages:
+  - name: List countries
+    request:
+      method: GET
+      url: "http://api:8000/countries"
+    response:
+      status_code: 200
+      json: { total: 249, pages: 1 }
+
+---
+test_name: All EU timezones fit on one page, for everyone
+stages:
+  - name: List timezones
+    request:
+      method: GET
+      url: "http://api:8000/timezones"
+    response:
+      status_code: 200
+      json: { total: 33, pages: 1 }
