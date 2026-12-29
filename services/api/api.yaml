@@ -55,6 +55,63 @@ models:
     unique:
       - [tenant, name]
 
+  # Something at a location that one group at a time can book, such as an escape room.
+  Resource:
+    table: resources
+    fields:
+      tenant: { ref: Tenant }
+      location: { ref: Location }
+      name: { type: string, min_length: 1, max_length: 200 }
+      max_people: { type: integer, ge: 1 }
+    unique:
+      - [location, name]
+
+  Activity:
+    table: activities
+    fields:
+      tenant: { ref: Tenant }
+      name: { type: string, min_length: 1, max_length: 200 }
+      duration_minutes: { type: integer, ge: 1, le: 10080 } # at most a week
+    relations:
+      resources: { model: Resource, through: ActivityResource }
+    unique:
+      - [tenant, name]
+
+  # Where an activity can take place.
+  ActivityResource:
+    table: activity_resources
+    fields:
+      tenant: { ref: Tenant }
+      activity: { ref: Activity, on_delete: cascade }
+      resource: { ref: Resource, on_delete: cascade }
+    unique:
+      - [activity, resource]
+
+  # Repeats every week, in the location's timezone. Days are 1 (Monday) to 7 (Sunday).
+  # If it closes at or before the moment it opens, it closes in the next week.
+  OpeningSlot:
+    table: opening_slots
+    fields:
+      tenant: { ref: Tenant }
+      location: { ref: Location, on_delete: cascade }
+      opens_day: { type: integer, ge: 1, le: 7 }
+      opens_at: { type: time }
+      closes_day: { type: integer, ge: 1, le: 7 }
+      closes_at: { type: time }
+
+  Booking:
+    table: bookings
+    fields:
+      tenant: { ref: Tenant }
+      location: { ref: Location }
+      activity: { ref: Activity }
+      resource: { ref: Resource }
+      starts_at: { type: datetime }
+      ends_at: { type: datetime }
+      people: { type: integer, ge: 1 }
+      name: { type: string, min_length: 1, max_length: 200 }
+      email: { type: string, max_length: 320, pattern: '^[^@\s]+@[^@\s]+$' }
+
 auth:
   user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
 
@@ -134,3 +191,64 @@ resources:
           - longitude
       get: { access: [guest] }
       list: { access: [guest], filters: [city, country], sort: [name] }
+
+  resources:
+    model: Resource
+    scope: tenant
+    parent: location
+    operations:
+      create: { access: [owner, manager], fields: [name, max_people] }
+      update: { access: [owner, manager], fields: [name, max_people] }
+      delete: { access: [owner, manager] }
+      get: { access: [guest] }
+      list: { access: [guest], sort: [name] }
+
+  activities:
+    model: Activity
+    scope: tenant
+    operations:
+      create: { access: [owner, manager], fields: [name, duration_minutes] }
+      update: { access: [owner, manager], fields: [name, duration_minutes] }
+      delete: { access: [owner, manager] }
+      get: { access: [guest] }
+      list: { access: [guest], sort: [name] }
+
+  activity_resources:
+    model: ActivityResource
+    scope: tenant
+    operations:
+      create: { access: [owner, manager], fields: [activity, resource] }
+      delete: { access: [owner, manager] }
+      list: { access: [guest], filters: [activity, resource] }
+
+  opening_slots:
+    model: OpeningSlot
+    scope: tenant
+    parent: location
+    operations:
+      create:
+        access: [owner, manager]
+        fields: [opens_day, opens_at, closes_day, closes_at]
+      update:
+        access: [owner, manager]
+        fields: [opens_day, opens_at, closes_day, closes_at]
+      delete: { access: [owner, manager] }
+      list: { access: [guest], sort: [opens_day] }
+
+  # No update: cancel (delete) and book again, so the rules in api/bookings.py always apply.
+  bookings:
+    model: Booking
+    scope: tenant
+    parent: location
+    operations:
+      create:
+        access: [guest]
+        rate_limit: { requests: 10, seconds: 3600 }
+        fields: [activity, starts_at, people, name, email]
+        before_save: api.bookings:schedule # fills resource and ends_at
+      delete: { access: [owner, manager, staff] }
+      get: { access: [owner, manager, staff] }
+      list:
+        access: [owner, manager, staff]
+        filters: [activity, resource]
+        sort: [starts_at]

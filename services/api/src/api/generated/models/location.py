@@ -10,6 +10,7 @@ from ..base import Base
 class Location(Base, table=True):
     __tablename__ = "locations"
     __table_args__ = (
+        UniqueConstraint("tenant_id", "id"),
         UniqueConstraint("tenant_id", "name"),
     )
 
