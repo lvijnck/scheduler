@@ -3,14 +3,21 @@
 import sqlalchemy as sa
 import sqlmodel
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision = "0004"
 down_revision = "0003"
 branch_labels = None
 depends_on = None
 
+# Two tables use it, so it is created once, separately.
+frequency = postgresql.ENUM(
+    "once", "daily", "weekly", "monthly", "yearly", name="frequency_enum", create_type=False
+)
+
 
 def upgrade() -> None:
+    frequency.create(op.get_bind())
     # First, because the new foreign keys need it.
     op.create_unique_constraint(op.f("uq_locations_tenant_id_id"), "locations", ["tenant_id", "id"])
     op.create_table(
@@ -63,7 +70,7 @@ def upgrade() -> None:
         ),
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("ends_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
-        sa.Column("frequency", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("frequency", frequency, nullable=False),
         sa.Column("location_id", sa.Uuid(), nullable=False),
         sa.Column("starts_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
@@ -104,7 +111,7 @@ def upgrade() -> None:
         ),
         sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("ends_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
-        sa.Column("frequency", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("frequency", frequency, nullable=False),
         sa.Column("location_id", sa.Uuid(), nullable=False),
         sa.Column("starts_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
@@ -354,6 +361,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_closing_slots_tenant_id"), table_name="closing_slots")
     op.drop_index(op.f("ix_closing_slots_location_id"), table_name="closing_slots")
     op.drop_table("closing_slots")
+    frequency.drop(op.get_bind())
     op.drop_index(
         op.f("ix_activities_tenant_id_name"),
         table_name="activities",

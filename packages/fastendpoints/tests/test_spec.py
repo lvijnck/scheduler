@@ -24,6 +24,8 @@ MISTAKES = [
     ("{ type: date, optional", "{ type: date, ge: 1, optional", "not possible on date"),
     ("values: [open, done], ", "", "'values' is required for enum"),
     ("default: open", "default: closed", "invalid value 'closed'"),
+    ("      due_at:", "      role: { type: enum, values: [helper, boss] }\n      due_at:",
+     "another model has 'role' with other values"),
     ("count: { type: integer, default: 1", "count: { type: integer, default: -1", "invalid value"),
     ("title: { type: string,", 'title: { type: string, pattern: "(",', "invalid rule"),
     ("[[user, team]]", "[[user, group]]", "unknown field 'group'"),
@@ -120,7 +122,7 @@ def test_message_has_the_line(tmp_path: Path) -> None:
 def test_all_problems_are_reported_together(tmp_path: Path) -> None:
     path = tmp_path / "api.yaml"
     path.write_text(
-        SAMPLE.replace("ref: Country", "ref: Land").replace("default: open", "default: x")
+        SAMPLE.replace("ref: Country", "ref: Land").replace("default: open", "default: x", 1)
     )
     with pytest.raises(SpecError) as error:
         load(path)

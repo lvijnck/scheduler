@@ -47,6 +47,9 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 - Platform admins may do everything. Name the boolean field that marks them under `auth.user`, such as
   `admin: is_admin`. It can only be set in the database.
 - Every resource states its `scope`; global data says `scope: none`.
+- An `enum` becomes a Postgres type named after the field, such as `role_enum`. Fields with the same name share
+  it, so they need the same values. Rows sort in the order of `values`. Alembic does not notice changed
+  values; add them by hand: `op.execute("ALTER TYPE role_enum ADD VALUE 'guide'")`.
 - References appear as `<name>_id` in requests and responses.
 - The first `sort` field is the default order; prefix it with `-` in a request to reverse it.
 - Lists are paged: 50 rows by default and at most 100. Change that per list with

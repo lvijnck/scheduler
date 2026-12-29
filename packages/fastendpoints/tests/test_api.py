@@ -96,6 +96,13 @@ def test_create_uses_defaults_and_hides_fields(client, items) -> None:
     assert "secret" not in item
 
 
+def test_enums_are_postgres_types(client) -> None:
+    tables = importlib.import_module("sample_api").metadata.tables
+    for table in ("items", "launches"):
+        status = tables[table].c.status.type
+        assert (status.name, status.enums) == ("status_enum", ["open", "done"])
+
+
 def test_all_types_round_trip(client, items, boss) -> None:
     sent = {
         "title": "Paint", "status": "done", "count": 3, "price": "9.99", "ratio": 0.5,

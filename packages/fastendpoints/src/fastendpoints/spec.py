@@ -356,6 +356,7 @@ class _Checker:
                 seen.add(value)
 
     def models(self) -> None:
+        enums: dict[str, list[str]] = {}
         for name, model in self.spec.models.items():
             at = ("models", name)
             columns = set(AUTOMATIC_FIELDS)
@@ -365,6 +366,11 @@ class _Checker:
                     self.add(*at, "fields", field_name, message=f"'{col}' is reserved or in use")
                 columns.add(col)
                 self.field(field, *at, "fields", field_name)
+                # shortcut: one Postgres type per field name, add a type name when two must differ
+                if field.values and enums.setdefault(field_name, field.values) != field.values:
+                    self.add(*at, "fields", field_name, "values", message=(
+                        f"another model has '{field_name}' with other values, and they share a type"
+                    ))  # fmt: skip
             for key in ("unique", "index"):
                 for i, group in enumerate(getattr(model, key)):
                     if not group or len(set(group)) != len(group):

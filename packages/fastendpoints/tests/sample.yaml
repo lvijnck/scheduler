@@ -64,6 +64,7 @@ models:
   Launch:
     table: launches
     fields:
+      status: { type: enum, values: [open, done], default: open } # shares its type with Item
       name: { type: string }
   LaunchSlot:
     table: launch_slots

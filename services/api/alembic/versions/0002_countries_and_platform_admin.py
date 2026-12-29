@@ -311,11 +311,9 @@ def upgrade() -> None:
         "users", sa.Column("is_admin", sa.Boolean(), server_default=sa.false(), nullable=False)
     )
     op.alter_column("users", "is_admin", server_default=None)
-    op.execute("UPDATE memberships SET role = 'manager' WHERE role = 'admin'")
 
 
 def downgrade() -> None:
-    op.execute("UPDATE memberships SET role = 'admin' WHERE role = 'manager'")
     op.drop_column("users", "is_admin")
     op.add_column(
         "locations", sa.Column("country", sqlmodel.sql.sqltypes.AutoString(), nullable=True)

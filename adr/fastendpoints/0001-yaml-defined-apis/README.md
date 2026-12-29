@@ -452,7 +452,7 @@ Alembic uses the generated models to autogenerate migrations. To change a model:
 
 The library never runs migrations. Deployment runs step 4 before starting the new version, and `alembic check` in CI catches a missing migration.
 
-Autogenerate sees a renamed field or table as a removal plus an addition, which would lose data. Renames must be corrected by hand in step 3.
+Autogenerate sees a renamed field or table as a removal plus an addition, which would lose data. Renames must be corrected by hand in step 3. It also misses changed `enum` values, which are Postgres types; those need an `ALTER TYPE` by hand.
 
 ## Alternatives considered
 

@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlmodel import Field, ForeignKeyConstraint
+from sqlmodel import Enum, Field, ForeignKeyConstraint
 
 from ..base import Base
 
@@ -15,7 +15,7 @@ class ClosingSlot(Base, table=True):
     )
 
     ends_at: datetime
-    frequency: str = 'once'
+    frequency: str = Field(default='once', sa_type=Enum('once', 'daily', 'weekly', 'monthly', 'yearly', name="frequency_enum"))
     location_id: UUID = Field(index=True)
     starts_at: datetime
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")

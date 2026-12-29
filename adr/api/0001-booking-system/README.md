@@ -66,7 +66,7 @@ Examples of opening slots, in the location's timezone:
 - Friday 18:00 to Sunday 20:00: a weekend, so a 48-hour activity fits
 - Monday 00:00 to the next Monday 00:00: always open
 
-A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It does not apply before its first date. Dates that do not exist, such as 31 April for a monthly slot, are skipped. Later dates are calculated, not stored. The frequency is text in the database and the API checks the values, so adding one needs no migration.
+A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It does not apply before its first date. Dates that do not exist, such as 31 April for a monthly slot, are skipped. Later dates are calculated, not stored. The frequency is a Postgres enum, `frequency_enum`, shared by both kinds of slot.
 
 ## What happens when someone books
 
