@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { book, type Result } from "./actions";
 import { OptionGroup } from "./option-group";
-import { Stage } from "./stage";
+import styles from "./floor.module.css";
 import { startTimes, type OpeningHours } from "./start-times";
 
 type Location = OpeningHours & { id: string; name: string };
@@ -161,13 +161,13 @@ export function BookingForm({ tenantId, locations, activities, now }: Props) {
       </header>
 
       <main className="grid lg:h-svh lg:grid-cols-[minmax(0,1fr)_max(440px,36vw)]">
-        <div className="relative isolate h-[50svh] overflow-hidden lg:h-svh">
-          <Stage
-            weekday={date({ weekday: "long" })}
-            day={date({ day: "numeric" })}
-            month={date({ month: "short" })}
-            time={start && time(start)}
-          />
+        <div
+          className={cn(
+            styles.scene,
+            "relative isolate h-44 overflow-hidden lg:h-svh",
+          )}
+        >
+          <div className={styles.floor} aria-hidden="true" />
           <p className="absolute bottom-2.5 left-[max(5vw,20px)] leading-snug lg:bottom-8 lg:text-[1.0625rem]">
             <strong className="block font-medium">
               {activity.name}, {duration(activity.durationMinutes)}

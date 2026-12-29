@@ -1,0 +1,28 @@
+/* The floor from the configurator, behind the summary of the booking. */
+.scene {
+  perspective: 1100px;
+  perspective-origin: 50% 20%;
+}
+.floor {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 3000px;
+  height: 3000px;
+  margin: -1500px;
+  transform: rotateX(76deg) rotateZ(32deg);
+  background:
+    repeating-linear-gradient(0deg, var(--line) 0 2px, transparent 2px 150px),
+    repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 150px);
+  mask: radial-gradient(closest-side, #000 25%, transparent 85%);
+}
+/* Fades out towards the panel, which can be shorter than the page. */
+@media (min-width: 1024px) {
+  .scene::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 160px;
+    background: linear-gradient(to left, var(--background), transparent);
+  }
+}
