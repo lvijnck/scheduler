@@ -1,16 +1,16 @@
 # ADR 0001: Frontend
 
-|            |                |
-| ---------- | -------------- |
-| **Status** | Proposed       |
-| **Date**   | 2026-12-29     |
-| **Scope**  | `services/web` |
+|            |                     |
+| ---------- | ------------------- |
+| **Status** | Proposed            |
+| **Date**   | 2026-12-29          |
+| **Scope**  | `services/frontend` |
 
 ## Summary
 
 The frontend is one Next.js app for all tenants. It loads data on the server, calls the API through a generated client, and keeps as little state in the browser as possible.
 
-The rules that follow from this are in `services/web/CLAUDE.md`.
+The rules that follow from this are in `services/frontend/CLAUDE.md`.
 
 ## Decisions
 

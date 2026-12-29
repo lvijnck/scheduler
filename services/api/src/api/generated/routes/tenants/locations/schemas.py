@@ -8,6 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fastendpoints import types
 
+from ....routes.tenants.locations.closing_slots.schemas import ClosingSlotRead
+from ....routes.tenants.locations.opening_slots.schemas import OpeningSlotRead
+from ....routes.timezones.schemas import TimezoneRead
+
 
 class LocationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -41,6 +45,7 @@ class LocationRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     city: str
     country_id: UUID
     latitude: float | None
@@ -50,3 +55,6 @@ class LocationRead(BaseModel):
     street: str
     tenant_id: UUID
     timezone_id: UUID
+    closing_slots: list[ClosingSlotRead]
+    opening_slots: list[OpeningSlotRead]
+    timezone: TimezoneRead

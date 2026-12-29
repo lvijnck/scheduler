@@ -4,7 +4,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import registry
-from sqlmodel import Field, MetaData, SQLModel, func
+from sqlmodel import Field, MetaData, SQLModel, false, func
 
 from fastendpoints.runtime import NAMING_CONVENTION
 
@@ -25,3 +25,5 @@ class Base(SQLModel, registry=registry(metadata=metadata)):
         nullable=False,
         sa_column_kwargs={"server_default": func.now(), "onupdate": func.now()},
     )
+    # Endpoints leave out rows with this flag, unless a list is asked for them.
+    deleted: bool = Field(default=False, sa_column_kwargs={"server_default": false()})

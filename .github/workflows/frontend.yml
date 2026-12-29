@@ -1,4 +1,4 @@
-name: Web
+name: Frontend
 
 on:
   pull_request:
@@ -14,14 +14,14 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: services/web
+        working-directory: services/frontend
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: services/web/package-lock.json
+          cache-dependency-path: services/frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run build

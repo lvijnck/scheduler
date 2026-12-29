@@ -22,9 +22,9 @@ services:
       PYTHONDONTWRITEBYTECODE: "1"
     volumes: *source
 
-  web:
+  frontend:
     build:
       target: dependencies
     command: npx next dev
     volumes:
-      - ../services/web/src:/app/src:ro
+      - ../services/frontend/src:/app/src:ro
