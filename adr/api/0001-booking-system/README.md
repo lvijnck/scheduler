@@ -35,6 +35,22 @@ All belong to a tenant. Everyone can read the first four; owners and managers ca
 
 Guests create bookings. Owners, managers and staff can read and cancel them. A booking cannot be changed: cancel it and book again.
 
+Resources, opening slots and bookings belong to a location, so the location is in their path, like the tenant:
+
+| Path                                                         | For                                   |
+| ------------------------------------------------------------ | ------------------------------------- |
+| `/tenants/{tenant_id}/activities`                            | Activities, shared by all locations   |
+| `/tenants/{tenant_id}/activity_resources`                    | Which activity may use which resource |
+| `/tenants/{tenant_id}/locations/{location_id}/resources`     | Resources                             |
+| `/tenants/{tenant_id}/locations/{location_id}/opening_slots` | Opening slots                         |
+| `/tenants/{tenant_id}/locations/{location_id}/bookings`      | Bookings                              |
+
+Lists under a location only show that location, so there is no single list of bookings across all locations.
+
+**Identical rooms** are separate resources. For three identical escape rooms, create Room 1, 2 and 3 and link each to the activity. They share the location's opening slots. Three groups can then book the same time, and a fourth gets a 409. Staff can see which room each group has.
+
+**Guest details** are stored on the booking; no user account is created. The email address is not verified.
+
 Examples of opening slots, in the location's timezone:
 
 - Monday 09:00 to Monday 17:00: a normal day
@@ -44,17 +60,19 @@ Examples of opening slots, in the location's timezone:
 
 ## What happens when someone books
 
-A guest sends the location, activity, start time, number of people, name and email. The API then:
+A guest sends the activity, start time, number of people, name and email to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
 
 1. Checks the rate limit (429).
 2. Calculates the end from the activity's duration. The start must be in the future (422).
 3. Checks that the booking fits in an opening slot (422). Slots that touch count as one.
 4. Finds resources there that allow the activity and fit the group (422 if none).
 5. Locks them, so two simultaneous requests cannot get the same one, and takes the first that is free (409 if none).
+6. Saves the booking and returns the full created object, including the chosen resource and the end time.
 
 ## What `fastendpoints` needs first
 
 - **References within a tenant.** A resource points to a location. This is already planned in the [`fastendpoints` ADR](../../fastendpoints/0001-yaml-defined-apis/README.md). The foreign key includes the tenant, so rows of different tenants can never be linked.
+- **`parent: location`** on a resource, which puts the location in the path. The generated code checks that the location belongs to the tenant (404), limits every query to it, and sets it on new rows. It cannot be sent in the body.
 - **A `time` type.** "Every Friday 18:00" has no date, so `datetime` does not fit.
 - **`rate_limit: { requests: 10, seconds: 3600 }`** on an operation. It counts per IP address and endpoint, and is required when guests can create, update or delete.
 - **`before_save`**, explained below.
@@ -69,16 +87,17 @@ A generated `create` only checks the fields and saves the row. It cannot do step
 create:
   access: [guest]
   rate_limit: { requests: 10, seconds: 3600 }
-  fields: [location, activity, starts_at, people, name, email]
-  before_save: { call: "api.bookings:place", sets: [resource, ends_at] }
+  fields: [activity, starts_at, people, name, email]
+  before_save: api.bookings:place
 ```
 
-`place` fills in `resource` and `ends_at`, or refuses the booking. `sets` tells the generator that these fields come from the function and not from the request.
+`place` fills in `resource` and `ends_at`, or refuses the booking. With `before_save`, the generator no longer reports required fields that are missing from `fields`, because the function may fill them. If it forgets one, saving fails, so its tests must cover this.
 
-| Alternative                  | Why not                                                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------- |
-| Handwritten booking endpoint | No new option needed, but the generator cannot enforce its rate limit               |
-| Booking rules in YAML        | Turns the YAML into a programming language, which the `fastendpoints` ADR rules out |
+| Alternative                  | Why not                                                                                                               |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Handwritten booking endpoint | No new option needed, but the generator cannot enforce its rate limit                                                 |
+| Only Pydantic validation     | It checks the request itself, but should not query the database, which opening slots, free resources and locking need |
+| Booking rules in YAML        | Turns the YAML into a programming language, which the `fastendpoints` ADR rules out                                   |
 
 ## Not included
 
