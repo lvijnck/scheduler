@@ -79,6 +79,33 @@ A guest sends the activity, start time, number of people, name and email to `POS
 
 Rate limits are counted in memory, so each API process counts separately. Several processes would need shared storage such as Redis. Behind a proxy, uvicorn must trust the forwarded address (`FORWARDED_ALLOW_IPS`), or all visitors share one limit.
 
+### Layout of the generated code
+
+Models and routes get separate directories. Models are flat; routes are nested like the paths:
+
+```text
+generated/
+  auth.py  base.py  scopes.py
+  models/
+    activity.py  activity_resource.py  booking.py  country.py  location.py
+    membership.py  opening_slot.py  resource.py  tenant.py  timezone.py  user.py
+  routes/
+    countries/
+    timezones/
+    tenants/
+      routes.py  schemas.py
+      memberships/
+      activities/
+      activity_resources/
+      locations/
+        routes.py  schemas.py
+        resources/
+        opening_slots/
+        bookings/
+```
+
+Every directory under `routes` has a `routes.py` and a `schemas.py`, because request and response schemas belong to an endpoint. This replaces the layout in the `fastendpoints` ADR and moves the existing generated files, so it gets its own PR before the booking code.
+
 ### `before_save`: connecting our own rules
 
 A generated `create` only checks the fields and saves the row. It cannot do steps 2 to 5. `before_save` names one Python function that runs just before saving:
@@ -88,10 +115,18 @@ create:
   access: [guest]
   rate_limit: { requests: 10, seconds: 3600 }
   fields: [activity, starts_at, people, name, email]
-  before_save: api.bookings:place
+  before_save: api.bookings:schedule
 ```
 
-`place` fills in `resource` and `ends_at`, or refuses the booking. With `before_save`, the generator no longer reports required fields that are missing from `fields`, because the function may fill them. If it forgets one, saving fails, so its tests must cover this.
+The generated code has already loaded the location from the path and the activity from the body, so it passes them along:
+
+```python
+async def schedule(
+    db: Database, booking: Booking, location: Location, activity: Activity
+) -> None: ...
+```
+
+`schedule` fills in `resource` and `ends_at`, or refuses the booking. The resource is not an input, because choosing it is the function's job. With `before_save`, the generator no longer reports required fields that are missing from `fields`, because the function may fill them. If it forgets one, saving fails, so its tests must cover this.
 
 | Alternative                  | Why not                                                                                                               |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -108,4 +143,4 @@ create:
 ## Testing
 
 - `fastendpoints`: each addition once, with `tests/sample.yaml`.
-- `services/api`: only the `place` function, including nights, weekends, clock changes and simultaneous bookings.
+- `services/api`: only the `schedule` function, including nights, weekends, clock changes and simultaneous bookings.
