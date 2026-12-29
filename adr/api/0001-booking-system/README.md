@@ -73,6 +73,17 @@ A guest sends the activity, start time, number of people, name and email to `POS
 
 - **References within a tenant.** A resource points to a location. This is already planned in the [`fastendpoints` ADR](../../fastendpoints/0001-yaml-defined-apis/README.md). The foreign key includes the tenant, so rows of different tenants can never be linked.
 - **`parent: location`** on a resource, which puts the location in the path. The generated code checks that the location belongs to the tenant (404), limits every query to it, and sets it on new rows. It cannot be sent in the body.
+- **`relations`** on a model, so an activity knows the resources where it can take place:
+
+  ```yaml
+  Activity:
+    fields: ...
+    relations:
+      resources: { model: Resource, through: ActivityResource }
+  ```
+
+  The resources load together with the activity, as `activity.resources`. Getting or listing activities returns them too. The relation is read-only; links are changed through `activity_resources`.
+
 - **A `time` type.** "Every Friday 18:00" has no date, so `datetime` does not fit.
 - **`rate_limit: { requests: 10, seconds: 3600 }`** on an operation. It counts per IP address and endpoint, and is required when guests can create, update or delete.
 - **`before_save`**, explained below.
@@ -126,7 +137,11 @@ async def schedule(
 ) -> None: ...
 ```
 
-`schedule` fills in `resource` and `ends_at`, or refuses the booking. The resource is not an input, because choosing it is the function's job. With `before_save`, the generator no longer reports required fields that are missing from `fields`, because the function may fill them. If it forgets one, saving fails, so its tests must cover this.
+`schedule` fills in `resource` and `ends_at`, or refuses the booking.
+
+The resources where the activity can take place come with it, as `activity.resources`. `schedule` keeps those at this location that fit the group, locks them and picks a free one.
+
+With `before_save`, the generator no longer reports required fields that are missing from `fields`, because the function may fill them. If it forgets one, saving fails, so its tests must cover this.
 
 | Alternative                  | Why not                                                                                                               |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
