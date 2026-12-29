@@ -56,9 +56,22 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 - `parent: location` on a resource puts that reference in the path:
   `/tenants/{tenant_id}/locations/{location_id}/bookings`. It limits every query and is set on new rows.
   The parent needs a resource of its own, and only one level is supported.
-- `relations: { resources: { model: Resource, through: ActivityResource } }` on a model loads the linked
-  rows with it, as `activity.resources`, and adds them to responses. Everyone who can read the activity
-  sees them. Read-only: change the links through a resource for `ActivityResource`.
+- `relations` on a model load related rows with it, and add them to its responses:
+
+  ```yaml
+  Location:
+    relations:
+      timezone: { model: Timezone } # Location refers to it: one row
+      opening_slots: { model: OpeningSlot } # it refers to Location: a list
+  Activity:
+    relations:
+      resources: { model: Resource, through: ActivityResource } # linked by another model: a list
+  ```
+
+  Code can use them directly, such as `location.timezone.name`. Everyone who can read the location sees
+  them, whatever the `access` of the related resource. They are read-only, and lists are not paged, so
+  only use them for short lists.
+
 - `rate_limit: { requests: 10, seconds: 3600 }` on an operation limits each IP address, per endpoint.
   Generating fails if guests can create, update or delete without one. Requests are counted in memory,
   so each process counts separately.

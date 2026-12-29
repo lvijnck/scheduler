@@ -96,7 +96,8 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("location_id", sa.Uuid(), nullable=False),
-        sa.Column("max_people", sa.BigInteger(), nullable=False),
+        sa.Column("max_capacity", sa.BigInteger(), nullable=False),
+        sa.Column("min_capacity", sa.BigInteger(), nullable=False),
         sa.Column("name", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
         sa.ForeignKeyConstraint(

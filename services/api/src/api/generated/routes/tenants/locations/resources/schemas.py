@@ -12,14 +12,16 @@ from fastendpoints import types
 class ResourceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    max_people: Annotated[types.Integer, Field(ge=1)]
+    max_capacity: Annotated[types.Integer, Field(ge=1)]
+    min_capacity: Annotated[types.Integer, Field(ge=1)] = 1
     name: Annotated[types.Text, Field(max_length=200, min_length=1)]
 
 
 class ResourceUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    max_people: Annotated[types.Integer, Field(ge=1)] = None
+    max_capacity: Annotated[types.Integer, Field(ge=1)] = None
+    min_capacity: Annotated[types.Integer, Field(ge=1)] = None
     name: Annotated[types.Text, Field(max_length=200, min_length=1)] = None
 
 
@@ -30,6 +32,7 @@ class ResourceRead(BaseModel):
     created_at: datetime
     last_updated_at: datetime
     location_id: UUID
-    max_people: int
+    max_capacity: int
+    min_capacity: int
     name: str
     tenant_id: UUID

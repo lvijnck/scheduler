@@ -54,14 +54,14 @@ the frontend can fill them from an address search service.
 Set up a location in this order, as owner or manager. Paths start with `/tenants/{tenant_id}`:
 
 1. `POST /locations/{location_id}/resources`: what can be booked, such as an escape room. For three
-   identical rooms, create three.
+   identical rooms, create three. `min_capacity` and `max_capacity` are the smallest and largest group.
 2. `POST /activities`: what people do there, and how long it takes.
 3. `POST /activity_resources`: in which resources the activity can take place.
 4. `POST /locations/{location_id}/opening_slots`: when the location is open, every week. Friday 18:00 to
    Saturday 02:00 is `opens_day: 5, closes_day: 6`. The same start and end means always open.
 
 Guests then book with `POST /locations/{location_id}/bookings`. The API picks the smallest free resource.
-The rules are in `src/api/bookings.py`. Changing slots, durations or `max_people` does not change
+Bookings can be made up to a year ahead. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
 bookings that already exist.
 
 Guests may try 10 bookings per hour from one IP address, counted per process. Behind a proxy, set

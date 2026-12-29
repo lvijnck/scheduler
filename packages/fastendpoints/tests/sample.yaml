@@ -36,7 +36,9 @@ models:
       zone: { type: timezone, optional: true }
       secret: { type: string, optional: true, hidden: true }
     relations:
+      country: { model: Country }
       tags: { model: Tag, through: ItemTag }
+      visits: { model: Visit }
   Tag:
     table: tags
     fields:

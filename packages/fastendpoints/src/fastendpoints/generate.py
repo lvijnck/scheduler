@@ -9,6 +9,7 @@ from fastendpoints.spec import (
     GUEST,
     FieldSpec,
     ModelSpec,
+    RelationSpec,
     ResourceSpec,
     Spec,
     column,
@@ -121,6 +122,14 @@ class Base(SQLModel, registry=registry(metadata=metadata)):
 """
 
 
+def _relation_type(spec: Spec, model: str, relation: RelationSpec, suffix: str = "") -> str:
+    """One row if the model itself refers to the other, else a list."""
+    refs = [] if relation.through else spec.refs_to(model, relation.model)
+    if not refs:
+        return f"list[{relation.model}{suffix}]"
+    return f"{relation.model}{suffix}{' | None' if refs[0].optional else ''}"
+
+
 def _model(spec: Spec, name: str) -> str:
     model = spec.models[name]
     tie = spec.tied_by(name)
@@ -156,10 +165,12 @@ def _model(spec: Spec, name: str) -> str:
             line += f" = {default}"
         lines.append(line)
     for relation_name, relation in sorted(model.relations.items()):
-        imports += [(f".{snake(m)}", m) for m in (relation.model, relation.through)]
+        others = [m for m in (relation.model, relation.through) if m]
+        imports += [(f".{snake(m)}", m) for m in others]
+        link = f"        link_model={relation.through},\n" if relation.through else ""
         lines.append(
-            f"    {relation_name}: list[{relation.model}] = Relationship(\n"
-            f"        link_model={relation.through},\n"
+            f"    {relation_name}: {_relation_type(spec, name, relation)} = Relationship(\n"
+            f"{link}"
             '        sa_relationship_kwargs={"viewonly": True, "lazy": "selectin"},\n    )'
         )
     groups = [[column(f, model.fields[f]) for f in group] for group in model.unique]
@@ -363,7 +374,8 @@ def _schemas(spec: Spec, name: str) -> str:
     for relation_name, relation in sorted(model.relations.items()):
         module = ".".join(_directory(spec, spec.published(relation.model)))
         imports.append((f"{root}{module}.schemas", f"{relation.model}Read"))
-        lines.append(f"{relation_name}: list[{relation.model}Read]")
+        shown = _relation_type(spec, resource.model, relation, "Read")
+        lines.append(f"{relation_name}: {shown}")
     extra = f"\n{_imports(imports)}" if imports else ""
     add("Read", "from_attributes=True", lines)
     return f"""{HEADER}

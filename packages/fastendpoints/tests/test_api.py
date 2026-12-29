@@ -283,6 +283,20 @@ def test_relations_are_returned(client, items, boss) -> None:
         assert [t["name"] for t in shown["tags"]] == ["red"]
 
 
+def test_direct_relations(client, visitor, items, boss) -> None:
+    item, _ = add_item(client, items)
+    shown = client.get(item, headers=boss).json()
+    assert shown["country"] is None and shown["visits"] == []
+
+    visit = visitor.post(f"{item}/visits", json={"starts": "10:00"}).json()
+    for _ in range(2):  # also when the reference changes
+        name = {"name": f"Country {uuid.uuid4()}"}
+        country = client.post("/countries", json=name, headers=boss).json()
+        changed = client.patch(item, json={"country_id": country["id"]}, headers=boss).json()
+        assert changed["country"] == client.get(item, headers=boss).json()["country"] == country
+    assert client.get(items, headers=boss).json()["items"][0]["visits"] == [visit]
+
+
 def test_before_save(client, visitor, items, boss) -> None:
     item, tag = add_item(client, items, "red", boss)
     visit = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})

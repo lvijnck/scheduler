@@ -16,6 +16,7 @@ class Resource(Base, table=True):
     )
 
     location_id: UUID = Field(index=True)
-    max_people: int = Field(sa_type=BigInteger)
+    max_capacity: int = Field(sa_type=BigInteger)
+    min_capacity: int = Field(default=1, sa_type=BigInteger)
     name: str
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")

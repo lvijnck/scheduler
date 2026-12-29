@@ -91,7 +91,7 @@ class FieldSpec(Strict):
 
 class RelationSpec(Strict):
     model: str
-    through: str
+    through: str | None = None
 
 
 class ModelSpec(Strict):
@@ -215,6 +215,10 @@ class Spec(Strict):
             return False
         return len({self.models[m].fields[field].ref for m, field in ties}) == 1
 
+    def refs_to(self, model: str, target: str) -> list[FieldSpec]:
+        """The fields of a model that refer to the target."""
+        return [f for f in self.models[model].fields.values() if f.ref == target]
+
     def published(self, model: str) -> str | None:
         """The name of the resource that publishes a model."""
         return next((n for n, r in self.resources.items() if r.model == model), None)
@@ -298,7 +302,7 @@ class _Checker:
         self.names()
         self.models()
         # Later checks look up models and fields, so they need those to be sound.
-        for check in (self.auth, self.scopes, self.references, self.resources):
+        for check in (self.relations, self.auth, self.scopes, self.references, self.resources):
             if self.problems:
                 break
             check()
@@ -348,21 +352,34 @@ class _Checker:
                 if not group or len(set(group)) != len(group):
                     self.add(*at, "unique", i, message="must list different fields")
                 self.known(group, model, *at, "unique", i)
+
+    def relations(self) -> None:
+        for name, model in self.spec.models.items():
+            columns = {*AUTOMATIC_FIELDS, *(column(n, f) for n, f in model.fields.items())}
             for relation_name, relation in model.relations.items():
-                loc = (*at, "relations", relation_name)
+                loc = ("models", name, "relations", relation_name)
                 if relation_name in columns or hasattr(SQLModel, relation_name):
                     self.add(*loc, message=f"'{relation_name}' is reserved or in use")
                 self.relation(name, relation, *loc)
 
     def relation(self, model: str, relation: RelationSpec, *at: Any) -> None:
-        for key in ("model", "through"):
+        for key in ("model", "through") if relation.through else ("model",):
             other = self.spec.models.get(getattr(relation, key))
             if other is None:
                 return self.add(*at, key, message=f"unknown model '{getattr(relation, key)}'")
             if other.relations:  # keeps the generated modules free of circular imports
                 self.add(*at, key, message="a model with relations of its own is not supported")
-        refs = [f.ref for f in self.spec.models[relation.through].fields.values()]
-        if relation.model == model or refs.count(model) != 1 or refs.count(relation.model) != 1:
+        refs_to = self.spec.refs_to
+        if relation.through is None:
+            refs = refs_to(model, relation.model) + refs_to(relation.model, model)
+            if relation.model == model or len(refs) != 1:
+                self.add(*at, message=(
+                    f"{model} and {relation.model} need exactly one reference between them, "
+                    "or a model to go 'through'"
+                ))  # fmt: skip
+        elif relation.model == model or any(
+            len(refs_to(relation.through, end)) != 1 for end in (model, relation.model)
+        ):
             self.add(*at, "through", message=(
                 f"{relation.through} needs exactly one reference to {model} "
                 f"and one to {relation.model}"

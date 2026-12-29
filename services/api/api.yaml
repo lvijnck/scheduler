@@ -52,6 +52,9 @@ models:
       timezone: { ref: Timezone }
       latitude: { type: float, optional: true, ge: -90, le: 90 }
       longitude: { type: float, optional: true, ge: -180, le: 180 }
+    relations:
+      timezone: { model: Timezone }
+      opening_slots: { model: OpeningSlot }
     unique:
       - [tenant, name]
 
@@ -62,7 +65,9 @@ models:
       tenant: { ref: Tenant }
       location: { ref: Location }
       name: { type: string, min_length: 1, max_length: 200 }
-      max_people: { type: integer, ge: 1 }
+      # The smallest and largest group
+      min_capacity: { type: integer, default: 1, ge: 1 }
+      max_capacity: { type: integer, ge: 1 }
     unique:
       - [location, name]
 
@@ -197,8 +202,10 @@ resources:
     scope: tenant
     parent: location
     operations:
-      create: { access: [owner, manager], fields: [name, max_people] }
-      update: { access: [owner, manager], fields: [name, max_people] }
+      create:
+        { access: [owner, manager], fields: [name, min_capacity, max_capacity] }
+      update:
+        { access: [owner, manager], fields: [name, min_capacity, max_capacity] }
       delete: { access: [owner, manager] }
       get: { access: [guest] }
       list: { access: [guest], sort: [name] }

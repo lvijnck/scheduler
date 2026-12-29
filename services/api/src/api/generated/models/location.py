@@ -2,9 +2,11 @@
 
 from uuid import UUID
 
-from sqlmodel import Field, UniqueConstraint
+from sqlmodel import Field, Relationship, UniqueConstraint
 
 from ..base import Base
+from .opening_slot import OpeningSlot
+from .timezone import Timezone
 
 
 class Location(Base, table=True):
@@ -23,3 +25,9 @@ class Location(Base, table=True):
     street: str
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     timezone_id: UUID = Field(foreign_key="timezones.id", index=True, ondelete="RESTRICT")
+    opening_slots: list[OpeningSlot] = Relationship(
+        sa_relationship_kwargs={"viewonly": True, "lazy": "selectin"},
+    )
+    timezone: Timezone = Relationship(
+        sa_relationship_kwargs={"viewonly": True, "lazy": "selectin"},
+    )

@@ -74,6 +74,9 @@ MISTAKES = [
     ("{ model: Tag, through: ItemTag }", "{ model: Label, through: ItemTag }", "'Label'"),
     ("{ model: Tag, through: ItemTag }", "{ model: Tag, through: Launch }",
      "Launch needs exactly one reference to Item and one to Tag"),
+    ("country: { model: Country }", "country: { model: Launch }",
+     "Item and Launch need exactly one reference between them"),
+    ("country: { model: Country }", "country: { model: Item }", "relations of its own"),
     ("      tags: { model", "      count: { model", "'count' is reserved or in use"),
     ("  tags:\n    model: Tag\n    scope: team\n    operations:\n"
      "      create: { access: [boss], fields: [name] }\n", "", "Tag needs a resource"),
