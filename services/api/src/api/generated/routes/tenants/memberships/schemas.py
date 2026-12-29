@@ -27,6 +27,7 @@ class MembershipRead(BaseModel):
     id: UUID
     created_at: datetime
     last_updated_at: datetime
+    deleted: bool
     role: Literal['manager', 'owner', 'staff']
     tenant_id: UUID
     user_id: UUID

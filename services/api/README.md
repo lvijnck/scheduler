@@ -40,6 +40,7 @@ uv run alembic upgrade head
 ```
 
 Alembic sees a rename as a removal plus an addition, which loses data. Correct those by hand.
+It also adds a new unique constraint on an existing table last. If a new foreign key needs it, move it up.
 
 ## Countries and timezones
 
@@ -47,6 +48,34 @@ A migration fills `countries` with the ISO 3166-1 list. Load the dropdown with
 `GET /countries` and send the chosen `id` as `country_id`.
 Timezones work the same, with `GET /timezones` and `timezone_id`; only those of EU countries are loaded. Postcode, city and street are text;
 the frontend can fill them from an address search service.
+
+## Bookings
+
+Set up a location in this order, as owner or manager. Paths start with `/tenants/{tenant_id}`:
+
+1. `POST /locations/{location_id}/resources`: what can be booked, such as an escape room. For three
+   identical rooms, create three. `min_capacity` and `max_capacity` are the smallest and largest group.
+2. `POST /activities`: what people do there, and how long it takes.
+3. `POST /activity_resources`: in which resources the activity can take place.
+4. `POST /locations/{location_id}/opening_slots`: when the location is open. Send the first period, as
+   `starts_at` and `ends_at`; it repeats every week from then on, unless you choose another `frequency`:
+   `once`, `daily`, `weekly`, `monthly` or `yearly`. For always open, use exactly one week.
+5. Optionally `POST /locations/{location_id}/closing_slots`: a period in which it is closed, such as a holiday.
+   It happens once, unless you choose another `frequency`. Closing always overrides opening.
+   Bookings already made for that period stay, so cancel those yourself.
+
+Guests then book with `POST /locations/{location_id}/bookings`. The API picks the smallest free resource.
+An activity and a resource with bookings cannot be unlinked: the database refuses it. Deleting an
+activity or resource only hides it, so it takes no new bookings and existing ones stay.
+Lists show what was deleted with `?deleted=true`. Bookings can be made up to
+`max_days_ahead` days ahead, a setting of the tenant that is 365 by default. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
+bookings that already exist.
+
+Staff see the bookings of a location at `/locations/{location_id}/bookings`. Owners also see those of all
+locations at `/bookings`, and can filter them with `?location_id=`.
+
+Guests may try 10 bookings per hour from one IP address, counted per process. Behind a proxy, set
+uvicorn's `FORWARDED_ALLOW_IPS` to the proxy's address. Otherwise all visitors share one limit.
 
 ## Test
 

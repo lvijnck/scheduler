@@ -2,14 +2,18 @@
 
 from uuid import UUID
 
-from sqlmodel import Field, UniqueConstraint
+from sqlmodel import Field, Relationship, UniqueConstraint, and_
 
 from ..base import Base
+from .closing_slot import ClosingSlot
+from .opening_slot import OpeningSlot
+from .timezone import Timezone
 
 
 class Location(Base, table=True):
     __tablename__ = "locations"
     __table_args__ = (
+        UniqueConstraint("tenant_id", "id"),
         UniqueConstraint("tenant_id", "name"),
     )
 
@@ -22,3 +26,27 @@ class Location(Base, table=True):
     street: str
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     timezone_id: UUID = Field(foreign_key="timezones.id", index=True, ondelete="RESTRICT")
+    closing_slots: list[ClosingSlot] = Relationship(
+        sa_relationship_kwargs={
+            "viewonly": True,
+            "lazy": "selectin",
+            "primaryjoin": lambda: and_(
+                ClosingSlot.location_id == Location.id, ClosingSlot.deleted.is_(False)
+            ),
+        },
+    )
+    opening_slots: list[OpeningSlot] = Relationship(
+        sa_relationship_kwargs={
+            "viewonly": True,
+            "lazy": "selectin",
+            "primaryjoin": lambda: and_(
+                OpeningSlot.location_id == Location.id, OpeningSlot.deleted.is_(False)
+            ),
+        },
+    )
+    timezone: Timezone = Relationship(
+        sa_relationship_kwargs={
+            "viewonly": True,
+            "lazy": "selectin",
+        },
+    )

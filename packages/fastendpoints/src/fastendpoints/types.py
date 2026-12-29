@@ -1,7 +1,7 @@
 """Field types shared by the YAML format and the generated schemas."""
 
 import zoneinfo
-from datetime import date, time
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
@@ -23,15 +23,8 @@ def _timezone(value: str) -> str:
     return value
 
 
-def _no_offset(value: time) -> time:
-    if value.tzinfo is not None:
-        raise ValueError("must not have a UTC offset")  # it has no meaning without a date
-    return value
-
-
 Text = Annotated[str, AfterValidator(_no_nul)]
 Timezone = Annotated[str, AfterValidator(_timezone)]
-Time = Annotated[time, AfterValidator(_no_offset)]
 Integer = Annotated[int, Field(ge=-(2**63), le=2**63 - 1)]
 Float = Annotated[float, Field(allow_inf_nan=False)]
 
@@ -43,6 +36,5 @@ PYTHON = {
     "boolean": bool,
     "date": date,
     "datetime": AwareDatetime,
-    "time": Time,
     "timezone": Timezone,
 }
