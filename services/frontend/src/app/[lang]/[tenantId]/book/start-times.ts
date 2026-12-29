@@ -30,6 +30,7 @@ export function startTimes(
   day: Date,
   durationMinutes: number,
   now: number,
+  maxDaysAhead: number,
 ): Date[] {
   const duration = durationMinutes * MINUTE;
   const midnight = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
@@ -49,8 +50,7 @@ export function startTimes(
     if (toClock(start, timezone) !== clock) continue;
 
     const end = start + duration;
-    // shortcut: a year, as guests cannot read the tenant's max_days_ahead. Use that once they can.
-    if (start <= now || start >= now + 365 * DAY) continue;
+    if (start <= now || start >= now + maxDaysAhead * DAY) continue;
     if (closing.some(([closes, opens]) => closes < end && opens > start))
       continue;
 

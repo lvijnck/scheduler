@@ -27,7 +27,24 @@ export interface TenantUpdate {
      * 
      */
     name?: string | undefined;
+    /**
+     * 
+     */
+    theme?: TenantUpdateThemeEnum | undefined;
 }
+
+
+/**
+ * @export
+ */
+export const TenantUpdateThemeEnum = {
+    Brown: 'brown',
+    Navy: 'navy',
+    Sand: 'sand',
+    White: 'white',
+} as const;
+export type TenantUpdateThemeEnum = typeof TenantUpdateThemeEnum[keyof typeof TenantUpdateThemeEnum];
+
 
 /**
  * Check if a given object implements the TenantUpdate interface.
@@ -48,6 +65,7 @@ export function TenantUpdateFromJSONTyped(json: any, ignoreDiscriminator: boolea
         
         'maxDaysAhead': json['max_days_ahead'] == null ? undefined : json['max_days_ahead'],
         'name': json['name'] == null ? undefined : json['name'],
+        'theme': json['theme'] == null ? undefined : json['theme'],
     };
 }
 
@@ -64,6 +82,7 @@ export function TenantUpdateToJSONTyped(value?: TenantUpdate | null, ignoreDiscr
         
         'max_days_ahead': value['maxDaysAhead'],
         'name': value['name'],
+        'theme': value['theme'],
     };
 }
 

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ResponseError, type ActivityRead } from "@/api/generated";
-import { activitiesApi, locationsApi } from "@/lib/api";
+import { activitiesApi, locationsApi, tenantsApi } from "@/lib/api";
 import { COLORS } from "@/lib/colors";
 import { getDictionary } from "@/lib/dictionary";
 import { BookingForm } from "./booking-form";
@@ -27,7 +27,7 @@ async function Booking({ params }: Pick<Props, "params">) {
   const { tenantId } = await params;
   const t = await getDictionary();
   const saved = (await cookies()).get("color")?.value;
-  const { locations, activities, now } = await load(tenantId);
+  const { tenant, locations, activities, now } = await load(tenantId);
   if (locations.length === 0)
     return (
       <main className="grid min-h-svh place-items-center p-8">
@@ -38,10 +38,12 @@ async function Booking({ params }: Pick<Props, "params">) {
     <BookingForm
       t={t}
       tenantId={tenantId}
+      business={tenant.name}
+      maxDaysAhead={tenant.maxDaysAhead}
       locations={locations}
       activities={activities}
       now={now}
-      savedColor={COLORS.find((color) => color === saved) ?? COLORS[0]}
+      savedColor={COLORS.find((color) => color === saved) ?? tenant.theme}
     />
   );
 }
@@ -49,7 +51,8 @@ async function Booking({ params }: Pick<Props, "params">) {
 /** What guests can choose from, with only the fields that the form needs. */
 async function load(tenantId: string) {
   // shortcut: the first 100 of each. Load more pages when a tenant gets that big.
-  const [locationPage, activityPage] = await Promise.all([
+  const [tenant, locationPage, activityPage] = await Promise.all([
+    tenantsApi.getTenant({ tenantId }),
     locationsApi.listLocations({ tenantId, size: 100 }),
     activitiesApi.listActivities({ tenantId, size: 100 }),
   ]).catch((error) => {
@@ -84,7 +87,7 @@ async function load(tenantId: string) {
       openingSlots: location.openingSlots.map(slot),
       closingSlots: location.closingSlots.map(slot),
     }));
-  return { locations, activities, now: Date.now() };
+  return { tenant, locations, activities, now: Date.now() };
 }
 
 /** In order. An activity without items is one item itself. */

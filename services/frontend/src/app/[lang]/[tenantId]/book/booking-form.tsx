@@ -32,12 +32,15 @@ type Activity = {
 type Props = {
   t: Dictionary;
   tenantId: string;
+  business: string;
+  maxDaysAhead: number;
   locations: Location[];
   activities: Activity[];
   now: number;
   savedColor: Color;
 };
 
+const width = "w-full lg:w-[calc(max(440px,36vw)-max(5vw,20px))]";
 const textButton =
   "h-auto min-h-11 gap-2 px-0 text-base font-medium underline decoration-transparent decoration-[1.5px] underline-offset-[7px] hover:bg-transparent hover:decoration-current";
 const field =
@@ -46,6 +49,8 @@ const field =
 export function BookingForm({
   t,
   tenantId,
+  business,
+  maxDaysAhead,
   locations,
   activities,
   now,
@@ -81,13 +86,13 @@ export function BookingForm({
   const size = sizes.indexOf(people);
 
   const timesOn = (day: Date) =>
-    startTimes(location, day, activity.durationMinutes, now);
+    startTimes(location, day, activity.durationMinutes, now, maxDaysAhead);
   const local = new TZDate(now, location.timezone);
   const later = (days: number) =>
     new Date(local.getFullYear(), local.getMonth(), local.getDate() + days);
   const today = later(0);
   let daysUntilOpen = 0;
-  while (daysUntilOpen < 365 && !timesOn(later(daysUntilOpen)).length)
+  while (daysUntilOpen < maxDaysAhead && !timesOn(later(daysUntilOpen)).length)
     daysUntilOpen++;
   const firstDay = later(daysUntilOpen);
   const times = chosenDay ? timesOn(chosenDay) : [];
@@ -186,10 +191,15 @@ export function BookingForm({
       data-color={color}
       className="flex min-h-svh flex-col items-center gap-3 bg-background p-3 text-foreground transition-colors duration-500 lg:justify-center"
     >
-      <main className="w-full lg:w-[calc(max(440px,36vw)-max(5vw,20px))]">
+      <header className={width}>
+        <p className="truncate text-xl leading-8 font-medium tracking-[-0.03em]">
+          {business}
+        </p>
+      </header>
+      <main className={width}>
         <div
           ref={panel}
-          className="flex flex-col rounded-lg bg-panel px-5 py-6 transition-colors duration-500 lg:max-h-[calc(100svh-124px)] lg:p-8"
+          className="flex flex-col rounded-lg bg-panel px-5 py-6 transition-colors duration-500 lg:max-h-[calc(100svh-168px)] lg:p-8"
         >
           {result.status === "booked" ? (
             <div className="grid gap-6" role="status">
@@ -297,9 +307,7 @@ export function BookingForm({
                       today={today}
                       defaultMonth={day ?? firstDay}
                       startMonth={today}
-                      endMonth={
-                        new Date(today.getFullYear() + 1, today.getMonth())
-                      }
+                      endMonth={later(maxDaysAhead)}
                       selected={day}
                       onSelect={(day) => show(() => setDay(day), timePicker)}
                       disabled={(d) => timesOn(d).length === 0}
@@ -489,7 +497,7 @@ export function BookingForm({
           )}
         </div>
       </main>
-      <footer className="flex items-center gap-4">
+      <footer className={cn(width, "flex items-center justify-end gap-4")}>
         <nav aria-label={t.language} className="flex gap-4">
           {LANGUAGES.map((language) => (
             <Link

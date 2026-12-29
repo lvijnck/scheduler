@@ -255,6 +255,20 @@ stages:
       headers: *staff
       json: { city: Kortrijk }
     response: { status_code: 403 }
+  - name: The owner chooses a theme and how far ahead guests can book
+    request:
+      method: PATCH
+      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      headers: *owner
+      json: { theme: navy, max_days_ahead: 90 }
+    response: { status_code: 200 }
+  - name: A guest sees the company with its theme
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+    response:
+      status_code: 200
+      json: { name: LASER3000, theme: navy, max_days_ahead: 90 }
   - name: A guest sees both locations unchanged
     request:
       method: GET
@@ -359,17 +373,17 @@ stages:
       status_code: 200
       json: { total: 3 }
 
-  - name: Another user cannot open the company
+  - name: Another user cannot see the bookings
     request:
       method: GET
-      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}/bookings"
       headers:
         $ext: { function: conftest:sign_in, extra_kwargs: { user: visitor } }
     response: { status_code: 404 }
-  - name: The platform admin can open the company
+  - name: The platform admin can see the bookings
     request:
       method: GET
-      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}/bookings"
       headers:
         $ext: { function: conftest:sign_in, extra_kwargs: { user: admin } }
     response: { status_code: 200 }
@@ -379,9 +393,9 @@ stages:
       url: "{tavern.env_vars.API_URL}/tenants/{company}/memberships/{staff_member}"
       headers: *owner
     response: { status_code: 204 }
-  - name: The former staff member cannot open the company
+  - name: The former staff member cannot see the bookings
     request:
       method: GET
-      url: "{tavern.env_vars.API_URL}/tenants/{company}"
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}/bookings"
       headers: *staff
     response: { status_code: 404 }

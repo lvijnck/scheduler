@@ -28,8 +28,9 @@ const times = (
   day: Date,
   duration: number,
   now = NOW,
+  maxDaysAhead = 365,
 ) =>
-  startTimes(location, day, duration, now).map((d) =>
+  startTimes(location, day, duration, now, maxDaysAhead).map((d) =>
     d.toLocaleTimeString("en-GB", {
       timeZone: location.timezone,
       timeStyle: "short",
@@ -79,4 +80,11 @@ test("the hour that is skipped in spring cannot be booked", () => {
   const day = times(hours([always]), new Date(2027, 2, 28), 30);
   assert.equal(day.length, 46);
   assert.ok(!day.includes("02:00") && day.includes("03:00"));
+});
+
+test("the tenant decides how far ahead guests can book", () => {
+  const open = hours([always]);
+  assert.equal(times(open, monday, 60, NOW, 4).length, 48);
+  // It is 01:00 there now, so the limit is Monday at 01:00.
+  assert.deepEqual(times(open, monday, 60, NOW, 3), ["00:00", "00:30"]);
 });

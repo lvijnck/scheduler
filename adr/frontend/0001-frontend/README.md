@@ -42,7 +42,7 @@ The tenant is in every path, after the language: `/[lang]/[tenantId]/book`. Page
 | Subdomain or own domain   | Needs DNS and certificates per tenant. Can be added later by rewriting it to the same paths |
 | Deployment per tenant     | More to run and update for every tenant                                                     |
 | Tenant in a cookie        | Links cannot be shared, and two tabs can mix up tenants                                     |
-| Readable name in the path | Nicer, but the API has no such name yet, and guests cannot read the tenant's name           |
+| Readable name in the path | Nicer, but the API has no such name yet: the name of a tenant is not unique                 |
 
 ## Languages
 

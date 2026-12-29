@@ -19,6 +19,8 @@ models:
       name: { type: string, min_length: 1, max_length: 200 }
       # How many days ahead bookings can be made.
       max_days_ahead: { type: integer, default: 365, ge: 1, le: 3650 }
+      # The colours of the booking page. The frontend has their values, in globals.css.
+      theme: { type: enum, values: [sand, white, brown, navy], default: sand }
 
   Membership:
     table: memberships
@@ -172,12 +174,12 @@ resources:
     operations:
       create:
         access: [user]
-        fields: [name, max_days_ahead]
+        fields: [name, max_days_ahead, theme]
         also_create:
           - model: Membership
             set: { user: $user, tenant: $created, role: owner }
-      update: { access: [owner], fields: [name, max_days_ahead] }
-      get: { access: [owner, manager, staff] }
+      update: { access: [owner], fields: [name, max_days_ahead, theme] }
+      get: { access: [guest] } # the booking page needs all of it
       list: { access: [user], sort: [name] }
 
   memberships:
