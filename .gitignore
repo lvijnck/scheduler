@@ -65,3 +65,6 @@ Thumbs.db
 !.vscode/launch.json
 !.vscode/tasks.json
 !.vscode/*.code-snippets
+
+# --- Tools ---
+.uzi/

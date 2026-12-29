@@ -1,0 +1,126 @@
+models:
+  User:
+    table: users
+    fields:
+      subject: { type: string, unique: true, hidden: true }
+      email: { type: string, optional: true }
+      is_admin: { type: boolean, default: false }
+  Team:
+    table: teams
+    fields:
+      name: { type: string }
+  TeamMember:
+    table: team_members
+    fields:
+      user: { ref: User }
+      team: { ref: Team, on_delete: cascade }
+      role: { type: enum, values: [boss, helper] }
+    unique: [[user, team]]
+  Country:
+    table: countries
+    fields:
+      name: { type: string, unique: true }
+  Item:
+    table: items
+    fields:
+      team: { ref: Team }
+      country: { ref: Country, optional: true }
+      title: { type: string, min_length: 2, max_length: 20 }
+      status: { type: enum, values: [open, done], default: open }
+      count: { type: integer, default: 1, ge: 0 }
+      price: { type: decimal, optional: true, ge: 0.5 }
+      ratio: { type: float, optional: true }
+      urgent: { type: boolean, default: false }
+      day: { type: date, optional: true }
+      due_at: { type: datetime, optional: true }
+      zone: { type: timezone, optional: true }
+      secret: { type: string, optional: true, hidden: true }
+  Launch:
+    table: launches
+    fields:
+      name: { type: string }
+  LaunchSlot:
+    table: launch_slots
+    fields:
+      launch: { ref: Launch }
+      code: { type: string, unique: true }
+
+auth:
+  user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
+
+scopes:
+  team:
+    model: Team
+    path: /teams/{team_id}
+    membership: { model: TeamMember, user: user, scope: team, role: role }
+
+resources:
+  teams:
+    model: Team
+    scope: team
+    operations:
+      create:
+        access: [user]
+        fields: [name]
+        also_create:
+          - model: TeamMember
+            set: { user: $user, team: $created, role: boss }
+      get: { access: [user] }
+      list: { access: [user] }
+      delete: { access: [boss] }
+  countries:
+    model: Country
+    scope: none
+    operations:
+      create: { access: [user], fields: [name] }
+      list:
+        { access: [guest], sort: [name], paging: { size: 200, max_size: 250 } }
+      update: { access: [admin], fields: [name] }
+      delete: { access: [user] }
+  members:
+    model: TeamMember
+    scope: team
+    operations:
+      create: { access: [boss], fields: [user, role] }
+      list: { access: [boss, helper] }
+      delete: { access: [boss] }
+  items:
+    model: Item
+    scope: team
+    operations:
+      create:
+        access: [guest]
+        fields:
+          [
+            title,
+            status,
+            count,
+            price,
+            ratio,
+            urgent,
+            day,
+            due_at,
+            zone,
+            secret,
+            country,
+          ]
+      update: { access: [boss], fields: [title, count, price, secret, country] }
+      get: { access: [boss, helper] }
+      list:
+        {
+          access: [boss],
+          filters: [status, country, urgent],
+          sort: [count, created_at],
+        }
+      delete: { access: [boss] }
+  launches:
+    model: Launch
+    scope: none
+    operations:
+      create:
+        access: [user]
+        fields: [name]
+        also_create:
+          - model: LaunchSlot
+            set: { launch: $created, code: only-one }
+      list: { access: [guest] }

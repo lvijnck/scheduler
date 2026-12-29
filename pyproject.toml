@@ -1,0 +1,35 @@
+# Virtual uv workspace root for the scheduler.
+# Each directory under packages/ and services/ is a workspace member with its own pyproject.toml.
+
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "pytest>=8",
+    "ruff>=0.6",
+    "testcontainers>=4.9",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# Generated code must stay byte-identical; force-exclude makes pre-commit respect this too.
+extend-exclude = ["generated"]
+force-exclude = true
+
+[tool.ruff.format]
+exclude = ["*.md"] # prettier formats these
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+# Add each service's import package here when it joins the workspace.
+known-first-party = ["api", "fastendpoints"]
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "services"]
+# importlib mode lets services reuse test file names (e.g. tests/test_health.py).
+addopts = ["--import-mode=importlib"]

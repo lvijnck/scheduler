@@ -1,0 +1,23 @@
+# Hot reload, on top of docker-compose.yml. Start it from the repository root with:
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build
+# The containers use your working copy, so saved changes restart the API within seconds.
+# Changed dependencies need a rebuild: stop and run it again.
+
+services:
+  migrate:
+    volumes: &source
+      - ../packages:/app/packages:ro
+      - ../services:/app/services:ro
+
+  api:
+    command:
+      - uvicorn
+      - api.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=/app/services/api/src
+      - --reload-dir=/app/packages/fastendpoints/src
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes: *source

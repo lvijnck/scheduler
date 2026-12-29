@@ -1,8 +1,97 @@
 # scheduler
 
-Scheduler project repository. This repo currently holds only shared tooling configuration (pre-commit hooks and ignore rules).
+Python services and packages for the scheduler, managed as a [uv](https://docs.astral.sh/uv/) workspace.
 
-## Setup
+## Layout
+
+```
+pyproject.toml     # workspace root: members, shared dev tools (pytest, httpx2, ruff)
+uv.lock            # single lockfile for the whole workspace
+conftest.py        # test fixtures shared by all members
+adr/               # decisions, one directory per topic
+packages/
+  fastendpoints/   # generates a FastAPI API from YAML (see packages/fastendpoints/README.md)
+deploy/            # Docker Compose files and the local Keycloak setup
+Makefile           # all common commands
+services/
+  api/             # FastAPI service (see services/api/README.md)
+```
+
+## Getting started
+
+You need Docker, and for development also uv and Python 3.12 or newer. Run `make` to see every
+command.
+
+```sh
+make up       # start everything in the background
+make down     # stop, and keep the database
+```
+
+| What                                 | Where                                        |
+| ------------------------------------ | -------------------------------------------- |
+| API documentation                    | http://localhost:8000/docs                   |
+| Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
+| Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
+
+The ports are fixed in `deploy/docker-compose.yml`. To use another database password, set `DB_PASSWORD`
+(letters and digits) before the first `make up`. Postgres only reads it when it creates the database.
+
+For hot reload, add the development file. Saved code changes then restart the API:
+
+```sh
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build
+```
+
+### Try the API
+
+Keycloak has five test users: `owner`, `manager`, `staff`, `visitor` and `admin`, all `@example.com` with
+password `password`. The names are only a suggestion: except for `admin`, a user has no role until
+they create a tenant or an owner adds them to one.
+
+```sh
+TOKEN=$(make token)               # or: make token as=staff
+curl localhost:8000/me -H "Authorization: Bearer $TOKEN"
+curl localhost:8000/tenants -H "Authorization: Bearer $TOKEN" --json '{"name": "My gym"}'
+```
+
+Platform admins can do everything in every tenant. Locally, `admin` is one from the start: use
+`make token as=admin`. The flag can only be set in the database. In production, let the first admin
+sign in and call `/me`, then use the `id` it returns:
+
+```sql
+UPDATE users SET is_admin = true WHERE id = '<id from /me>';
+```
+
+To use the token in `/docs`, choose **Authorize** and paste it. Tokens expire after a few minutes.
+
+### Change the API
+
+With the scheduler running:
+
+```sh
+# 1. edit services/api/api.yaml
+make generate
+# 2. only if a model changed:
+make migration m="add phone"      # review the new file
+make migrate
+# 3. only without hot reload:
+make up
+```
+
+Run `make lint` and `make test` before you push.
+
+This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` to the real
+provider.
+
+## Adding a service
+
+1. Create `services/<name>/` with its own `pyproject.toml` (`[project] name = "<name>"`)
+   and code under `services/<name>/src/<name>/`.
+2. Add the service's import package to `known-first-party` under `[tool.ruff.lint.isort]`
+   in the root `pyproject.toml`.
+3. Run `uv lock` from the repository root. The `services/*` glob picks the new member up.
+
+## Pre-commit hooks
 
 Install [pre-commit](https://pre-commit.com) once:
 
@@ -14,14 +103,14 @@ pre-commit run --all-files
 
 Run `pre-commit autoupdate` to bump the pinned hook versions.
 
-## What the hooks cover
+### What the hooks cover
 
 - **General hygiene** (`pre-commit-hooks`): whitespace, line endings, YAML/JSON/TOML validity, merge conflicts, case conflicts, large files (over 1000 KB, lockfiles exempt), private keys, executables without shebangs, leftover debugger statements.
 - **Python** (`ruff`): `ruff-check --fix` then `ruff-format`.
 - **Docker** (`hadolint`): Dockerfile linting via a prebuilt hadolint binary, so no Docker daemon is needed.
 - **Web** (`prettier`): JS/TS/CSS/JSON/Markdown/YAML formatting. Lockfiles are excluded.
 
-## Caveats
+### Caveats
 
 - Hooks only run locally after `pre-commit install`. Nothing enforces them without CI.
 - The prettier hook pins its own prettier version. Match it to the app's prettier and plugins once an app exists.

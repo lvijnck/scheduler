@@ -1,0 +1,55 @@
+# api
+
+FastAPI service for the scheduler. It is a member of the repository's uv workspace.
+
+`api.yaml` defines the models, access rules and endpoints. The code in `src/api/generated` comes
+from it, so do not edit that by hand.
+
+## Run
+
+The easiest way is `make up` in the repository root, which starts everything the service needs.
+To run it yourself, it needs Postgres and an OpenID Connect provider:
+
+| Variable             | Example                                                                           |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `DATABASE_URL`       | `postgresql+asyncpg://user:password@localhost:5432/scheduler`                     |
+| `OIDC_ISSUER`        | The provider's issuer URL, exactly as the provider reports it                     |
+| `OIDC_AUDIENCE`      | The audience the provider puts in access tokens for this API                      |
+| `OIDC_DISCOVERY_URL` | Optional. Only if the API reaches the provider at another address than the issuer |
+
+From the repository root:
+
+```sh
+uv sync --all-packages
+uv run --directory services/api alembic upgrade head
+uv run uvicorn api.main:app --reload          # serves on http://127.0.0.1:8000
+```
+
+All endpoints are listed at `/docs`.
+
+## Change the API
+
+Run these in `services/api`:
+
+```sh
+# 1. edit api.yaml
+uv run fastendpoints generate
+# 2. only if a model changed:
+uv run alembic revision --autogenerate -m "describe the change"   # review the file
+uv run alembic upgrade head
+```
+
+Alembic sees a rename as a removal plus an addition, which loses data. Correct those by hand.
+
+## Countries and timezones
+
+A migration fills `countries` with the ISO 3166-1 list. Load the dropdown with
+`GET /countries` and send the chosen `id` as `country_id`.
+Timezones work the same, with `GET /timezones` and `timezone_id`; only those of EU countries are loaded. Postcode, city and street are text;
+the frontend can fill them from an address search service.
+
+## Test
+
+```sh
+uv run pytest services/api
+```
