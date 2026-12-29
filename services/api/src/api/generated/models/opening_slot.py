@@ -11,7 +11,7 @@ from ..base import Base
 class OpeningSlot(Base, table=True):
     __tablename__ = "opening_slots"
     __table_args__ = (
-        ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
     )
 
     closes_at: time

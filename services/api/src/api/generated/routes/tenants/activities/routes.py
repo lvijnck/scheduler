@@ -10,6 +10,8 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, flush, one_or_404, ordered, save
 
+import api.bookings
+
 from ....models.activity import Activity
 from ....scopes import TenantScope, tenant_scope
 from .schemas import ActivityCreate, ActivityRead, ActivityUpdate
@@ -40,7 +42,7 @@ async def list_activities(
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
 ) -> Page[ActivityRead]:
-    query = select(Activity).where(Activity.tenant_id == scope.tenant.id)
+    query = select(Activity).where(Activity.tenant_id == scope.tenant.id).where(Activity.deleted.is_(False))
     return await apaginate(db, ordered(query, Activity, sort), params)
 
 
@@ -50,7 +52,7 @@ async def get_activity(
     scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
     db: Database,
 ) -> Activity:
-    query = select(Activity).where(Activity.id == activity_id, Activity.tenant_id == scope.tenant.id)
+    query = select(Activity).where(Activity.id == activity_id, Activity.tenant_id == scope.tenant.id, Activity.deleted.is_(False))
     row = await one_or_404(db, query)
     return row
 
@@ -62,7 +64,7 @@ async def update_activity(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> Activity:
-    query = select(Activity).where(Activity.id == activity_id, Activity.tenant_id == scope.tenant.id).with_for_update()
+    query = select(Activity).where(Activity.id == activity_id, Activity.tenant_id == scope.tenant.id, Activity.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)
@@ -77,8 +79,9 @@ async def delete_activity(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> None:
-    query = select(Activity).where(Activity.id == activity_id, Activity.tenant_id == scope.tenant.id).with_for_update()
+    query = select(Activity).where(Activity.id == activity_id, Activity.tenant_id == scope.tenant.id, Activity.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
-    await db.delete(row)
+    await api.bookings.refuse_if_booked(db, row)
+    row.deleted = True
     await flush(db)
     await db.commit()

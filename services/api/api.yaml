@@ -55,6 +55,7 @@ models:
     relations:
       timezone: { model: Timezone }
       opening_slots: { model: OpeningSlot }
+      closing_days: { model: ClosingDay }
     unique:
       - [tenant, name]
 
@@ -87,8 +88,8 @@ models:
     table: activity_resources
     fields:
       tenant: { ref: Tenant }
-      activity: { ref: Activity, on_delete: cascade }
-      resource: { ref: Resource, on_delete: cascade }
+      activity: { ref: Activity, on_delete: restrict }
+      resource: { ref: Resource, on_delete: restrict }
     unique:
       - [activity, resource]
 
@@ -98,24 +99,38 @@ models:
     table: opening_slots
     fields:
       tenant: { ref: Tenant }
-      location: { ref: Location, on_delete: cascade }
+      location: { ref: Location, on_delete: restrict }
       opens_day: { type: integer, ge: 1, le: 7 }
       opens_at: { type: time }
       closes_day: { type: integer, ge: 1, le: 7 }
       closes_at: { type: time }
 
+  # A date on which the location is closed all day, whatever its opening slots say.
+  ClosingDay:
+    table: closing_days
+    fields:
+      tenant: { ref: Tenant }
+      location: { ref: Location, on_delete: restrict }
+      day: { type: date }
+    unique:
+      - [location, day]
+
   Booking:
     table: bookings
     fields:
       tenant: { ref: Tenant }
-      location: { ref: Location }
-      activity: { ref: Activity }
-      resource: { ref: Resource }
+      # Bookings are never deleted or emptied because something else is deleted.
+      location: { ref: Location, on_delete: restrict }
+      activity: { ref: Activity, on_delete: restrict }
+      resource: { ref: Resource, on_delete: restrict }
       starts_at: { type: datetime }
       ends_at: { type: datetime }
       people: { type: integer, ge: 1 }
       name: { type: string, min_length: 1, max_length: 200 }
       email: { type: string, max_length: 320, pattern: '^[^@\s]+@[^@\s]+$' }
+      phone: { type: string, optional: true, min_length: 1, max_length: 50 }
+    index:
+      - [location, ends_at] # to find overlapping bookings without reading past ones
 
 auth:
   user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
@@ -206,7 +221,10 @@ resources:
         { access: [owner, manager], fields: [name, min_capacity, max_capacity] }
       update:
         { access: [owner, manager], fields: [name, min_capacity, max_capacity] }
-      delete: { access: [owner, manager] }
+      delete:
+        access: [owner, manager]
+        soft: true # bookings keep referring to it
+        before_delete: api.bookings:refuse_if_booked
       get: { access: [guest] }
       list: { access: [guest], sort: [name] }
 
@@ -216,7 +234,10 @@ resources:
     operations:
       create: { access: [owner, manager], fields: [name, duration_minutes] }
       update: { access: [owner, manager], fields: [name, duration_minutes] }
-      delete: { access: [owner, manager] }
+      delete:
+        access: [owner, manager]
+        soft: true # bookings keep referring to it
+        before_delete: api.bookings:refuse_if_booked
       get: { access: [guest] }
       list: { access: [guest], sort: [name] }
 
@@ -225,7 +246,9 @@ resources:
     scope: tenant
     operations:
       create: { access: [owner, manager], fields: [activity, resource] }
-      delete: { access: [owner, manager] }
+      delete:
+        access: [owner, manager]
+        before_delete: api.bookings:refuse_if_booked
       list: { access: [guest], filters: [activity, resource] }
 
   opening_slots:
@@ -242,6 +265,15 @@ resources:
       delete: { access: [owner, manager] }
       list: { access: [guest], sort: [opens_day] }
 
+  closing_days:
+    model: ClosingDay
+    scope: tenant
+    parent: location
+    operations:
+      create: { access: [owner, manager], fields: [day] }
+      delete: { access: [owner, manager] }
+      list: { access: [guest], sort: [day] }
+
   # No update: cancel (delete) and book again, so the rules in api/bookings.py always apply.
   bookings:
     model: Booking
@@ -251,7 +283,7 @@ resources:
       create:
         access: [guest]
         rate_limit: { requests: 10, seconds: 3600 }
-        fields: [activity, starts_at, people, name, email]
+        fields: [activity, starts_at, people, name, email, phone]
         before_save: api.bookings:schedule # fills resource and ends_at
       delete: { access: [owner, manager, staff] }
       get: { access: [owner, manager, staff] }

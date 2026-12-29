@@ -26,7 +26,13 @@ from fastendpoints.spec import load
 HOOKS = """
 from fastapi import HTTPException
 
+from sample_api.models.tag import Tag
 from sample_api.models.visit import Visit
+
+
+async def keep_locked(db, tag: Tag) -> None:
+    if tag.name == "locked":
+        raise HTTPException(409, "Locked")
 
 
 async def summarise(db, visit: Visit, item, tag) -> None:
@@ -295,6 +301,47 @@ def test_direct_relations(client, visitor, items, boss) -> None:
         changed = client.patch(item, json={"country_id": country["id"]}, headers=boss).json()
         assert changed["country"] == client.get(item, headers=boss).json()["country"] == country
     assert client.get(items, headers=boss).json()["items"][0]["visits"] == [visit]
+
+
+def test_soft_delete(client, visitor, items, boss) -> None:
+    item, tag = add_item(client, items, "red", boss)
+    tags, links = (items.replace("/items", f"/{name}") for name in ("tags", "item_tags"))
+    body = {"item_id": item.split("/")[-1], "tag_id": tag}
+    assert client.post(links, json=body, headers=boss).status_code == 201
+    visit = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag}).json()
+    assert client.post(tags, json={"name": "red"}, headers=boss).status_code == 409
+
+    assert client.delete(f"{tags}/{tag}", headers=boss).status_code == 204
+    for method in ("GET", "PATCH", "DELETE"):
+        response = client.request(method, f"{tags}/{tag}", json={"name": "x"}, headers=boss)
+        assert response.status_code == 404
+    assert client.get(tags, headers=boss).json()["total"] == 0
+    assert client.get(item, headers=boss).json()["tags"] == []
+    refused = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})
+    assert refused.status_code == 422
+    # What referred to it still does, and its name can be used again.
+    assert client.get(f"{item}/visits", headers=boss).json()["items"] == [visit]
+    assert client.post(tags, json={"name": "red"}, headers=boss).status_code == 201
+
+
+def test_soft_deleted_rows_leave_relations_and_paths(client, visitor, items, boss) -> None:
+    item, _ = add_item(client, items)
+    first, second = (
+        visitor.post(f"{item}/visits", json={"starts": "10:00"}).json()["id"] for _ in range(2)
+    )
+    assert client.delete(f"{item}/visits/{first}", headers=boss).status_code == 204
+    assert [v["id"] for v in client.get(item, headers=boss).json()["visits"]] == [second]
+    assert client.delete(item, headers=boss).status_code == 204
+    for url in (f"{item}/visits", f"{item}/visits/{second}"):
+        assert client.get(url, headers=boss).status_code == 404
+
+
+def test_before_delete_can_refuse(client, items, boss) -> None:
+    _, tag = add_item(client, items, "locked", boss)
+    url = f"{items.replace('/items', '/tags')}/{tag}"
+    response = client.delete(url, headers=boss)
+    assert response.status_code == 409 and response.json()["detail"] == "Locked"
+    assert client.get(url, headers=boss).status_code == 200
 
 
 def test_before_save(client, visitor, items, boss) -> None:

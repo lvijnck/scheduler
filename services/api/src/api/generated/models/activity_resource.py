@@ -10,8 +10,8 @@ from ..base import Base
 class ActivityResource(Base, table=True):
     __tablename__ = "activity_resources"
     __table_args__ = (
-        ForeignKeyConstraint(["tenant_id", "activity_id"], ["activities.tenant_id", "activities.id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(["tenant_id", "resource_id"], ["resources.tenant_id", "resources.id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["tenant_id", "activity_id"], ["activities.tenant_id", "activities.id"], ondelete="RESTRICT"),
+        ForeignKeyConstraint(["tenant_id", "resource_id"], ["resources.tenant_id", "resources.id"], ondelete="RESTRICT"),
         UniqueConstraint("activity_id", "resource_id"),
     )
 

@@ -80,6 +80,13 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   name: `schedule(db, booking, location, activity)`. It may fill fields or raise an `HTTPException`. The
   generator no longer reports required fields missing from `fields`; if your function forgets one, the
   request fails with a 500.
+- `before_delete: my_service.bookings:refuse_if_booked` on a `delete` works the same, with the session and
+  the row: `refuse_if_booked(db, row)`.
+- Every model has a `deleted` column. Generated endpoints leave out rows where it is set: they give a 404,
+  cannot be referred to, and are not in lists. A row's own reference still shows a deleted row.
+- `soft: true` on a `delete` sets that column instead of removing the row. Rows that refer to it keep doing
+  so, and its unique values can be used again. Handwritten queries must filter on `deleted` themselves.
+- `index: [[location, ends_at]]` on a model adds a database index. References already have one.
 - A `time` is a time of day, without a date or UTC offset.
 - `user` inside a scope does not require membership. Use roles for that.
 

@@ -44,6 +44,7 @@ models:
     fields:
       team: { ref: Team }
       name: { type: string }
+    unique: [[team, name]]
   ItemTag:
     table: item_tags
     fields:
@@ -59,6 +60,7 @@ models:
       tag: { ref: Tag, optional: true }
       starts: { type: time }
       summary: { type: string } # filled by before_save
+    index: [[item, starts]]
   Launch:
     table: launches
     fields:
@@ -107,7 +109,7 @@ resources:
     operations:
       create: { access: [boss], fields: [user, role] }
       list: { access: [boss, helper] }
-      delete: { access: [boss] }
+      delete: { access: [boss], soft: true }
   items:
     model: Item
     scope: team
@@ -137,12 +139,17 @@ resources:
           filters: [status, country, urgent],
           sort: [count, created_at],
         }
-      delete: { access: [boss] }
+      delete: { access: [boss], soft: true }
   tags:
     model: Tag
     scope: team
     operations:
       create: { access: [boss], fields: [name] }
+      update: { access: [boss], fields: [name] }
+      get: { access: [boss] }
+      list: { access: [boss] }
+      delete:
+        { access: [boss], soft: true, before_delete: sample_hooks:keep_locked }
   item_tags:
     model: ItemTag
     scope: team
@@ -161,7 +168,7 @@ resources:
       update: { access: [boss], fields: [tag, starts] }
       get: { access: [boss] }
       list: { access: [boss], filters: [tag] }
-      delete: { access: [boss] }
+      delete: { access: [boss], soft: true }
   launches:
     model: Launch
     scope: none

@@ -47,7 +47,7 @@ async def list_locations(
     country_id: UUID | None = None,
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
 ) -> Page[LocationRead]:
-    query = select(Location).where(Location.tenant_id == scope.tenant.id)
+    query = select(Location).where(Location.tenant_id == scope.tenant.id).where(Location.deleted.is_(False))
     if city is not None:
         query = query.where(Location.city == city)
     if country_id is not None:
@@ -61,7 +61,7 @@ async def get_location(
     scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
     db: Database,
 ) -> Location:
-    query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id)
+    query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False))
     row = await one_or_404(db, query)
     return row
 
@@ -73,7 +73,7 @@ async def update_location(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> Location:
-    query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id).with_for_update()
+    query = select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     if "country_id" in body.model_fields_set:
         await require_ref(db, Country, body.country_id, "country_id")

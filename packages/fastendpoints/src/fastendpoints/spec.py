@@ -13,7 +13,8 @@ from sqlmodel import SQLModel
 
 from fastendpoints import types
 
-AUTOMATIC_FIELDS = ("id", "created_at", "last_updated_at")
+AUTOMATIC_FIELDS = ("id", "created_at", "last_updated_at", "deleted")
+SORTABLE_FIELDS = ("id", "created_at", "last_updated_at")
 RULES = ("min_length", "max_length", "pattern", "ge", "le")
 RULES_BY_TYPE = {
     "string": {"min_length", "max_length", "pattern"},
@@ -25,8 +26,8 @@ DEFAULT_TYPES = {"string", "integer", "float", "decimal", "boolean", "timezone",
 # Names the generated modules import or define themselves.
 RESERVED_MODELS = set(
     "APIRouter Annotated Base BigInteger BaseModel Claims ConfigDict CurrentAdmin CurrentUser "
-    "Database Decimal Depends Field ForeignKeyConstraint ListParams Literal "
-    "None True False Page Params Relationship UUID UniqueConstraint Scopes Auth".split()
+    "Database Decimal Depends Field ForeignKeyConstraint Index ListParams "
+    "Literal None True False Page Params Relationship UUID UniqueConstraint Scopes Auth".split()
 )
 # Roles that always exist: everyone, anyone signed in, and platform admins.
 GUEST, USER, ADMIN = "guest", "user", "admin"
@@ -98,6 +99,7 @@ class ModelSpec(Strict):
     table: str
     fields: dict[str, FieldSpec]
     relations: dict[str, RelationSpec] = {}
+    index: list[list[str]] = []
     unique: list[list[str]] = []
 
 
@@ -138,6 +140,10 @@ class RateLimit(Strict):
     seconds: int = Field(ge=1)
 
 
+# A function of the service, such as api.bookings:schedule
+Hook = Annotated[str, Field(pattern=r"^[a-z_]\w*(\.[a-z_]\w*)*:[a-z_]\w*$")]
+
+
 class Operation(Strict):
     access: list[str]
     rate_limit: RateLimit | None = None
@@ -146,7 +152,7 @@ class Operation(Strict):
 class Create(Operation):
     fields: list[str]
     also_create: list[AlsoCreate] = []
-    before_save: str | None = Field(default=None, pattern=r"^[a-z_]\w*(\.[a-z_]\w*)*:[a-z_]\w*$")
+    before_save: Hook | None = None
 
 
 class Update(Operation):
@@ -169,7 +175,8 @@ class List(Operation):
 
 
 class Delete(Operation):
-    pass
+    soft: bool = False
+    before_delete: Hook | None = None
 
 
 class Operations(Strict):
@@ -218,6 +225,12 @@ class Spec(Strict):
     def refs_to(self, model: str, target: str) -> list[FieldSpec]:
         """The fields of a model that refer to the target."""
         return [f for f in self.models[model].fields.values() if f.ref == target]
+
+    def soft_deletes(self, model: str) -> bool:
+        """Whether deleting a row of this model only marks it as deleted."""
+        name = self.published(model)
+        delete = self.resources[name].operations.delete if name else None
+        return delete is not None and delete.soft
 
     def published(self, model: str) -> str | None:
         """The name of the resource that publishes a model."""
@@ -302,7 +315,13 @@ class _Checker:
         self.names()
         self.models()
         # Later checks look up models and fields, so they need those to be sound.
-        for check in (self.relations, self.auth, self.scopes, self.references, self.resources):
+        for check in (
+            self.relations,
+            self.auth,
+            self.scopes,
+            self.references,
+            self.resources,
+        ):
             if self.problems:
                 break
             check()
@@ -348,10 +367,11 @@ class _Checker:
                     self.add(*at, "fields", field_name, message=f"'{col}' is reserved or in use")
                 columns.add(col)
                 self.field(field, *at, "fields", field_name)
-            for i, group in enumerate(model.unique):
-                if not group or len(set(group)) != len(group):
-                    self.add(*at, "unique", i, message="must list different fields")
-                self.known(group, model, *at, "unique", i)
+            for key in ("unique", "index"):
+                for i, group in enumerate(getattr(model, key)):
+                    if not group or len(set(group)) != len(group):
+                        self.add(*at, key, i, message="must list different fields")
+                    self.known(group, model, *at, key, i)
 
     def relations(self) -> None:
         for name, model in self.spec.models.items():
@@ -568,6 +588,8 @@ class _Checker:
         if name == "list" and op.paging.size > op.paging.max_size:
             self.add(*at, "paging", message="'size' is larger than 'max_size'")
 
+        if name == "delete" and op.soft and spec.auth and resource.model == spec.auth.user.model:
+            self.add(*at, "soft", message="not possible for users; they could still sign in")
         if GUEST in op.access and name not in ("get", "list") and op.rate_limit is None:
             self.add(*at, message=(
                 "needs a 'rate_limit' because guests may use it, such as "
@@ -580,7 +602,7 @@ class _Checker:
             if len(set(names)) != len(names):
                 self.add(*at, key, message="must be different")
             for field_name in names:
-                if key == "sort" and field_name in AUTOMATIC_FIELDS:
+                if key == "sort" and field_name in SORTABLE_FIELDS:
                     continue
                 field = model.fields.get(field_name)
                 if field is None:

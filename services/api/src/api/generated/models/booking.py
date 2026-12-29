@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlmodel import BigInteger, Field, ForeignKeyConstraint
+from sqlmodel import BigInteger, Field, ForeignKeyConstraint, Index
 
 from ..base import Base
 
@@ -14,6 +14,7 @@ class Booking(Base, table=True):
         ForeignKeyConstraint(["tenant_id", "activity_id"], ["activities.tenant_id", "activities.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "resource_id"], ["resources.tenant_id", "resources.id"], ondelete="RESTRICT"),
+        Index(None, "location_id", "ends_at"),
     )
 
     activity_id: UUID = Field(index=True)
@@ -22,6 +23,7 @@ class Booking(Base, table=True):
     location_id: UUID = Field(index=True)
     name: str
     people: int = Field(sa_type=BigInteger)
+    phone: str | None = None
     resource_id: UUID = Field(index=True)
     starts_at: datetime
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")

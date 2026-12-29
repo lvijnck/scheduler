@@ -23,15 +23,20 @@ Guests can book an activity at a location. The API checks the opening slots and 
 
 ## Models
 
-All belong to a tenant. Everyone can read the first four; owners and managers can change them.
+All belong to a tenant. Everyone can read all but the bookings; owners and managers can change them.
 
-| Model              | Fields                                                                |
-| ------------------ | --------------------------------------------------------------------- |
-| `Resource`         | location, name, min_capacity, max_capacity                            |
-| `Activity`         | name, duration_minutes                                                |
-| `ActivityResource` | activity, resource: where an activity may take place                  |
-| `OpeningSlot`      | location, opens_day, opens_at, closes_day, closes_at                  |
-| `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email |
+| Model              | Fields                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `Resource`         | location, name, min_capacity, max_capacity                                              |
+| `Activity`         | name, duration_minutes                                                                  |
+| `ActivityResource` | activity, resource: where an activity may take place                                    |
+| `OpeningSlot`      | location, opens_day, opens_at, closes_day, closes_at                                    |
+| `ClosingDay`       | location, day                                                                           |
+| `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email, phone (optional) |
+
+A `ClosingDay` closes a location for a whole date, whatever its opening slots say: no booking may touch that date. Bookings that already exist stay.
+
+**Deleting** never touches bookings. Activities, resources and the links between them cannot be deleted while there are upcoming bookings (409). Otherwise activities and resources are only marked as deleted, so past bookings keep referring to them.
 
 Guests create bookings. Owners, managers and staff can read and cancel them. A booking cannot be changed: cancel it and book again.
 
@@ -43,6 +48,7 @@ Resources, opening slots and bookings belong to a location, so the location is i
 | `/tenants/{tenant_id}/activity_resources`                    | Which activity may use which resource |
 | `/tenants/{tenant_id}/locations/{location_id}/resources`     | Resources                             |
 | `/tenants/{tenant_id}/locations/{location_id}/opening_slots` | Opening slots                         |
+| `/tenants/{tenant_id}/locations/{location_id}/closing_days`  | Closing days                          |
 | `/tenants/{tenant_id}/locations/{location_id}/bookings`      | Bookings                              |
 
 Lists under a location only show that location, so there is no single list of bookings across all locations.
@@ -60,11 +66,11 @@ Examples of opening slots, in the location's timezone:
 
 ## What happens when someone books
 
-A guest sends the activity, start time, number of people, name and email to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
+A guest sends the activity, start time, number of people, name, email and optionally a phone number to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
 
 1. Checks the rate limit (429).
 2. Calculates the end from the activity's duration. The start must be within the next year (422).
-3. Checks that the booking fits in an opening slot (422). Slots that touch count as one.
+3. Checks that the booking fits in an opening slot and touches no closing day (422). Slots that touch count as one.
 4. Finds resources there that allow the activity and fit the group (422 if none).
 5. Locks the location, so two simultaneous requests cannot get the same resource, and takes the smallest that is free (409 if none).
 6. Saves the booking and returns the full created object, including the chosen resource and the end time.
@@ -81,6 +87,7 @@ A guest sends the activity, start time, number of people, name and email to `POS
     relations:
       timezone: { model: Timezone }
       opening_slots: { model: OpeningSlot }
+      closing_days: { model: ClosingDay }
   Activity:
     fields: ...
     relations:
@@ -91,7 +98,9 @@ A guest sends the activity, start time, number of people, name and email to `POS
 
 - **A `time` type.** "Every Friday 18:00" has no date, so `datetime` does not fit.
 - **`rate_limit: { requests: 10, seconds: 3600 }`** on an operation. It counts per IP address and endpoint, and is required when guests can create, update or delete.
-- **`before_save`**, explained below.
+- **`before_save`**, explained below, and **`before_delete`**, which can refuse a deletion in the same way.
+- **A `deleted` column** on every model, which all endpoints filter on, and **`soft: true`** on a `delete` to set it instead of removing the row.
+- **`index`** on a model, for a database index.
 
 Rate limits are counted in memory, so each API process counts separately. Several processes would need shared storage such as Redis. Behind a proxy, uvicorn must trust the forwarded address (`FORWARDED_ALLOW_IPS`), or all visitors share one limit.
 
@@ -130,7 +139,7 @@ A generated `create` only checks the fields and saves the row. It cannot do step
 create:
   access: [guest]
   rate_limit: { requests: 10, seconds: 3600 }
-  fields: [activity, starts_at, people, name, email]
+  fields: [activity, starts_at, people, name, email, phone]
   before_save: api.bookings:schedule
 ```
 
@@ -157,7 +166,7 @@ With `before_save`, the generator no longer reports required fields that are mis
 ## Not included
 
 - Showing free times. Guests only find out by trying; this is the logical next step.
-- Holidays and one-off openings, listing bookings by date range, minimum group size, cleaning time between bookings, confirmation emails, and guests cancelling their own booking.
+- One-off openings, listing bookings by date range, minimum group size, cleaning time between bookings, confirmation emails, and guests cancelling their own booking.
 - Activities that pause at night, such as a 3-day camp from 09:00 to 17:00.
 
 ## Testing

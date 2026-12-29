@@ -6,6 +6,7 @@ from .base import metadata as metadata
 from .models.activity import Activity as Activity
 from .models.activity_resource import ActivityResource as ActivityResource
 from .models.booking import Booking as Booking
+from .models.closing_day import ClosingDay as ClosingDay
 from .models.country import Country as Country
 from .models.location import Location as Location
 from .models.membership import Membership as Membership
@@ -17,6 +18,7 @@ from .models.user import User as User
 from .routes.tenants.activities.routes import router as activities_router
 from .routes.tenants.activity_resources.routes import router as activity_resources_router
 from .routes.tenants.locations.bookings.routes import router as bookings_router
+from .routes.tenants.locations.closing_days.routes import router as closing_days_router
 from .routes.countries.routes import router as countries_router
 from .routes.tenants.locations.routes import router as locations_router
 from .routes.tenants.memberships.routes import router as memberships_router
@@ -29,6 +31,7 @@ router = APIRouter()
 router.include_router(activities_router)
 router.include_router(activity_resources_router)
 router.include_router(bookings_router)
+router.include_router(closing_days_router)
 router.include_router(countries_router)
 router.include_router(locations_router)
 router.include_router(memberships_router)

@@ -10,6 +10,8 @@ from sqlmodel import select
 
 from fastendpoints.runtime import Database, flush, one_or_404, ordered, save
 
+import api.bookings
+
 from .....models.location import Location
 from .....models.resource import Resource
 from .....scopes import TenantScope, tenant_scope
@@ -25,7 +27,7 @@ async def create_resource(
     db: Database,
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
 ) -> Resource:
-    location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id))
+    location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     row = Resource(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
     await save(db, row)
     await db.commit()
@@ -44,8 +46,8 @@ async def list_resources(
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
 ) -> Page[ResourceRead]:
-    await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id))
-    query = select(Resource).where(Resource.tenant_id == scope.tenant.id).where(Resource.location_id == location_id)
+    await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
+    query = select(Resource).where(Resource.tenant_id == scope.tenant.id).where(Resource.location_id == location_id).where(Resource.deleted.is_(False))
     return await apaginate(db, ordered(query, Resource, sort), params)
 
 
@@ -56,7 +58,7 @@ async def get_resource(
     scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
     db: Database,
 ) -> Resource:
-    query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id)
+    query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id, Resource.deleted.is_(False))
     row = await one_or_404(db, query)
     return row
 
@@ -69,7 +71,7 @@ async def update_resource(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> Resource:
-    query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id).with_for_update()
+    query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id, Resource.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)
@@ -85,8 +87,9 @@ async def delete_resource(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> None:
-    query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id).with_for_update()
+    query = select(Resource).where(Resource.id == resource_id, Resource.tenant_id == scope.tenant.id, Resource.location_id == location_id, Resource.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
-    await db.delete(row)
+    await api.bookings.refuse_if_booked(db, row)
+    row.deleted = True
     await flush(db)
     await db.commit()

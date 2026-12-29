@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlmodel import BigInteger, Field, Relationship, UniqueConstraint
+from sqlmodel import BigInteger, Field, Index, Relationship, UniqueConstraint, and_, text
 
 from ..base import Base
 from .activity_resource import ActivityResource
@@ -13,7 +13,7 @@ class Activity(Base, table=True):
     __tablename__ = "activities"
     __table_args__ = (
         UniqueConstraint("tenant_id", "id"),
-        UniqueConstraint("tenant_id", "name"),
+        Index(None, "tenant_id", "name", unique=True, postgresql_where=text("NOT deleted")),
     )
 
     duration_minutes: int = Field(sa_type=BigInteger)
@@ -21,5 +21,11 @@ class Activity(Base, table=True):
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     resources: list[Resource] = Relationship(
         link_model=ActivityResource,
-        sa_relationship_kwargs={"viewonly": True, "lazy": "selectin"},
+        sa_relationship_kwargs={
+            "viewonly": True,
+            "lazy": "selectin",
+            "secondaryjoin": lambda: and_(
+                ActivityResource.resource_id == Resource.id, Resource.deleted.is_(False)
+            ),
+        },
     )

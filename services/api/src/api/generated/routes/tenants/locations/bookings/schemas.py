@@ -16,6 +16,7 @@ class BookingCreate(BaseModel):
     email: Annotated[types.Text, Field(max_length=320, pattern='^[^@\\s]+@[^@\\s]+$')]
     name: Annotated[types.Text, Field(max_length=200, min_length=1)]
     people: Annotated[types.Integer, Field(ge=1)]
+    phone: Annotated[types.Text, Field(max_length=50, min_length=1)] | None = None
     starts_at: AwareDatetime
 
 
@@ -31,6 +32,7 @@ class BookingRead(BaseModel):
     location_id: UUID
     name: str
     people: int
+    phone: str | None
     resource_id: UUID
     starts_at: datetime
     tenant_id: UUID

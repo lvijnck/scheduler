@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlmodel import BigInteger, Field, ForeignKeyConstraint, UniqueConstraint
+from sqlmodel import BigInteger, Field, ForeignKeyConstraint, Index, UniqueConstraint, text
 
 from ..base import Base
 
@@ -11,8 +11,8 @@ class Resource(Base, table=True):
     __tablename__ = "resources"
     __table_args__ = (
         ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
-        UniqueConstraint("location_id", "name"),
         UniqueConstraint("tenant_id", "id"),
+        Index(None, "location_id", "name", unique=True, postgresql_where=text("NOT deleted")),
     )
 
     location_id: UUID = Field(index=True)

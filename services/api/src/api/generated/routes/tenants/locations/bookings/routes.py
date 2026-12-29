@@ -28,7 +28,7 @@ async def create_booking(
     db: Database,
     scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
 ) -> Booking:
-    location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id))
+    location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     activity_row = await require_ref(db, Activity, body.activity_id, "activity_id", tenant_id=scope.tenant.id)
     row = Booking(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
     await api.bookings.schedule(db, row, activity=activity_row, location=location_row)
@@ -51,8 +51,8 @@ async def list_bookings(
     resource_id: UUID | None = None,
     sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
 ) -> Page[BookingRead]:
-    await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id))
-    query = select(Booking).where(Booking.tenant_id == scope.tenant.id).where(Booking.location_id == location_id)
+    await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
+    query = select(Booking).where(Booking.tenant_id == scope.tenant.id).where(Booking.location_id == location_id).where(Booking.deleted.is_(False))
     if activity_id is not None:
         query = query.where(Booking.activity_id == activity_id)
     if resource_id is not None:
@@ -67,7 +67,7 @@ async def get_booking(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
     db: Database,
 ) -> Booking:
-    query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id)
+    query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id, Booking.deleted.is_(False))
     row = await one_or_404(db, query)
     return row
 
@@ -79,7 +79,7 @@ async def delete_booking(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
     db: Database,
 ) -> None:
-    query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id).with_for_update()
+    query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id, Booking.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     await db.delete(row)
     await flush(db)

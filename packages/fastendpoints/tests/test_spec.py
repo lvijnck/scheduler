@@ -78,8 +78,14 @@ MISTAKES = [
      "Item and Launch need exactly one reference between them"),
     ("country: { model: Country }", "country: { model: Item }", "relations of its own"),
     ("      tags: { model", "      count: { model", "'count' is reserved or in use"),
-    ("  tags:\n    model: Tag\n    scope: team\n    operations:\n"
-     "      create: { access: [boss], fields: [name] }\n", "", "Tag needs a resource"),
+    ("  LaunchSlot:\n", "    relations: { slots: { model: LaunchSlot } }\n  LaunchSlot:\n",
+     "LaunchSlot needs a resource"),
+    ("index: [[item, starts]]", "index: [[item, ends]]", "unknown field 'ends'"),
+    ("sample_hooks:keep_locked", "keep_locked", "delete.before_delete"),
+    ("      summary: { type: string }", "      deleted: { type: string }", "'deleted' is reserved"),
+    ("sort: [count, created_at]", "sort: [deleted]", "unknown field 'deleted'"),
+    ("resources:\n", "resources:\n  users:\n    model: User\n    scope: none\n    operations:\n"
+     "      delete: { access: [admin], soft: true }\n", "they could still sign in"),
     ("  Team:\n", "  User:\n", "duplicate key"),
     ("max_size: 250", "max_size: 199", "'size' is larger than 'max_size'"),
     ("size: 200,", "size: 0,", "list.paging.size"),

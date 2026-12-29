@@ -25,7 +25,7 @@ async def create_opening_slot(
     db: Database,
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
 ) -> OpeningSlot:
-    location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id))
+    location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     row = OpeningSlot(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
     await save(db, row)
     await db.commit()
@@ -44,8 +44,8 @@ async def list_opening_slots(
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["opens_day", "-opens_day"], Query()] = "opens_day",
 ) -> Page[OpeningSlotRead]:
-    await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id))
-    query = select(OpeningSlot).where(OpeningSlot.tenant_id == scope.tenant.id).where(OpeningSlot.location_id == location_id)
+    await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
+    query = select(OpeningSlot).where(OpeningSlot.tenant_id == scope.tenant.id).where(OpeningSlot.location_id == location_id).where(OpeningSlot.deleted.is_(False))
     return await apaginate(db, ordered(query, OpeningSlot, sort), params)
 
 
@@ -57,7 +57,7 @@ async def update_opening_slot(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> OpeningSlot:
-    query = select(OpeningSlot).where(OpeningSlot.id == opening_slot_id, OpeningSlot.tenant_id == scope.tenant.id, OpeningSlot.location_id == location_id).with_for_update()
+    query = select(OpeningSlot).where(OpeningSlot.id == opening_slot_id, OpeningSlot.tenant_id == scope.tenant.id, OpeningSlot.location_id == location_id, OpeningSlot.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)
@@ -73,7 +73,7 @@ async def delete_opening_slot(
     scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner"]))],
     db: Database,
 ) -> None:
-    query = select(OpeningSlot).where(OpeningSlot.id == opening_slot_id, OpeningSlot.tenant_id == scope.tenant.id, OpeningSlot.location_id == location_id).with_for_update()
+    query = select(OpeningSlot).where(OpeningSlot.id == opening_slot_id, OpeningSlot.tenant_id == scope.tenant.id, OpeningSlot.location_id == location_id, OpeningSlot.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     await db.delete(row)
     await flush(db)

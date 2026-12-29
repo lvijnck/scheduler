@@ -1,8 +1,10 @@
-"""Sign-in for the Tavern tests."""
+"""Sign-in and dates for the Tavern tests."""
 
 import os
+from datetime import UTC, datetime, timedelta
 from functools import cache
 
+import pytest
 import requests
 
 
@@ -16,3 +18,9 @@ def sign_in(user: str) -> dict[str, str]:
     )
     response.raise_for_status()
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def starts_at() -> str:
+    """A time that can be booked: in the future, but not too far."""
+    return (datetime.now(UTC) + timedelta(days=7)).isoformat()

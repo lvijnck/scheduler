@@ -42,9 +42,9 @@ async def list_tenants(
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
 ) -> Page[TenantRead]:
-    query = select(Tenant)
+    query = select(Tenant).where(Tenant.deleted.is_(False))
     if not user.is_admin:
-        query = query.join(Membership, Membership.tenant_id == Tenant.id).where(Membership.user_id == user.id)
+        query = query.join(Membership, Membership.tenant_id == Tenant.id).where(Membership.user_id == user.id, Membership.deleted.is_(False))
     return await apaginate(db, ordered(query, Tenant, sort), params)
 
 
@@ -62,7 +62,7 @@ async def update_tenant(
     scope: Annotated[TenantScope, Depends(tenant_scope(["owner"]))],
     db: Database,
 ) -> Tenant:
-    query = select(Tenant).where(Tenant.id == scope.tenant.id).with_for_update()
+    query = select(Tenant).where(Tenant.id == scope.tenant.id, Tenant.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)

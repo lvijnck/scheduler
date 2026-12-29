@@ -25,5 +25,5 @@ async def list_countries(
     params: Annotated[ListParams, Depends()],
     sort: Annotated[Literal["name", "-name"], Query()] = "name",
 ) -> Page[CountryRead]:
-    query = select(Country)
+    query = select(Country).where(Country.deleted.is_(False))
     return await apaginate(db, ordered(query, Country, sort), params)
