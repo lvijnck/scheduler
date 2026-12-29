@@ -28,3 +28,18 @@ services:
     command: npx next dev
     volumes:
       - ../services/frontend/src:/app/src:ro
+
+  # Runs the API tests once, so that you have some data to start with. Then keeps running like migrate.
+  tavern:
+    extends:
+      file: docker-compose.test.yml
+      service: tavern
+    command: sh -c "test -f /database/tested || pytest && touch /database/tested && exec sleep infinity"
+    init: true # so that it stops at once
+    volumes:
+      # Next to the database, so a new database gets new data.
+      - db-data:/database
+    healthcheck:
+      test: test -f /database/tested
+      interval: 1s
+      retries: 60

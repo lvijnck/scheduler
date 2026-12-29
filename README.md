@@ -36,8 +36,15 @@ make down     # stop, and keep the database
 | Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
 | Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
 
+The first time, `make up` also runs the API tests, so that you have some companies, locations and bookings
+to start with. A new database gets them again.
+
 A tenant's booking page is at `http://localhost:3001/<tenant id>/book`. It needs a location with opening
-slots, and an activity linked to a resource there.
+slots, and an activity linked to a resource there. To find one, run this in `make psql`:
+
+```sql
+SELECT DISTINCT tenant_id FROM resources WHERE NOT deleted;
+```
 
 The ports are fixed in `deploy/docker-compose.yml`. To use another database password, set `DB_PASSWORD`
 (letters and digits) before the first `make up`. Postgres only reads it when it creates the database.

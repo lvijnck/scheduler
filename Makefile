@@ -5,15 +5,16 @@
 
 ##@ Run the scheduler
 
-up: ## Start everything in the background
-	docker compose -f deploy/docker-compose.yml up --build --detach --wait frontend
+up: ## Start everything in the background, with some data from the API tests
+	docker compose -f deploy/docker-compose.yml up --build --detach --wait --remove-orphans frontend
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build --detach --wait --no-deps tavern
 	@echo "Frontend: http://localhost:3001  API: http://localhost:8000/docs  Keycloak: http://localhost:8180 (admin / admin)"
 
 down: ## Stop everything and keep the database
-	docker compose -f deploy/docker-compose.yml down
+	docker compose -f deploy/docker-compose.yml down --remove-orphans
 
 reset: ## Stop everything and DELETE the local database
-	docker compose -f deploy/docker-compose.yml down --volumes
+	docker compose -f deploy/docker-compose.yml down --volumes --remove-orphans
 
 logs: ## Follow the logs
 	docker compose -f deploy/docker-compose.yml logs --follow

@@ -12,10 +12,11 @@ services:
       API_URL: http://api:8000
       TOKEN_URL: http://keycloak:8080/realms/scheduler/protocol/openid-connect/token
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTEST_ADDOPTS: -p no:cacheprovider --tavern-strict json:off
     volumes:
       - ../tests/api:/tests:ro
     working_dir: /tests
-    command: pytest -p no:cacheprovider --tavern-strict json:off
+    command: pytest
     depends_on:
       api: { condition: service_healthy }
 
