@@ -1,0 +1,42 @@
+# Local OAuth 2.0 / OpenID Connect provider for development and debugging.
+#
+# Usage (from the repository root):
+#   docker compose -f deploy/docker-compose.yml up -d --wait
+#
+# NOT for production: production points the OIDC_* settings (see .env.example)
+# at the real identity provider and does not run this service.
+name: scheduler
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # Dev-only bootstrap admin for the admin console.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin}
+      KC_HEALTH_ENABLED: "true"
+      # Fixes the token issuer ("iss") to the host-facing URL, whether a token
+      # is requested from the host or from another container.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8080}
+      # Discovery advertises token/JWKS/userinfo URLs based on the request's
+      # host, so containers calling http://keycloak:8080 get reachable URLs.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      # Loopback only: never expose the dev provider on other interfaces.
+      - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      # Realm files are imported on first start of a fresh container.
+      - ./keycloak/realms:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image ships no curl/wget; use bash /dev/tcp against the
+      # management port (9000) readiness endpoint.
+      test:
+        - "CMD"
+        - "bash"
+        - "-c"
+        - "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"
+      start_period: 90s
+      interval: 10s
+      timeout: 5s
+      retries: 12
