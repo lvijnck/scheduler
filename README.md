@@ -11,12 +11,12 @@ conftest.py        # test fixtures shared by all members
 adr/               # decisions, one directory per topic
 packages/
   fastendpoints/   # generates a FastAPI API from YAML (see packages/fastendpoints/README.md)
-tests/api/         # Tavern tests for the running API
 deploy/            # Docker Compose files and the local Keycloak setup
 Makefile           # all common commands
 services/
   api/             # FastAPI service (see services/api/README.md)
   frontend/        # Next.js frontend (see services/frontend/CLAUDE.md)
+  tavern/          # Tavern tests for the running API
 ```
 
 ## Getting started
@@ -93,7 +93,7 @@ Run `make lint`, `make test` and `make test-api` before you push.
 ### Test the API
 
 `make test-api` starts a temporary copy of everything, runs the [Tavern](https://tavern.readthedocs.io)
-tests from `tests/api` in their own container, and stops. Its database lives in memory, so every run
+tests from `services/tavern` in their own container, and stops. Its database lives in memory, so every run
 starts empty. It uses no ports, so it can run next to `make up`. GitHub runs the same command on every pull request.
 
 This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` to the real

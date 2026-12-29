@@ -6,7 +6,7 @@ services:
   migrate:
     volumes: &source
       - ../packages:/app/packages:ro
-      - ../services:/app/services:ro
+      - ../services/api:/app/services/api:ro
 
   api:
     command:
