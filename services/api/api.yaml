@@ -93,19 +93,18 @@ models:
     unique:
       - [activity, resource]
 
-  # Repeats every week, in the location's timezone. Days are 1 (Monday) to 7 (Sunday).
-  # If it closes at or before the moment it opens, it closes in the next week.
+  # When a location is open. Stores the first period; `frequency` says how it repeats, like FREQ in
+  # iCalendar (RFC 5545). It repeats in the location's timezone, so 18:00 stays 18:00 all year.
   OpeningSlot:
     table: opening_slots
     fields:
       tenant: { ref: Tenant }
       location: { ref: Location, on_delete: restrict }
-      opens_day: { type: integer, ge: 1, le: 7 }
-      opens_at: { type: time }
-      closes_day: { type: integer, ge: 1, le: 7 }
-      closes_at: { type: time }
+      starts_at: { type: datetime }
+      ends_at: { type: datetime }
+      frequency: { type: enum, values: [weekly], default: weekly }
 
-  # A period in which the location is closed, whatever its opening slots say.
+  # When a location is closed. Always overrides opening slots.
   ClosingSlot:
     table: closing_slots
     fields:
@@ -113,6 +112,7 @@ models:
       location: { ref: Location, on_delete: restrict }
       starts_at: { type: datetime }
       ends_at: { type: datetime }
+      frequency: { type: enum, values: [once], default: once }
 
   Booking:
     table: bookings
@@ -257,19 +257,20 @@ resources:
     operations:
       create:
         access: [owner, manager]
-        fields: [opens_day, opens_at, closes_day, closes_at]
+        fields: [starts_at, ends_at, frequency]
       update:
         access: [owner, manager]
-        fields: [opens_day, opens_at, closes_day, closes_at]
+        fields: [starts_at, ends_at, frequency]
       delete: { access: [owner, manager] }
-      list: { access: [guest], sort: [opens_day] }
+      list: { access: [guest], sort: [starts_at] }
 
   closing_slots:
     model: ClosingSlot
     scope: tenant
     parent: location
     operations:
-      create: { access: [owner, manager], fields: [starts_at, ends_at] }
+      create:
+        { access: [owner, manager], fields: [starts_at, ends_at, frequency] }
       delete: { access: [owner, manager] }
       list: { access: [guest], sort: [starts_at] }
 

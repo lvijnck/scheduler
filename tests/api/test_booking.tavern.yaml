@@ -59,10 +59,9 @@ stages:
       headers:
         $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
       json:
-        opens_day: 1
-        opens_at: "00:00"
-        closes_day: 1
-        closes_at: "00:00"
+        starts_at: "2026-01-05T00:00:00+01:00"
+        ends_at: "2026-01-12T00:00:00+01:00"
+        frequency: weekly
     response:
       status_code: 201
   - name: The owner adds a room

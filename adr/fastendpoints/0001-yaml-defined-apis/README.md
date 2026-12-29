@@ -175,7 +175,7 @@ models:
       - [project, title]
 ```
 
-- **Types:** `string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `timezone` (an IANA name such as `Europe/Amsterdam`), `enum` and `json`.
+- **Types:** `string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `timezone` (an IANA name such as `Europe/Amsterdam`), `enum` and `json`.
 - **References:** `project: { ref: Project }` creates an indexed `project_id` column with a foreign key. `on_delete` is `restrict` by default.
 - **Automatic fields:** every model gets `id` (UUID), `created_at`, `last_updated_at` and `deleted`. Clients cannot set them. Endpoints leave out rows marked as deleted, except lists with `?deleted=true`, and `soft: true` on a `delete` marks a row instead of removing it.
 - **Hidden fields:** `hidden: true` leaves a field out of every response.
@@ -496,7 +496,7 @@ The library's tests generate a sample API and run it against real Postgres:
 2. Sign-in, scopes and access
 3. Generated schemas and routes for the five operations, and paging
 4. First use in `services/api`
-5. References between two models in the same scope, with foreign keys that include the tenant, and the options for the [booking system](../../api/0001-booking-system/README.md): `parent`, `relations`, `rate_limit`, `before_save` and `time`
+5. References between two models in the same scope, with foreign keys that include the tenant, and the options for the [booking system](../../api/0001-booking-system/README.md): `parent`, `relations`, `rate_limit` and `before_save`
 6. Audit
 
 Custom logic, including checks, handlers, jobs and row locking, follows in a separate ADR.

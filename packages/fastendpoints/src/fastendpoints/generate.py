@@ -36,7 +36,6 @@ TYPES = {
     "boolean": ("bool", "bool"),
     "date": ("date", "date"),
     "datetime": ("datetime", "AwareDatetime"),
-    "time": ("time", "types.Time"),
     "timezone": ("str", "types.Timezone"),
     "enum": ("str", None),
 }
@@ -225,7 +224,7 @@ def _model(spec: Spec, name: str) -> str:
         lines.insert(0, f"    __table_args__ = (\n{table_args}    )\n")
     body = "\n".join(lines)
     return f'''{HEADER}
-from datetime import date, datetime, time
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -419,7 +418,7 @@ def _schemas(spec: Spec, name: str) -> str:
     extra = f"\n{_imports(imports)}" if imports else ""
     add("Read", "from_attributes=True", lines)
     return f"""{HEADER}
-from datetime import date, datetime, time
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID

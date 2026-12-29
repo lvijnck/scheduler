@@ -15,6 +15,7 @@ class ClosingSlot(Base, table=True):
     )
 
     ends_at: datetime
+    frequency: str = 'once'
     location_id: UUID = Field(index=True)
     starts_at: datetime
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")

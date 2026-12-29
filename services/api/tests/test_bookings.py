@@ -1,7 +1,7 @@
 """The handwritten booking rules; fastendpoints tests the generated parts."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -33,8 +33,10 @@ class Site:
             timezone_id=next(z["id"] for z in zones if z["name"] == "Europe/Amsterdam"),
         )
         self.activity = self.add(f"{self.tenant}/activities", name="Escape", duration_minutes=60)
+        opens = MONDAY - timedelta(weeks=2) + timedelta(hours=10)
+        closes = opens + timedelta(days=4, hours=12)
         self.add(f"{self.location}/opening_slots",
-                 opens_day=1, opens_at="10:00", closes_day=5, closes_at="22:00")  # fmt: skip
+                 starts_at=opens.isoformat(), ends_at=closes.isoformat())  # fmt: skip
 
     def add(self, url: str, **body) -> str:
         response = self.client.post(url, json=body, headers=self.headers)
@@ -180,8 +182,13 @@ def test_simultaneous_bookings_get_one_room(site) -> None:
 
 
 def slot(opens_day: int, opens_at: int, closes_day: int, closes_at: int) -> OpeningSlot:
-    return OpeningSlot(opens_day=opens_day, opens_at=time(opens_at),
-                       closes_day=closes_day, closes_at=time(closes_at))  # fmt: skip
+    """A weekly slot that first took place in July 2026, before the clock changed."""
+    monday = datetime(2026, 7, 6, tzinfo=AMSTERDAM)
+    opens = monday + timedelta(days=opens_day - 1, hours=opens_at)
+    closes = monday + timedelta(days=closes_day - 1, hours=closes_at)
+    if closes <= opens:
+        closes += timedelta(weeks=1)
+    return OpeningSlot(starts_at=opens.astimezone(UTC), ends_at=closes.astimezone(UTC))
 
 
 def amsterdam(slots: list[OpeningSlot], *closed: ClosingSlot) -> SimpleNamespace:
@@ -234,6 +241,15 @@ def test_closing_slot_wins_from_opening_slot(hour, duration, expected) -> None:
     location = amsterdam([ALWAYS], ClosingSlot(starts_at=noon, ends_at=four))
     starts = datetime(2027, 1, 13, hour, tzinfo=AMSTERDAM)
     assert is_open(location, starts, starts + timedelta(hours=duration)) is expected
+    starts += timedelta(weeks=1)  # a closing slot does not repeat
+    assert is_open(location, starts, starts + timedelta(hours=duration))
+
+
+def test_opening_slot_applies_from_its_first_date() -> None:
+    first = NIGHT.starts_at
+    assert is_open(amsterdam([NIGHT]), first, first + timedelta(hours=1))
+    earlier = first - timedelta(weeks=1)
+    assert not is_open(amsterdam([NIGHT]), earlier, earlier + timedelta(hours=1))
 
 
 @pytest.mark.parametrize(

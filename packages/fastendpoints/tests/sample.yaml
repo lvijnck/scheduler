@@ -58,7 +58,7 @@ models:
       team: { ref: Team }
       item: { ref: Item, on_delete: cascade }
       tag: { ref: Tag, optional: true }
-      starts: { type: time }
+      starts: { type: datetime }
       summary: { type: string } # filled by before_save
     index: [[item, starts]]
   Launch:

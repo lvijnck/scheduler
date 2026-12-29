@@ -219,13 +219,17 @@ def add_item(client, items: str, tag: str | None = None, headers=None) -> tuple[
 
 def test_parent_is_in_the_path(client, visitor, items, boss) -> None:
     (first, _), (second, _) = add_item(client, items), add_item(client, items)
-    visit = visitor.post(f"{first}/visits", json={"starts": "10:00"})
+    visit = visitor.post(f"{first}/visits", json={"starts": "2027-01-02T10:00:00Z"})
     assert visit.status_code == 201, visit.text
     visit = visit.json()
-    assert visit["item_id"] == first.split("/")[-1] and visit["starts"] == "10:00:00"
+    assert visit["item_id"] == first.split("/")[-1] and visit["starts"] == "2027-01-02T10:00:00Z"
     assert client.get(f"{first}/visits", headers=boss).json()["total"] == 1
     assert client.get(f"{second}/visits", headers=boss).json()["total"] == 0
-    for method, body in (("GET", None), ("PATCH", {"starts": "11:00"}), ("DELETE", None)):
+    for method, body in (
+        ("GET", None),
+        ("PATCH", {"starts": "2027-01-02T11:00:00Z"}),
+        ("DELETE", None),
+    ):
         wrong = client.request(method, f"{second}/visits/{visit['id']}", json=body, headers=boss)
         assert wrong.status_code == 404
         right = client.request(method, f"{first}/visits/{visit['id']}", json=body, headers=boss)
@@ -241,8 +245,8 @@ def test_parent_and_references_stay_in_the_scope(client, visitor, items, boss, i
 
     through_my_team = f"{items}/{their_item}/visits"
     assert client.get(through_my_team, headers=boss).status_code == 404
-    assert visitor.post(through_my_team, json={"starts": "10:00"}).status_code == 404
-    body = {"starts": "10:00", "tag_id": their_tag}
+    assert visitor.post(through_my_team, json={"starts": "2027-01-02T10:00:00Z"}).status_code == 404
+    body = {"starts": "2027-01-02T10:00:00Z", "tag_id": their_tag}
     assert visitor.post(f"{mine}/visits", json=body).status_code == 422
     visit = visitor.post(f"{mine}/visits", json={**body, "tag_id": tag}).json()
     url = f"{mine}/visits/{visit['id']}"
@@ -288,7 +292,7 @@ def test_direct_relations(client, visitor, items, boss) -> None:
     shown = client.get(item, headers=boss).json()
     assert shown["country"] is None and shown["visits"] == []
 
-    visit = visitor.post(f"{item}/visits", json={"starts": "10:00"}).json()
+    visit = visitor.post(f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z"}).json()
     for _ in range(2):  # also when the reference changes
         name = {"name": f"Country {uuid.uuid4()}"}
         country = client.post("/countries", json=name, headers=boss).json()
@@ -302,7 +306,9 @@ def test_soft_delete(client, visitor, items, boss) -> None:
     tags, links = (items.replace("/items", f"/{name}") for name in ("tags", "item_tags"))
     body = {"item_id": item.split("/")[-1], "tag_id": tag}
     assert client.post(links, json=body, headers=boss).status_code == 201
-    visit = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag}).json()
+    visit = visitor.post(
+        f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z", "tag_id": tag}
+    ).json()
     assert client.post(tags, json={"name": "red"}, headers=boss).status_code == 409
 
     assert client.delete(f"{tags}/{tag}", headers=boss).status_code == 204
@@ -313,7 +319,7 @@ def test_soft_delete(client, visitor, items, boss) -> None:
     deleted = client.get(tags, params={"deleted": True}, headers=boss).json()["items"]
     assert [(t["id"], t["deleted"]) for t in deleted] == [(tag, True)]
     assert client.get(item, headers=boss).json()["tags"] == []
-    refused = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})
+    refused = visitor.post(f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z", "tag_id": tag})
     assert refused.status_code == 422
     # What referred to it still does, and its name can be used again.
     assert client.get(f"{item}/visits", headers=boss).json()["items"] == [visit]
@@ -323,7 +329,8 @@ def test_soft_delete(client, visitor, items, boss) -> None:
 def test_soft_deleted_rows_leave_relations_and_paths(client, visitor, items, boss) -> None:
     item, _ = add_item(client, items)
     first, second = (
-        visitor.post(f"{item}/visits", json={"starts": "10:00"}).json()["id"] for _ in range(2)
+        visitor.post(f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z"}).json()["id"]
+        for _ in range(2)
     )
     assert client.delete(f"{item}/visits/{first}", headers=boss).status_code == 204
     assert [v["id"] for v in client.get(item, headers=boss).json()["visits"]] == [second]
@@ -334,29 +341,27 @@ def test_soft_deleted_rows_leave_relations_and_paths(client, visitor, items, bos
 
 def test_before_save(client, visitor, items, boss) -> None:
     item, tag = add_item(client, items, "red", boss)
-    visit = visitor.post(f"{item}/visits", json={"starts": "10:00", "tag_id": tag})
+    visit = visitor.post(f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z", "tag_id": tag})
     assert visit.json()["summary"] == "Paint red"
-    early = visitor.post(f"{item}/visits", json={"starts": "05:00"})
+    early = visitor.post(f"{item}/visits", json={"starts": "2027-01-02T05:00:00Z"})
     assert early.status_code == 422 and early.json()["detail"] == "Too early"
     # A function that forgets a field is our bug, not a conflict that the visitor can solve.
-    assert visitor.post(f"{item}/visits", json={"starts": "23:00"}).status_code == 500
+    assert (
+        visitor.post(f"{item}/visits", json={"starts": "2027-01-02T23:00:00Z"}).status_code == 500
+    )
     assert client.get(f"{item}/visits", headers=boss).json()["total"] == 1
-
-
-def test_time_has_no_offset(client, visitor, items) -> None:
-    item, _ = add_item(client, items)
-    for starts in ("10:00+02:00", "25:00"):
-        assert visitor.post(f"{item}/visits", json={"starts": starts}).status_code == 422
 
 
 def test_rate_limit(client, visitor, items) -> None:
     item, _ = add_item(client, items)
     statuses = [visitor.post(f"{item}/visits", json={}).status_code for _ in range(3)]
     assert statuses == [422] * 3  # refused requests count too
-    response = visitor.post(f"{item}/visits", json={"starts": "10:00"})
+    response = visitor.post(f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z"})
     assert response.status_code == 429 and 0 < int(response.headers["Retry-After"]) <= 86400
     another = TestClient(client.app, client=(str(uuid.uuid4()), 1))
-    assert another.post(f"{item}/visits", json={"starts": "10:00"}).status_code == 201
+    assert (
+        another.post(f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z"}).status_code == 201
+    )
 
 
 def test_also_create_is_all_or_nothing(client, boss) -> None:

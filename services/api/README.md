@@ -57,9 +57,8 @@ Set up a location in this order, as owner or manager. Paths start with `/tenants
    identical rooms, create three. `min_capacity` and `max_capacity` are the smallest and largest group.
 2. `POST /activities`: what people do there, and how long it takes.
 3. `POST /activity_resources`: in which resources the activity can take place.
-4. `POST /locations/{location_id}/opening_slots`: when the location is open, every week. Friday 18:00 to
-   Saturday 02:00 is `opens_day: 5, closes_day: 6`. The same start and end means always open.
-
+4. `POST /locations/{location_id}/opening_slots`: when the location is open. Send the first period, as
+   `starts_at` and `ends_at`; it repeats every week from then on. For always open, use exactly one week.
 5. Optionally `POST /locations/{location_id}/closing_slots`: a period in which it is closed, such as a holiday.
    Bookings already made for that period stay, so cancel those yourself.
 

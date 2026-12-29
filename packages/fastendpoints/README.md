@@ -86,7 +86,6 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 - `soft: true` on a `delete` sets that column instead of removing the row. Rows that refer to it keep doing
   so, and its unique values can be used again. Handwritten queries must filter on `deleted` themselves.
 - `index: [[location, ends_at]]` on a model adds a database index. References already have one.
-- A `time` is a time of day, without a date or UTC offset.
 - `user` inside a scope does not require membership. Use roles for that.
 
 ## Not supported yet

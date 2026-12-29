@@ -54,7 +54,6 @@ class FieldSpec(Strict):
             "boolean",
             "date",
             "datetime",
-            "time",
             "timezone",
             "enum",
         ]
