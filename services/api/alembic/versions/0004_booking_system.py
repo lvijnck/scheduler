@@ -328,8 +328,15 @@ def upgrade() -> None:
         "users", sa.Column("deleted", sa.Boolean(), server_default=sa.text("false"), nullable=False)
     )
 
+    op.add_column(
+        "tenants",
+        sa.Column("max_days_ahead", sa.BigInteger(), server_default="365", nullable=False),
+    )
+    op.alter_column("tenants", "max_days_ahead", server_default=None)
+
 
 def downgrade() -> None:
+    op.drop_column("tenants", "max_days_ahead")
     op.drop_column("users", "deleted")
     op.drop_column("timezones", "deleted")
     op.drop_column("tenants", "deleted")

@@ -73,7 +73,7 @@ A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It do
 A guest sends the activity, start time, number of people, name, email and optionally a phone number to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
 
 1. Checks the rate limit (429).
-2. Calculates the end from the activity's duration. The start must be within the next year (422).
+2. Calculates the end from the activity's duration. The start must be within the tenant's `max_days_ahead` (422), which is 365 by default and set by the owner.
 3. Checks that the booking fits in an opening slot and overlaps no closing slot (422). Slots that touch count as one.
 4. Finds resources there that allow the activity and fit the group (422 if none).
 5. Locks the location, so two simultaneous requests cannot get the same resource, and takes the smallest that is free (409 if none).
@@ -146,11 +146,11 @@ create:
   before_save: api.bookings:schedule
 ```
 
-The generated code has already loaded the location from the path and the activity from the body, so it passes them along:
+The generated code has already loaded the tenant and location from the path and the activity from the body, so it passes them along:
 
 ```python
 async def schedule(
-    db: Database, booking: Booking, location: Location, activity: Activity
+    db: Database, booking: Booking, tenant: Tenant, location: Location, activity: Activity
 ) -> None: ...
 ```
 

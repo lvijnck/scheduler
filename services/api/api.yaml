@@ -17,6 +17,8 @@ models:
     table: tenants
     fields:
       name: { type: string, min_length: 1, max_length: 200 }
+      # How many days ahead bookings can be made.
+      max_days_ahead: { type: integer, default: 365, ge: 1, le: 3650 }
 
   Membership:
     table: memberships
@@ -156,11 +158,11 @@ resources:
     operations:
       create:
         access: [user]
-        fields: [name]
+        fields: [name, max_days_ahead]
         also_create:
           - model: Membership
             set: { user: $user, tenant: $created, role: owner }
-      update: { access: [owner], fields: [name] }
+      update: { access: [owner], fields: [name, max_days_ahead] }
       get: { access: [owner, manager, staff] }
       list: { access: [user], sort: [name] }
 

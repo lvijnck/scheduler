@@ -127,10 +127,10 @@ def test_only_linked_rooms_at_this_location_are_used(site) -> None:
     [
         ({"hours": 9.5}, "not open"),
         ({"hours": 4 * 24 + 21.5}, "not open"),  # ends on Friday at 22:30
-        ({"starts_at": "2020-01-06T12:00:00+01:00"}, "within the next year"),
-        ({"starts_at": (MONDAY + timedelta(days=364)).isoformat()}, "within the next year"),
-        ({"starts_at": "9999-12-31T23:30:00-10:00"}, "within the next year"),
-        ({"starts_at": "0001-01-01T00:00:00+10:00"}, "within the next year"),
+        ({"starts_at": "2020-01-06T12:00:00+01:00"}, "within the next 365 days"),
+        ({"starts_at": (MONDAY + timedelta(days=364)).isoformat()}, "within the next 365 days"),
+        ({"starts_at": "9999-12-31T23:30:00-10:00"}, "within the next 365 days"),
+        ({"starts_at": "0001-01-01T00:00:00+10:00"}, "within the next 365 days"),
     ],
     ids=str,
 )
@@ -138,6 +138,14 @@ def test_refused_times(site, change, message) -> None:
     site.add_room("Room 1")
     response = site.book(**change)
     assert response.status_code == 422 and message in response.json()["detail"]
+
+
+def test_tenant_sets_how_far_ahead(site) -> None:
+    site.add_room("Room 1")
+    for days, status in ((1, 422), (30, 201)):
+        change = {"max_days_ahead": days}
+        assert site.client.patch(site.tenant, json=change, headers=site.headers).status_code == 200
+        assert site.book().status_code == status
 
 
 def test_phone_is_optional(site) -> None:

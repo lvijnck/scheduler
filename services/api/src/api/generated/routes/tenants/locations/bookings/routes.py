@@ -31,7 +31,7 @@ async def create_booking(
     location_row = await one_or_404(db, select(Location).where(Location.id == location_id, Location.tenant_id == scope.tenant.id, Location.deleted.is_(False)))
     activity_row = await require_ref(db, Activity, body.activity_id, "activity_id", tenant_id=scope.tenant.id)
     row = Booking(**body.model_dump(), tenant_id=scope.tenant.id, location_id=location_row.id)
-    await api.bookings.schedule(db, row, activity=activity_row, location=location_row)
+    await api.bookings.schedule(db, row, activity=activity_row, location=location_row, tenant=scope.tenant)
     await save(db, row)
     await db.commit()
     return row

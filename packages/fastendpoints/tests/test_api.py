@@ -29,9 +29,10 @@ from fastapi import HTTPException
 from sample_api.models.visit import Visit
 
 
-async def summarise(db, visit: Visit, item, tag) -> None:
+async def summarise(db, visit: Visit, item, tag, team) -> None:
     if visit.starts.hour < 6:
         raise HTTPException(422, "Too early")
+    assert team.id == visit.team_id
     if visit.starts.hour < 23:  # later, it forgets to fill the field
         visit.summary = f"{item.title} {tag.name if tag else '-'}"
 """

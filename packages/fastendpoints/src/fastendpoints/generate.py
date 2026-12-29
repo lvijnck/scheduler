@@ -576,6 +576,8 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             loaded = sorted(f for f in {*op.fields, self.resource.parent} - {None}
                             if self.fields[f].ref)  # fmt: skip
             rows = "".join(f", {f}={f}_row" for f in loaded)
+            if self.scope_column:
+                rows += f", {self.scope_column.removesuffix('_id')}=scope.{self.scope}"
             module, function = op.before_save.split(":")
             # Not `from`: the module may be half loaded, because it imports generated models itself.
             self.hook = f"import {module}\n\n"

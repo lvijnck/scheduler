@@ -21,6 +21,7 @@ def sign_in(user: str) -> dict[str, str]:
 
 
 @pytest.fixture
-def starts_at() -> str:
-    """A time that can be booked: in the future, but not too far."""
-    return (datetime.now(UTC) + timedelta(days=7)).isoformat()
+def monday() -> str:
+    """The date of next Monday."""
+    today = datetime.now(UTC).date()
+    return (today + timedelta(days=7 - today.weekday())).isoformat()

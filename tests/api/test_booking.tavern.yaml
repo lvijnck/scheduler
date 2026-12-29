@@ -1,119 +1,26 @@
 ---
 test_name: A guest books an escape room
+includes:
+  - !include escape_room.yaml
 marks:
-  - usefixtures: [starts_at]
+  - usefixtures: [monday]
 stages:
-  - name: The owner creates a company
-    request:
-      method: POST
-      url: "{tavern.env_vars.API_URL}/tenants"
-      headers:
-        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
-      json:
-        name: Escape Inc
-    response:
-      status_code: 201
-      save:
-        json:
-          company: id
-  - name: The owner picks a country
-    request:
-      method: GET
-      url: "{tavern.env_vars.API_URL}/countries"
-    response:
-      status_code: 200
-      save:
-        json:
-          country: "items[?code=='NL'] | [0].id"
-  - name: The owner picks a timezone
-    request:
-      method: GET
-      url: "{tavern.env_vars.API_URL}/timezones"
-    response:
-      status_code: 200
-      save:
-        json:
-          timezone: "items[?name=='Europe/Amsterdam'] | [0].id"
-  - name: The owner adds a location
-    request:
-      method: POST
-      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations"
-      headers:
-        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
-      json:
-        name: Centre
-        street: Damrak 1
-        postal_code: 1012 LG
-        city: Amsterdam
-        country_id: "{country}"
-        timezone_id: "{timezone}"
-    response:
-      status_code: 201
-      save:
-        json:
-          location: id
-  - name: The location is always open
-    request:
-      method: POST
-      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/opening_slots"
-      headers:
-        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
-      json:
-        starts_at: "2026-01-05T00:00:00+01:00"
-        ends_at: "2026-01-12T00:00:00+01:00"
-        frequency: weekly
-    response:
-      status_code: 201
-  - name: The owner adds a room
-    request:
-      method: POST
-      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/resources"
-      headers:
-        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
-      json:
-        name: Room 1
-        min_capacity: 2
-        max_capacity: 6
-    response:
-      status_code: 201
-      save:
-        json:
-          room: id
-  - name: The owner adds an activity
-    request:
-      method: POST
-      url: "{tavern.env_vars.API_URL}/tenants/{company}/activities"
-      headers:
-        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
-      json:
-        name: Escape game
-        duration_minutes: 60
-    response:
-      status_code: 201
-      save:
-        json:
-          activity: id
-  - name: The activity takes place in the room
-    request:
-      method: POST
-      url: "{tavern.env_vars.API_URL}/tenants/{company}/activity_resources"
-      headers:
-        $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
-      json:
-        activity_id: "{activity}"
-        resource_id: "{room}"
-    response:
-      status_code: 201
-      save:
-        json:
-          link: id
+  - { type: ref, id: company }
+  - { type: ref, id: country }
+  - { type: ref, id: timezone }
+  - { type: ref, id: location }
+  - { type: ref, id: opening }
+  - { type: ref, id: closing }
+  - { type: ref, id: room }
+  - { type: ref, id: activity }
+  - { type: ref, id: link }
   - name: A guest books and gets the room
     request:
       method: POST
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
       json:
         activity_id: "{activity}"
-        starts_at: "{starts_at}"
+        starts_at: "{monday}T12:00:00Z"
         people: 4
         name: Ada
         email: ada@example.com
@@ -121,28 +28,96 @@ stages:
       status_code: 201
       json:
         resource_id: "{room}"
-        name: Ada
-      save:
-        json:
-          booking: id
   - name: Another guest is too late
     request:
       method: POST
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
       json:
         activity_id: "{activity}"
-        starts_at: "{starts_at}"
+        starts_at: "{monday}T12:00:00Z"
         people: 4
         name: Ada
         email: ada@example.com
     response:
       status_code: 409
+  - name: A guest cannot book outside the opening hours
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{monday}T03:00:00Z"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 422
+      json:
+        detail: The location is not open for the whole activity
+  - name: A guest cannot book in the closing slot, although it is within the opening hours
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{monday}T14:00:00Z"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 422
+      json:
+        detail: The location is not open for the whole activity
+  - name: A guest can book when the closing slot ends
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{monday}T16:00:00Z"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 201
   - name: A guest cannot see who booked
     request:
       method: GET
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
     response:
       status_code: 401
+
+---
+test_name: An owner manages the bookings of an escape room
+includes:
+  - !include escape_room.yaml
+marks:
+  - usefixtures: [monday]
+stages:
+  - { type: ref, id: company }
+  - { type: ref, id: country }
+  - { type: ref, id: timezone }
+  - { type: ref, id: location }
+  - { type: ref, id: opening }
+  - { type: ref, id: closing }
+  - { type: ref, id: room }
+  - { type: ref, id: activity }
+  - { type: ref, id: link }
+  - name: A guest books
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
+      json:
+        activity_id: "{activity}"
+        starts_at: "{monday}T12:00:00Z"
+        people: 4
+        name: Ada
+        email: ada@example.com
+    response:
+      status_code: 201
+      save:
+        json:
+          booking: id
   - name: The owner cannot unlink the booked room
     request:
       method: DELETE
@@ -159,13 +134,13 @@ stages:
         $ext: { function: conftest:sign_in, extra_kwargs: { user: owner } }
     response:
       status_code: 204
-  - name: The other guest can book now
+  - name: Another guest can book now
     request:
       method: POST
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
       json:
         activity_id: "{activity}"
-        starts_at: "{starts_at}"
+        starts_at: "{monday}T12:00:00Z"
         people: 4
         name: Ada
         email: ada@example.com
@@ -217,7 +192,7 @@ stages:
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{location}/bookings"
       json:
         activity_id: "{activity}"
-        starts_at: "{starts_at}"
+        starts_at: "{monday}T16:00:00Z"
         people: 4
         name: Ada
         email: ada@example.com

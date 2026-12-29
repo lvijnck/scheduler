@@ -80,7 +80,7 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   so each process counts separately.
 - `before_save: my_service.bookings:schedule` on a `create` calls your async function just before saving,
   in the same transaction. It gets the session, the new row, and every row that the request refers to by
-  name: `schedule(db, booking, location, activity)`. It may fill fields or raise an `HTTPException`. The
+  name, including the scope: `schedule(db, booking, tenant, location, activity)`. It may fill fields or raise an `HTTPException`. The
   generator no longer reports required fields missing from `fields`; if your function forgets one, the
   request fails with a 500.
 - Every model has a `deleted` column, which responses include. Generated endpoints leave out rows where it

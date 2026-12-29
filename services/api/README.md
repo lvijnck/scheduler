@@ -67,7 +67,8 @@ Set up a location in this order, as owner or manager. Paths start with `/tenants
 Guests then book with `POST /locations/{location_id}/bookings`. The API picks the smallest free resource.
 An activity and a resource with bookings cannot be unlinked: the database refuses it. Deleting an
 activity or resource only hides it, so it takes no new bookings and existing ones stay.
-Lists show what was deleted with `?deleted=true`. Bookings can be made up to a year ahead. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
+Lists show what was deleted with `?deleted=true`. Bookings can be made up to
+`max_days_ahead` days ahead, a setting of the tenant that is 365 by default. The rules are in `src/api/bookings.py` and `src/api/opening.py`. Changing slots, durations or capacity does not change
 bookings that already exist.
 
 Guests may try 10 bookings per hour from one IP address, counted per process. Behind a proxy, set
