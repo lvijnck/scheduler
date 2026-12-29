@@ -13,6 +13,13 @@
  */
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import type { ActivityItemRead } from './ActivityItemRead';
+import {
+    ActivityItemReadFromJSON,
+    ActivityItemReadFromJSONTyped,
+    ActivityItemReadToJSON,
+    ActivityItemReadToJSONTyped,
+} from './ActivityItemRead';
 import type { ResourceRead } from './ResourceRead';
 import {
     ResourceReadFromJSON,
@@ -58,6 +65,10 @@ export interface ActivityRead {
     /**
      * 
      */
+    items: Array<ActivityItemRead>;
+    /**
+     * 
+     */
     resources: Array<ResourceRead>;
 }
 
@@ -72,6 +83,7 @@ export function instanceOfActivityRead(value: object): value is ActivityRead {
     if ((!('durationMinutes' in (value as Record<string, any>)) && !('duration_minutes' in (value as Record<string, any>))) || ((value as Record<string, any>)['durationMinutes'] === undefined && (value as Record<string, any>)['duration_minutes'] === undefined)) return false;
     if (!('name' in value) || value['name'] === undefined) return false;
     if ((!('tenantId' in (value as Record<string, any>)) && !('tenant_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['tenantId'] === undefined && (value as Record<string, any>)['tenant_id'] === undefined)) return false;
+    if (!('items' in value) || value['items'] === undefined) return false;
     if (!('resources' in value) || value['resources'] === undefined) return false;
     return true;
 }
@@ -93,6 +105,7 @@ export function ActivityReadFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'durationMinutes': json['duration_minutes'],
         'name': json['name'],
         'tenantId': json['tenant_id'],
+        'items': ((json['items'] as Array<any>).map(ActivityItemReadFromJSON)),
         'resources': ((json['resources'] as Array<any>).map(ResourceReadFromJSON)),
     };
 }
@@ -115,6 +128,7 @@ export function ActivityReadToJSONTyped(value?: ActivityRead | null, ignoreDiscr
         'duration_minutes': value['durationMinutes'],
         'name': value['name'],
         'tenant_id': value['tenantId'],
+        'items': ((value['items'] as Array<any>).map(ActivityItemReadToJSON)),
         'resources': ((value['resources'] as Array<any>).map(ResourceReadToJSON)),
     };
 }

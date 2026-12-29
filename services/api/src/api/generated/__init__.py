@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from .base import metadata as metadata
 from .models.activity import Activity as Activity
+from .models.activity_item import ActivityItem as ActivityItem
 from .models.activity_resource import ActivityResource as ActivityResource
 from .models.booking import Booking as Booking
 from .models.closing_slot import ClosingSlot as ClosingSlot
@@ -21,6 +22,7 @@ from .routes.tenants.locations.bookings.routes import all_router as bookings_all
 from .routes.tenants.locations.bookings.routes import router as bookings_router
 from .routes.tenants.locations.closing_slots.routes import router as closing_slots_router
 from .routes.countries.routes import router as countries_router
+from .routes.tenants.activities.items.routes import router as items_router
 from .routes.tenants.locations.routes import router as locations_router
 from .routes.tenants.memberships.routes import router as memberships_router
 from .routes.tenants.locations.opening_slots.routes import router as opening_slots_router
@@ -35,6 +37,7 @@ router.include_router(bookings_all_router)
 router.include_router(bookings_router)
 router.include_router(closing_slots_router)
 router.include_router(countries_router)
+router.include_router(items_router)
 router.include_router(locations_router)
 router.include_router(memberships_router)
 router.include_router(opening_slots_router)

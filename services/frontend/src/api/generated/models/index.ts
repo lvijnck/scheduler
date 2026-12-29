@@ -1,6 +1,9 @@
 /* tslint:disable */
 /* eslint-disable */
 export * from './ActivityCreate';
+export * from './ActivityItemCreate';
+export * from './ActivityItemRead';
+export * from './ActivityItemUpdate';
 export * from './ActivityRead';
 export * from './ActivityResourceCreate';
 export * from './ActivityResourceRead';
@@ -23,6 +26,7 @@ export * from './MembershipUpdate';
 export * from './OpeningSlotCreate';
 export * from './OpeningSlotRead';
 export * from './OpeningSlotUpdate';
+export * from './PageActivityItemRead';
 export * from './PageActivityRead';
 export * from './PageActivityResourceRead';
 export * from './PageBookingRead';

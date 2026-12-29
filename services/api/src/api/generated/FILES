@@ -4,6 +4,7 @@ auth.py
 base.py
 models/__init__.py
 models/activity.py
+models/activity_item.py
 models/activity_resource.py
 models/booking.py
 models/closing_slot.py
@@ -21,6 +22,9 @@ routes/countries/routes.py
 routes/countries/schemas.py
 routes/tenants/__init__.py
 routes/tenants/activities/__init__.py
+routes/tenants/activities/items/__init__.py
+routes/tenants/activities/items/routes.py
+routes/tenants/activities/items/schemas.py
 routes/tenants/activities/routes.py
 routes/tenants/activities/schemas.py
 routes/tenants/activity_resources/__init__.py

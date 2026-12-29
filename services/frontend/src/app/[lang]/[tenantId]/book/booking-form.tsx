@@ -19,12 +19,14 @@ import { ColorPicker } from "./color-picker";
 import { Dropdown } from "./dropdown";
 import { OptionGroup } from "./option-group";
 import { startTimes, type OpeningHours } from "./start-times";
+import { Timeline, type Item } from "./timeline";
 
 type Location = OpeningHours & { id: string; name: string };
 type Activity = {
   id: string;
   name: string;
   durationMinutes: number;
+  items: Item[];
   groups: { locationId: string; min: number; max: number }[];
 };
 type Props = {
@@ -58,6 +60,8 @@ export function BookingForm({
   const [needsTime, setNeedsTime] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const timePicker = useRef<HTMLDivElement>(null);
+  const timeline = useRef<HTMLDivElement>(null);
 
   // A choice that is no longer possible, falls back to the first that is.
   const location =
@@ -86,8 +90,8 @@ export function BookingForm({
   while (daysUntilOpen < 365 && !timesOn(later(daysUntilOpen)).length)
     daysUntilOpen++;
   const firstDay = later(daysUntilOpen);
-  const day = chosenDay && timesOn(chosenDay).length ? chosenDay : firstDay;
-  const times = timesOn(day);
+  const times = chosenDay ? timesOn(chosenDay) : [];
+  const day = times.length ? chosenDay : undefined;
   const start = times.find((time) => +time === chosenStart);
   const time = (date: Date) =>
     date.toLocaleTimeString(t.locale, {
@@ -95,9 +99,10 @@ export function BookingForm({
       timeStyle: "short",
     });
   const date = (options: Intl.DateTimeFormatOptions) =>
-    day.toLocaleDateString(t.locale, options);
+    day?.toLocaleDateString(t.locale, options) ?? "";
   const when = `${date({ weekday: "short", day: "numeric", month: "long" })}${start ? `, ${time(start)}` : ""}`;
 
+  const length = activity.durationMinutes * 60_000;
   const duration = [
     [Math.floor(activity.durationMinutes / 60), t.hours],
     [activity.durationMinutes % 60, t.minutes],
@@ -123,6 +128,12 @@ export function BookingForm({
     const next = new URLSearchParams(search);
     next.set(name, id);
     window.history.replaceState(null, "", `?${next}`);
+  }
+
+  // The next choice appears below the previous one, which can be outside the panel.
+  function show(change: () => void, next: typeof timeline) {
+    flushSync(change);
+    next.current?.scrollIntoView({ block: "nearest" });
   }
 
   function chooseColor(next: Color) {
@@ -251,7 +262,7 @@ export function BookingForm({
                     <div
                       role="group"
                       aria-labelledby="people"
-                      className="-ml-3 flex items-center"
+                      className="flex items-center justify-between rounded-lg bg-raised"
                     >
                       <Button
                         variant="ghost"
@@ -284,13 +295,13 @@ export function BookingForm({
                       required
                       locale={t.locale === "nl-BE" ? nlBE : enGB}
                       today={today}
-                      defaultMonth={day}
+                      defaultMonth={day ?? firstDay}
                       startMonth={today}
                       endMonth={
                         new Date(today.getFullYear() + 1, today.getMonth())
                       }
                       selected={day}
-                      onSelect={setDay}
+                      onSelect={(day) => show(() => setDay(day), timePicker)}
                       disabled={(d) => timesOn(d).length === 0}
                       showOutsideDays={false}
                       className="w-full bg-transparent p-0 [--cell-radius:999px] [--cell-size:--spacing(10)]"
@@ -305,22 +316,37 @@ export function BookingForm({
                       }}
                     />
                   </section>
-                  {times.length > 0 ? (
-                    <OptionGroup
-                      title={t.time}
-                      value={start ? String(+start) : ""}
-                      onChange={(id) => {
-                        setDay(day);
-                        setStart(Number(id));
-                        setNeedsTime(false);
-                      }}
-                      options={times.map((t) => ({
-                        id: String(+t),
-                        label: time(t),
-                      }))}
-                    />
-                  ) : (
-                    <p>{t.noTimes}</p>
+                  {!timesOn(firstDay).length && <p>{t.noTimes}</p>}
+                  {day && (
+                    <div ref={timePicker} className="scroll-mb-8">
+                      <OptionGroup
+                        title={t.time}
+                        value={start ? String(+start) : ""}
+                        onChange={(id) =>
+                          show(() => {
+                            setStart(Number(id));
+                            setNeedsTime(false);
+                          }, timeline)
+                        }
+                        options={times.map((t) => ({
+                          id: String(+t),
+                          label: time(t),
+                        }))}
+                      />
+                    </div>
+                  )}
+                  {start && (
+                    <div ref={timeline} className="scroll-mb-8">
+                      <Timeline
+                        title={t.schedule}
+                        from={+times[0]}
+                        to={+times[times.length - 1] + length}
+                        start={+start}
+                        end={+start + length}
+                        items={activity.items}
+                        time={time}
+                      />
+                    </div>
                   )}
                 </div>
                 <div className="flex flex-none items-center justify-between gap-5">

@@ -82,8 +82,21 @@ models:
       duration_minutes: { type: integer, ge: 1, le: 10080 } # at most a week
     relations:
       resources: { model: Resource, through: ActivityResource }
+      items: { model: ActivityItem }
     unique:
       - [tenant, name]
+
+  # What happens during an activity, such as game 1, a break and game 2. An item lasts until the next one
+  # starts, and the last until the activity ends. So the times always add up.
+  ActivityItem:
+    table: activity_items
+    fields:
+      tenant: { ref: Tenant }
+      activity: { ref: Activity, on_delete: cascade }
+      name: { type: string, min_length: 1, max_length: 200 }
+      start_minute: { type: integer, ge: 0, le: 10079 } # counted from the start of the activity
+    unique:
+      - [activity, start_minute]
 
   # Where an activity can take place.
   ActivityResource:
@@ -249,6 +262,16 @@ resources:
         soft: true # bookings keep referring to it
       get: { access: [guest] }
       list: { access: [guest], sort: [name] }
+
+  items:
+    model: ActivityItem
+    scope: tenant
+    parent: activity
+    operations:
+      create: { access: [owner, manager], fields: [name, start_minute] }
+      update: { access: [owner, manager], fields: [name, start_minute] }
+      delete: { access: [owner, manager] }
+      list: { access: [guest], sort: [start_minute] }
 
   activity_resources:
     model: ActivityResource

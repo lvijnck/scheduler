@@ -181,6 +181,38 @@ stages:
     response:
       status_code: 201
       save: { json: { three_games: id } }
+  - name: Two games start with game 1
+    request: &two_games_item
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activities/{two_games}/items"
+      headers: *manager
+      json: { name: Game 1, start_minute: 0 }
+    response: { status_code: 201 }
+  - name: Two games continue with a break after 15 minutes
+    request: { <<: *two_games_item, json: { name: Break, start_minute: 15 } }
+    response: { status_code: 201 }
+  - name: Two games continue with game 2 after 30 minutes
+    request: { <<: *two_games_item, json: { name: Game 2, start_minute: 30 } }
+    response: { status_code: 201 }
+  - name: Three games start with game 1
+    request: &three_games_item
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activities/{three_games}/items"
+      headers: *manager
+      json: { name: Game 1, start_minute: 0 }
+    response: { status_code: 201 }
+  - name: Three games continue with a break after 15 minutes
+    request: { <<: *three_games_item, json: { name: Break, start_minute: 15 } }
+    response: { status_code: 201 }
+  - name: Three games continue with game 2 after 30 minutes
+    request: { <<: *three_games_item, json: { name: Game 2, start_minute: 30 } }
+    response: { status_code: 201 }
+  - name: Three games continue with a break after 45 minutes
+    request: { <<: *three_games_item, json: { name: Break, start_minute: 45 } }
+    response: { status_code: 201 }
+  - name: Three games continue with game 3 after 60 minutes
+    request: { <<: *three_games_item, json: { name: Game 3, start_minute: 60 } }
+    response: { status_code: 201 }
   - name: One game can be played in Hasselt
     request: &link
       method: POST
@@ -234,6 +266,18 @@ stages:
         items:
           - { id: "{hasselt}", city: Hasselt }
           - { id: "{leuven}", city: Leuven }
+
+  - name: A guest sees what happens during two games
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/activities/{two_games}/items"
+    response:
+      status_code: 200
+      json:
+        items:
+          - { name: Game 1, start_minute: 0 }
+          - { name: Break, start_minute: 15 }
+          - { name: Game 2, start_minute: 30 }
 
   # The API allows 10 of these requests per hour for each address.
   - name: A guest books a game in Hasselt and gets the arena

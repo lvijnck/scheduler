@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fastendpoints import types
 
+from ....routes.tenants.activities.items.schemas import ActivityItemRead
 from ....routes.tenants.locations.resources.schemas import ResourceRead
 
 
@@ -35,4 +36,5 @@ class ActivityRead(BaseModel):
     duration_minutes: int
     name: str
     tenant_id: UUID
+    items: list[ActivityItemRead]
     resources: list[ResourceRead]

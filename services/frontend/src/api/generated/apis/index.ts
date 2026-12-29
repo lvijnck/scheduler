@@ -6,6 +6,7 @@ export * from './BookingsApi';
 export * from './ClosingSlotsApi';
 export * from './CountriesApi';
 export * from './DefaultApi';
+export * from './ItemsApi';
 export * from './LocationsApi';
 export * from './MembershipsApi';
 export * from './OpeningSlotsApi';

@@ -31,12 +31,15 @@ All belong to a tenant. Everyone can read all but the bookings; owners and manag
 | ------------------ | --------------------------------------------------------------------------------------- |
 | `Resource`         | location, name, min_capacity, max_capacity                                              |
 | `Activity`         | name, duration_minutes                                                                  |
+| `ActivityItem`     | activity, name, start_minute: such as game 1, a break and game 2                        |
 | `ActivityResource` | activity, resource: where an activity may take place                                    |
 | `OpeningSlot`      | location, starts_at, ends_at, frequency                                                 |
 | `ClosingSlot`      | location, starts_at, ends_at, frequency                                                 |
 | `Booking`          | location, activity, resource, starts_at, ends_at, people, name, email, phone (optional) |
 
 A `ClosingSlot` closes a location from one moment to another, such as for a holiday, whatever its opening slots say. No booking may overlap it. Bookings that already exist stay.
+
+An `ActivityItem` lasts until the next one starts, and the last until the activity ends. So the times always add up. Items only inform guests: a booking keeps the resource for the whole activity, including breaks.
 
 **Deleting** never touches bookings. Activities and resources are only marked as deleted: they take no new bookings, and existing bookings keep referring to them. The link between an activity and a resource is really removed, which the database refuses while any booking uses it (409).
 
@@ -47,6 +50,7 @@ Resources, opening slots and bookings belong to a location, so the location is i
 | Path                                                         | For                                   |
 | ------------------------------------------------------------ | ------------------------------------- |
 | `/tenants/{tenant_id}/activities`                            | Activities, shared by all locations   |
+| `/tenants/{tenant_id}/activities/{activity_id}/items`        | What happens during an activity       |
 | `/tenants/{tenant_id}/activity_resources`                    | Which activity may use which resource |
 | `/tenants/{tenant_id}/locations/{location_id}/resources`     | Resources                             |
 | `/tenants/{tenant_id}/locations/{location_id}/opening_slots` | Opening slots                         |

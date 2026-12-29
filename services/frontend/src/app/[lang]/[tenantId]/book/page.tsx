@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ResponseError } from "@/api/generated";
+import { ResponseError, type ActivityRead } from "@/api/generated";
 import { activitiesApi, locationsApi } from "@/lib/api";
 import { COLORS } from "@/lib/colors";
 import { getDictionary } from "@/lib/dictionary";
@@ -66,6 +66,7 @@ async function load(tenantId: string) {
     id: activity.id,
     name: activity.name,
     durationMinutes: activity.durationMinutes,
+    items: items(activity),
     groups: activity.resources.map((resource) => ({
       locationId: resource.locationId,
       min: resource.minCapacity,
@@ -84,6 +85,15 @@ async function load(tenantId: string) {
       closingSlots: location.closingSlots.map(slot),
     }));
   return { locations, activities, now: Date.now() };
+}
+
+/** In order. An activity without items is one item itself. */
+function items({ name, durationMinutes, items }: ActivityRead) {
+  const during = items
+    .filter(({ startMinute }) => startMinute < durationMinutes)
+    .map(({ name, startMinute }) => ({ name, startMinute }))
+    .sort((a, b) => a.startMinute - b.startMinute);
+  return during.length ? during : [{ name, startMinute: 0 }];
 }
 
 const slot = ({ startsAt, endsAt, frequency }: Slot): Slot => ({
