@@ -26,4 +26,6 @@ uv run ruff format --check .   # check formatting
 
 1. Create `services/<name>/` with its own `pyproject.toml` (`[project] name = "<name>"`)
    and code under `services/<name>/src/<name>/`.
-2. Run `uv lock` from the repository root. The `services/*` glob picks the new member up.
+2. Add the service's import package to `known-first-party` under `[tool.ruff.lint.isort]`
+   in the root `pyproject.toml`.
+3. Run `uv lock` from the repository root. The `services/*` glob picks the new member up.

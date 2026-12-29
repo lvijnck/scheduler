@@ -19,7 +19,10 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
+# Add each service's import package here when it joins the workspace.
 known-first-party = ["api"]
 
 [tool.pytest.ini_options]
 testpaths = ["services"]
+# importlib mode lets services reuse test file names (e.g. tests/test_health.py).
+addopts = ["--import-mode=importlib"]
