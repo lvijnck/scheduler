@@ -149,13 +149,18 @@ def test_tenant_sets_how_far_ahead(site) -> None:
 
 
 def test_booking_keeps_its_price(site) -> None:
-    for i in (1, 2, 3):
+    for i in range(4):
         site.add_room(f"Room {i}")
     activity = f"{site.tenant}/activities/{site.activity}"
     assert site.book().json()["price"] is None
     bookings = []
-    for price, total in ((10.1, 30.3), (20, 60)):  # 10.1 * 3 is 30.299999999999997
-        change = site.client.patch(activity, json={"price": price}, headers=site.headers)
+    # 10.1 * 3 is 30.299999999999997
+    for prices, total in (
+        ({"price_per_person": 10.1}, 30.3),
+        ({"base_price": 25, "price_per_person": 20}, 85),
+        ({"price_per_person": None}, 25),
+    ):
+        change = site.client.patch(activity, json=prices, headers=site.headers)
         assert change.status_code == 200
         bookings.append((site.book(people=3).json()["id"], total))
     for booking, total in bookings:

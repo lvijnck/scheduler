@@ -30,7 +30,7 @@ All belong to a tenant. Everyone can read all but the bookings; owners and manag
 | Model              | Fields                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------- |
 | `Resource`         | location, name, min_capacity, max_capacity                                              |
-| `Activity`         | name, duration_minutes, price (optional): per person, in euros                          |
+| `Activity`         | name, duration_minutes, base_price and price_per_person (optional), in euros            |
 | `ActivityItem`     | activity, name, start_minute: such as game 1, a break and game 2                        |
 | `ActivityResource` | activity, resource: where an activity may take place                                    |
 | `OpeningSlot`      | location, starts_at, ends_at, frequency                                                 |
@@ -77,7 +77,7 @@ A slot repeats in local time, so 18:00 stays 18:00 when the clock changes. It do
 A guest sends the activity, start time, number of people, name, email and optionally a phone number to `POST /tenants/{tenant_id}/locations/{location_id}/bookings`. The API then:
 
 1. Checks the rate limit (429).
-2. Calculates the end from the activity's duration, and the price from its price per person. The booking keeps that price. The start must be within the tenant's `max_days_ahead` (422), which is 365 by default and set by the owner.
+2. Calculates the end from the activity's duration, and the price: the base price plus the price per person for everyone. The booking keeps that price. The start must be within the tenant's `max_days_ahead` (422), which is 365 by default and set by the owner.
 3. Checks that the booking fits in an opening slot and overlaps no closing slot (422). Slots that touch count as one.
 4. Finds resources there that allow the activity and fit the group (422 if none).
 5. Locks the location, so two simultaneous requests cannot get the same resource, and takes the smallest that is free (409 if none).

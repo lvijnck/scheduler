@@ -22,8 +22,7 @@ async def schedule(
     if not now < booking.starts_at < now + timedelta(days=tenant.max_days_ahead):
         raise HTTPException(422, f"The start must be within the next {tenant.max_days_ahead} days")
     booking.ends_at = booking.starts_at + timedelta(minutes=activity.duration_minutes)
-    if activity.price is not None:
-        booking.price = round(activity.price * booking.people, 2)
+    booking.price = total_price(activity, booking.people)
     if not is_open(location, booking.starts_at, booking.ends_at):
         raise HTTPException(422, "The location is not open for the whole activity")
 
@@ -53,3 +52,11 @@ async def schedule(
         ActivityResource.resource_id == booking.resource_id,
     )
     booking.activity_resource_id = (await db.exec(link)).one()
+
+
+def total_price(activity: Activity, people: int) -> float | None:
+    """What a group pays, in euros. None if the activity has no prices."""
+    base, per_person = activity.base_price, activity.price_per_person
+    if base is None and per_person is None:
+        return None
+    return round((base or 0) + (per_person or 0) * people, 2)

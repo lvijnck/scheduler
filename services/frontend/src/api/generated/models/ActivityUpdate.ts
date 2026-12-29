@@ -22,6 +22,10 @@ export interface ActivityUpdate {
     /**
      * 
      */
+    basePrice?: number | null | undefined;
+    /**
+     * 
+     */
     durationMinutes?: number | undefined;
     /**
      * 
@@ -30,7 +34,7 @@ export interface ActivityUpdate {
     /**
      * 
      */
-    price?: number | null | undefined;
+    pricePerPerson?: number | null | undefined;
 }
 
 /**
@@ -50,9 +54,10 @@ export function ActivityUpdateFromJSONTyped(json: any, ignoreDiscriminator: bool
     }
     return {
         
+        'basePrice': json['base_price'] === undefined ? undefined : json['base_price'] === null ? null : json['base_price'],
         'durationMinutes': json['duration_minutes'] == null ? undefined : json['duration_minutes'],
         'name': json['name'] == null ? undefined : json['name'],
-        'price': json['price'] === undefined ? undefined : json['price'] === null ? null : json['price'],
+        'pricePerPerson': json['price_per_person'] === undefined ? undefined : json['price_per_person'] === null ? null : json['price_per_person'],
     };
 }
 
@@ -67,9 +72,10 @@ export function ActivityUpdateToJSONTyped(value?: ActivityUpdate | null, ignoreD
 
     return {
         
+        'base_price': value['basePrice'],
         'duration_minutes': value['durationMinutes'],
         'name': value['name'],
-        'price': value['price'],
+        'price_per_person': value['pricePerPerson'],
     };
 }
 

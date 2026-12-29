@@ -34,8 +34,10 @@ type Activity = {
   id: string;
   name: string;
   durationMinutes: number;
-  /** Per person, in euros. */
-  price?: number;
+  /** In euros: a group pays the base price plus the price per person for everyone. */
+  basePrice: number;
+  pricePerPerson: number;
+  hasPrice: boolean;
   groups: { locationId: string; min: number; max: number }[];
 };
 type Props = {
@@ -158,12 +160,19 @@ export function BookingForm({
     day?.toLocaleDateString(t.locale, options) ?? "";
   const when = `${date({ weekday: "short", day: "numeric", month: "long" })}${start ? `, ${time(start)}` : ""}`;
 
-  const price =
-    activity.price !== undefined &&
-    (activity.price * people).toLocaleString(t.locale, {
-      style: "currency",
-      currency: "EUR",
-    });
+  const euros = (amount: number) =>
+    amount.toLocaleString(t.locale, { style: "currency", currency: "EUR" });
+  const total =
+    activity.hasPrice &&
+    euros(activity.basePrice + activity.pricePerPerson * people);
+  /** Leaves out what is zero, unless the activity is free. */
+  const prices = ({ basePrice, pricePerPerson, hasPrice }: Activity) =>
+    [
+      (basePrice || (hasPrice && !pricePerPerson)) && euros(basePrice),
+      pricePerPerson && `${euros(pricePerPerson)} ${t.perPerson}`,
+    ]
+      .filter(Boolean)
+      .join(" + ");
 
   const duration = (minutes: number) =>
     [
@@ -239,7 +248,7 @@ export function BookingForm({
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg [&::-webkit-details-marker]:hidden">
         <strong className="font-medium">
-          {price ? `${t.total}: ${price}` : when}
+          {total ? `${t.total}: ${total}` : when}
         </strong>
         <span className="flex items-center gap-2">
           {t.details}
@@ -345,7 +354,7 @@ export function BookingForm({
                     options={activities.map((a) => ({
                       id: a.id,
                       label: a.name,
-                      detail: duration(a.durationMinutes),
+                      detail: prices(a),
                       disabled: !possible.includes(a),
                     }))}
                   />

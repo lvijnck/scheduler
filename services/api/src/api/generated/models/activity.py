@@ -17,9 +17,10 @@ class Activity(Base, table=True):
         Index(None, "tenant_id", "name", unique=True, postgresql_where=text("NOT deleted")),
     )
 
+    base_price: float | None = None
     duration_minutes: int = Field(sa_type=BigInteger)
     name: str
-    price: float | None = None
+    price_per_person: float | None = None
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
     items: list[ActivityItem] = Relationship(
         sa_relationship_kwargs={

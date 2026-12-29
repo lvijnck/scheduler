@@ -55,8 +55,8 @@ Set up a location in this order, as owner or manager. Paths start with `/tenants
 
 1. `POST /locations/{location_id}/resources`: what can be booked, such as an escape room. For three
    identical rooms, create three. `min_capacity` and `max_capacity` are the smallest and largest group.
-2. `POST /activities`: what people do there, how long it takes, and optionally `price`: the price per
-   person, in euros. Optionally split it with
+2. `POST /activities`: what people do there, how long it takes, and optionally what it costs in euros:
+   a `base_price` for the group plus a `price_per_person`. Optionally split it with
    `POST /activities/{activity_id}/items`, such as game 1 at minute 0, a break at 15 and game 2 at 30.
 3. `POST /activity_resources`: in which resources the activity can take place.
 4. `POST /locations/{location_id}/opening_slots`: when the location is open. Send the first period, as

@@ -68,7 +68,9 @@ async function load(tenantId: string) {
     id: activity.id,
     name: activity.name,
     durationMinutes: activity.durationMinutes,
-    price: activity.price ?? undefined,
+    basePrice: activity.basePrice ?? 0,
+    pricePerPerson: activity.pricePerPerson ?? 0,
+    hasPrice: activity.basePrice != null || activity.pricePerPerson != null,
     groups: activity.resources.map((resource) => ({
       locationId: resource.locationId,
       min: resource.minCapacity,

@@ -82,8 +82,10 @@ models:
       tenant: { ref: Tenant }
       name: { type: string, min_length: 1, max_length: 200 }
       duration_minutes: { type: integer, ge: 1, le: 10080 } # at most a week
-      # Per person, in euros. Empty when it is not known.
-      price: { type: float, optional: true, ge: 0 }
+      # In euros. A group pays the base price plus the price per person for everyone. Empty counts as
+      # zero, but if both are empty, the price is not known.
+      base_price: { type: float, optional: true, ge: 0 }
+      price_per_person: { type: float, optional: true, ge: 0 }
     relations:
       resources: { model: Resource, through: ActivityResource }
       items: { model: ActivityItem }
@@ -153,7 +155,7 @@ models:
       starts_at: { type: datetime }
       ends_at: { type: datetime }
       people: { type: integer, ge: 1 }
-      # For the whole group, in euros. Stays the same when the activity's price changes.
+      # For the whole group, in euros. Stays the same when the activity's prices change.
       price: { type: float, optional: true, ge: 0 }
       name: { type: string, min_length: 1, max_length: 200 }
       email: { type: string, max_length: 320, pattern: '^[^@\s]+@[^@\s]+$' }
@@ -279,10 +281,10 @@ resources:
     operations:
       create:
         access: [owner, manager]
-        fields: [name, duration_minutes, price]
+        fields: [name, duration_minutes, base_price, price_per_person]
       update:
         access: [owner, manager]
-        fields: [name, duration_minutes, price]
+        fields: [name, duration_minutes, base_price, price_per_person]
       delete:
         access: [owner, manager]
         soft: true # bookings keep referring to it

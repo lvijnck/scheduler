@@ -171,21 +171,21 @@ stages:
       method: POST
       url: "{tavern.env_vars.API_URL}/tenants/{company}/activities"
       headers: *manager
-      json: { name: 1 game, duration_minutes: 15, price: 10 }
+      json: { name: 1 game, duration_minutes: 15, base_price: 20, price_per_person: 10 }
     response:
       status_code: 201
       save: { json: { one_game: id } }
   - name: Guests can play two games
     request:
       <<: *add_activity
-      json: { name: 2 games, duration_minutes: 45, price: 18 }
+      json: { name: 2 games, duration_minutes: 45, base_price: 20, price_per_person: 18 }
     response:
       status_code: 201
       save: { json: { two_games: id } }
   - name: Guests can play three games
     request:
       <<: *add_activity
-      json: { name: 3 games, duration_minutes: 75, price: 25 }
+      json: { name: 3 games, duration_minutes: 75, base_price: 20, price_per_person: 25 }
     response:
       status_code: 201
       save: { json: { three_games: id } }
@@ -289,11 +289,11 @@ stages:
           - { id: "{hasselt}", city: Hasselt }
           - { id: "{leuven}", city: Leuven }
 
-  - name: A guest sees the price of two games
+  - name: A guest sees the prices of two games
     request:
       method: GET
       url: "{tavern.env_vars.API_URL}/tenants/{company}/activities/{two_games}"
-    response: { status_code: 200, json: { price: 18 } }
+    response: { status_code: 200, json: { base_price: 20, price_per_person: 18 } }
   - name: A guest sees what happens during two games
     request:
       method: GET
@@ -350,7 +350,7 @@ stages:
         email: ada@example.com
     response:
       status_code: 201
-      json: { resource_id: "{hasselt_arena}", price: 200 }
+      json: { resource_id: "{hasselt_arena}", price: 220 }
       save: { json: { booking: id } }
   - name: Another guest is too late
     request: *book_hasselt
