@@ -173,31 +173,12 @@ export function BookingForm({
   return (
     <div
       data-color={color}
-      className="relative min-h-svh bg-background text-foreground transition-colors duration-500"
+      className="flex min-h-svh flex-col items-center gap-3 bg-background p-3 text-foreground transition-colors duration-500 lg:justify-center"
     >
-      <header className="absolute inset-x-0 top-0 z-10 flex justify-end px-[max(5vw,20px)] py-3 lg:py-5">
-        <div className="flex items-center gap-4">
-          <nav aria-label={t.language} className="flex gap-4">
-            {LANGUAGES.map((language) => (
-              <Link
-                key={language}
-                href={`/${language}/${tenantId}/book?${search}`}
-                hrefLang={language}
-                aria-current={t.locale.startsWith(language) || undefined}
-                className="flex min-h-11 items-center uppercase underline decoration-transparent decoration-[1.5px] underline-offset-[7px] hover:decoration-line aria-[current]:font-medium aria-[current]:decoration-current"
-              >
-                {language}
-              </Link>
-            ))}
-          </nav>
-          <ColorPicker t={t} value={color} onChange={chooseColor} />
-        </div>
-      </header>
-
-      <main className="pt-20 lg:pt-24">
+      <main className="w-full lg:w-[calc(max(440px,36vw)-max(5vw,20px))]">
         <div
           ref={panel}
-          className="mx-3 mb-9 flex flex-col rounded-lg bg-panel px-5 py-6 transition-colors duration-500 lg:mr-[max(5vw,20px)] lg:mb-7 lg:ml-auto lg:max-h-[calc(100svh-124px)] lg:w-[calc(max(440px,36vw)-max(5vw,20px))] lg:p-8"
+          className="flex flex-col rounded-lg bg-panel px-5 py-6 transition-colors duration-500 lg:max-h-[calc(100svh-124px)] lg:p-8"
         >
           {result.status === "booked" ? (
             <div className="grid gap-6" role="status">
@@ -482,6 +463,22 @@ export function BookingForm({
           )}
         </div>
       </main>
+      <footer className="flex items-center gap-4">
+        <nav aria-label={t.language} className="flex gap-4">
+          {LANGUAGES.map((language) => (
+            <Link
+              key={language}
+              href={`/${language}/${tenantId}/book?${search}`}
+              hrefLang={language}
+              aria-current={t.locale.startsWith(language) || undefined}
+              className="flex min-h-11 items-center uppercase underline decoration-transparent decoration-[1.5px] underline-offset-[7px] hover:decoration-line aria-[current]:font-medium aria-[current]:decoration-current"
+            >
+              {language}
+            </Link>
+          ))}
+        </nav>
+        <ColorPicker t={t} value={color} onChange={chooseColor} />
+      </footer>
     </div>
   );
 }
