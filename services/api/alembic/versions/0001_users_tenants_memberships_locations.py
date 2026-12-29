@@ -1,6 +1,7 @@
 """users tenants memberships locations"""
 
 import sqlalchemy as sa
+import sqlmodel
 from alembic import op
 
 revision = "0001"
@@ -16,17 +17,17 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
         sa.Column(
             "last_updated_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.Column("name", sa.Text(), nullable=False),
+        sa.Column("name", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_tenants")),
     )
     op.create_table(
@@ -34,18 +35,18 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
         sa.Column(
             "last_updated_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.Column("email", sa.Text(), nullable=True),
-        sa.Column("subject", sa.Text(), nullable=False),
+        sa.Column("email", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+        sa.Column("subject", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_users")),
         sa.UniqueConstraint("subject", name=op.f("uq_users_subject")),
     )
@@ -54,25 +55,25 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
         sa.Column(
             "last_updated_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.Column("city", sa.Text(), nullable=False),
-        sa.Column("country", sa.Text(), nullable=False),
-        sa.Column("latitude", sa.Double(), nullable=True),
-        sa.Column("longitude", sa.Double(), nullable=True),
-        sa.Column("name", sa.Text(), nullable=False),
-        sa.Column("postal_code", sa.Text(), nullable=False),
-        sa.Column("street", sa.Text(), nullable=False),
+        sa.Column("city", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("country", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("latitude", sa.Float(), nullable=True),
+        sa.Column("longitude", sa.Float(), nullable=True),
+        sa.Column("name", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("postal_code", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("street", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
-        sa.Column("timezone", sa.Text(), nullable=False),
+        sa.Column("timezone", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.ForeignKeyConstraint(
             ["tenant_id"], ["tenants.id"], name=op.f("fk_locations_tenant_id"), ondelete="RESTRICT"
         ),
@@ -85,17 +86,17 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
         sa.Column(
             "last_updated_at",
-            sa.DateTime(timezone=True),
+            sqlmodel.sql.sqltypes.UTCDateTime(),
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.Column("role", sa.Text(), nullable=False),
+        sa.Column("role", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.ForeignKeyConstraint(
