@@ -3,7 +3,7 @@
 
 [tool.uv.workspace]
 members = ["packages/*", "services/*"]
-exclude = ["services/frontend"] # Next.js
+exclude = ["services/frontend", "services/tavern"] # Next.js, and tests with their own image
 
 [dependency-groups]
 dev = [
@@ -33,4 +33,5 @@ known-first-party = ["api", "fastendpoints"]
 [tool.pytest.ini_options]
 testpaths = ["packages", "services"]
 # importlib mode lets services reuse test file names (e.g. tests/test_health.py).
-addopts = ["--import-mode=importlib"]
+# services/tavern runs in its own container, see `make test-api`.
+addopts = ["--import-mode=importlib", "--ignore=services/tavern"]

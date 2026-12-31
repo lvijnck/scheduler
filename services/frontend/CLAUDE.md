@@ -20,9 +20,27 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
 - `src/api/generated` comes from the API. Do not edit it; run `make client` in the repository root after
   the API changes, and commit the result.
 
+## Look
+
+- Use shadcn components from `src/components/ui`; add one with `npx shadcn@latest add <name>`. Leave those
+  files as they come, and style them where they are used.
+- Colours come from the variables in `src/app/globals.css`. Never write a colour in a component.
+
+- The visitor chooses the colours (`src/lib/colors.ts`). They are saved in a cookie, so that the server
+  can render them at once.
+
+## Languages
+
+- Every page exists in Dutch and English, under `/nl` and `/en`. `src/proxy.ts` adds the language to links
+  without one.
+- Never write text in a component. Add it to `en.json` and `nl.json` in `src/dictionaries`, and read it with
+  `getDictionary()`. Client Components get the texts as a prop.
+- Server Actions return a code, not a text. The component looks it up in the dictionary.
+- Format dates and times with the `locale` from the dictionary. Names from the API are not translated.
+
 ## Tenants
 
-- The tenant comes from the URL (`/[tenantId]/...`) and is passed on as an argument.
+- The tenant comes from the URL (`/[lang]/[tenantId]/...`) and is passed on as an argument.
 - Never keep a tenant in an environment variable, a cookie, a module variable or a default.
 - Cached functions take `tenantId` as an argument, so that it is part of the cache key.
 

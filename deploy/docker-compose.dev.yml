@@ -1,13 +1,12 @@
-# Hot reload, on top of docker-compose.yml. Start it from the repository root with:
-#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build
+# Hot reload and test data, on top of docker-compose.yml. Start it with `make up`.
 # The containers use your working copy, so saved changes restart the API within seconds.
-# Changed dependencies need a rebuild: stop and run it again.
+# Changed dependencies need a rebuild: run `make up` again.
 
 services:
   migrate:
     volumes: &source
       - ../packages:/app/packages:ro
-      - ../services:/app/services:ro
+      - ../services/api:/app/services/api:ro
 
   api:
     command:
@@ -28,3 +27,18 @@ services:
     command: npx next dev
     volumes:
       - ../services/frontend/src:/app/src:ro
+
+  # Runs the API tests once, so that you have some data to start with. Then keeps running like migrate.
+  tavern:
+    extends:
+      file: docker-compose.test.yml
+      service: tavern
+    command: sh -c "test -f /database/tested || pytest && touch /database/tested && exec sleep infinity"
+    init: true # so that it stops at once
+    volumes:
+      # Next to the database, so a new database gets new data.
+      - db-data:/database
+    healthcheck:
+      test: test -f /database/tested
+      interval: 1s
+      retries: 60

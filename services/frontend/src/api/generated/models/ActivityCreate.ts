@@ -22,11 +22,19 @@ export interface ActivityCreate {
     /**
      * 
      */
+    basePrice?: number | null | undefined;
+    /**
+     * 
+     */
     durationMinutes: number;
     /**
      * 
      */
     name: string;
+    /**
+     * 
+     */
+    pricePerPerson?: number | null | undefined;
 }
 
 /**
@@ -48,8 +56,10 @@ export function ActivityCreateFromJSONTyped(json: any, ignoreDiscriminator: bool
     }
     return {
         
+        'basePrice': json['base_price'] === undefined ? undefined : json['base_price'] === null ? null : json['base_price'],
         'durationMinutes': json['duration_minutes'],
         'name': json['name'],
+        'pricePerPerson': json['price_per_person'] === undefined ? undefined : json['price_per_person'] === null ? null : json['price_per_person'],
     };
 }
 
@@ -64,8 +74,10 @@ export function ActivityCreateToJSONTyped(value?: ActivityCreate | null, ignoreD
 
     return {
         
+        'base_price': value['basePrice'],
         'duration_minutes': value['durationMinutes'],
         'name': value['name'],
+        'price_per_person': value['pricePerPerson'],
     };
 }
 

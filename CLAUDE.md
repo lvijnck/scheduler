@@ -1,6 +1,6 @@
 # Tests
 
-- Test the running API with Tavern, in `tests/api`. Run it with `make test-api`.
+- Test the running API with Tavern, in `services/tavern`. Run it with `make test-api`.
 - Test what users do, as a story, and not every endpoint for every role: that would only repeat
   `api.yaml`.
 - Do not write Python tests for the generated endpoints in `services/api`.

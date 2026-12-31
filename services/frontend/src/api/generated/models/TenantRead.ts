@@ -43,7 +43,24 @@ export interface TenantRead {
      * 
      */
     name: string;
+    /**
+     * 
+     */
+    theme: TenantReadThemeEnum;
 }
+
+
+/**
+ * @export
+ */
+export const TenantReadThemeEnum = {
+    Brown: 'brown',
+    Navy: 'navy',
+    Sand: 'sand',
+    White: 'white',
+} as const;
+export type TenantReadThemeEnum = typeof TenantReadThemeEnum[keyof typeof TenantReadThemeEnum];
+
 
 /**
  * Check if a given object implements the TenantRead interface.
@@ -55,6 +72,7 @@ export function instanceOfTenantRead(value: object): value is TenantRead {
     if (!('deleted' in value) || value['deleted'] === undefined) return false;
     if ((!('maxDaysAhead' in (value as Record<string, any>)) && !('max_days_ahead' in (value as Record<string, any>))) || ((value as Record<string, any>)['maxDaysAhead'] === undefined && (value as Record<string, any>)['max_days_ahead'] === undefined)) return false;
     if (!('name' in value) || value['name'] === undefined) return false;
+    if (!('theme' in value) || value['theme'] === undefined) return false;
     return true;
 }
 
@@ -74,6 +92,7 @@ export function TenantReadFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'deleted': json['deleted'],
         'maxDaysAhead': json['max_days_ahead'],
         'name': json['name'],
+        'theme': json['theme'],
     };
 }
 
@@ -94,6 +113,7 @@ export function TenantReadToJSONTyped(value?: TenantRead | null, ignoreDiscrimin
         'deleted': value['deleted'],
         'max_days_ahead': value['maxDaysAhead'],
         'name': value['name'],
+        'theme': value['theme'],
     };
 }
 

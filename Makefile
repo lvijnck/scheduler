@@ -5,21 +5,21 @@
 
 ##@ Run the scheduler
 
-up: ## Start everything in the background
-	docker compose -f deploy/docker-compose.yml up --build --detach --wait frontend
+up: ## Start everything in the background, with hot reload and some data from the API tests
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build --detach --wait
 	@echo "Frontend: http://localhost:3001  API: http://localhost:8000/docs  Keycloak: http://localhost:8180 (admin / admin)"
 
 down: ## Stop everything and keep the database
-	docker compose -f deploy/docker-compose.yml down
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml down
 
 reset: ## Stop everything and DELETE the local database
-	docker compose -f deploy/docker-compose.yml down --volumes
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml down --volumes
 
 logs: ## Follow the logs
-	docker compose -f deploy/docker-compose.yml logs --follow
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml logs --follow
 
 ps: ## Show what is running
-	docker compose -f deploy/docker-compose.yml ps
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml ps
 
 ##@ Try it out
 
@@ -60,6 +60,7 @@ install: ## Install all dependencies
 
 test: ## Run all tests (needs Docker)
 	uv run --all-packages pytest
+	npm --prefix services/frontend test
 
 test-api: ## Run the API tests against a temporary copy of everything
 	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build --force-recreate \

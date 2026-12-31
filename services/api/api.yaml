@@ -19,6 +19,8 @@ models:
       name: { type: string, min_length: 1, max_length: 200 }
       # How many days ahead bookings can be made.
       max_days_ahead: { type: integer, default: 365, ge: 1, le: 3650 }
+      # The colours of the booking page. The frontend has their values, in globals.css.
+      theme: { type: enum, values: [sand, white, brown, navy], default: sand }
 
   Membership:
     table: memberships
@@ -80,10 +82,27 @@ models:
       tenant: { ref: Tenant }
       name: { type: string, min_length: 1, max_length: 200 }
       duration_minutes: { type: integer, ge: 1, le: 10080 } # at most a week
+      # In euros. A group pays the base price plus the price per person for everyone. Empty counts as
+      # zero, but if both are empty, the price is not known.
+      base_price: { type: float, optional: true, ge: 0 }
+      price_per_person: { type: float, optional: true, ge: 0 }
     relations:
       resources: { model: Resource, through: ActivityResource }
+      items: { model: ActivityItem }
     unique:
       - [tenant, name]
+
+  # What happens during an activity, such as game 1, a break and game 2. An item lasts until the next one
+  # starts, and the last until the activity ends. So the times always add up.
+  ActivityItem:
+    table: activity_items
+    fields:
+      tenant: { ref: Tenant }
+      activity: { ref: Activity, on_delete: cascade }
+      name: { type: string, min_length: 1, max_length: 200 }
+      start_minute: { type: integer, ge: 0, le: 10079 } # counted from the start of the activity
+    unique:
+      - [activity, start_minute]
 
   # Where an activity can take place.
   ActivityResource:
@@ -136,6 +155,8 @@ models:
       starts_at: { type: datetime }
       ends_at: { type: datetime }
       people: { type: integer, ge: 1 }
+      # For the whole group, in euros. Stays the same when the activity's prices change.
+      price: { type: float, optional: true, ge: 0 }
       name: { type: string, min_length: 1, max_length: 200 }
       email: { type: string, max_length: 320, pattern: '^[^@\s]+@[^@\s]+$' }
       phone: { type: string, optional: true, min_length: 1, max_length: 50 }
@@ -159,12 +180,12 @@ resources:
     operations:
       create:
         access: [user]
-        fields: [name, max_days_ahead]
+        fields: [name, max_days_ahead, theme]
         also_create:
           - model: Membership
             set: { user: $user, tenant: $created, role: owner }
-      update: { access: [owner], fields: [name, max_days_ahead] }
-      get: { access: [owner, manager, staff] }
+      update: { access: [owner], fields: [name, max_days_ahead, theme] }
+      get: { access: [guest] } # the booking page needs all of it
       list: { access: [user], sort: [name] }
 
   memberships:
@@ -222,6 +243,22 @@ resources:
           - longitude
       get: { access: [guest] }
       list: { access: [guest], filters: [city, country], sort: [name] }
+    # When an activity can start. These do not look at bookings, so a time may be taken.
+    queries:
+      available_days:
+        access: [guest]
+        params:
+          activity: { ref: Activity }
+          month: { type: string, pattern: '^2\d{3}-(0[1-9]|1[0-2])$' } # such as 2027-01
+        returns: [date]
+        call: api.availability:available_days
+      start_times:
+        access: [guest]
+        params:
+          activity: { ref: Activity }
+          day: { type: date }
+        returns: [datetime]
+        call: api.availability:start_times
 
   resources:
     model: Resource
@@ -242,13 +279,27 @@ resources:
     model: Activity
     scope: tenant
     operations:
-      create: { access: [owner, manager], fields: [name, duration_minutes] }
-      update: { access: [owner, manager], fields: [name, duration_minutes] }
+      create:
+        access: [owner, manager]
+        fields: [name, duration_minutes, base_price, price_per_person]
+      update:
+        access: [owner, manager]
+        fields: [name, duration_minutes, base_price, price_per_person]
       delete:
         access: [owner, manager]
         soft: true # bookings keep referring to it
       get: { access: [guest] }
       list: { access: [guest], sort: [name] }
+
+  items:
+    model: ActivityItem
+    scope: tenant
+    parent: activity
+    operations:
+      create: { access: [owner, manager], fields: [name, start_minute] }
+      update: { access: [owner, manager], fields: [name, start_minute] }
+      delete: { access: [owner, manager] }
+      list: { access: [guest], sort: [start_minute] }
 
   activity_resources:
     model: ActivityResource
@@ -296,7 +347,7 @@ resources:
         access: [guest]
         rate_limit: { requests: 10, seconds: 3600 }
         fields: [activity, starts_at, people, name, email, phone]
-        before_save: api.bookings:schedule # fills resource, activity_resource and ends_at
+        before_save: api.bookings:schedule # fills resource, activity_resource, ends_at and price
       delete: { access: [owner, manager, staff] }
       get: { access: [owner, manager, staff] }
       list:

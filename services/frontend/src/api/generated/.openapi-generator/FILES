@@ -5,6 +5,7 @@ apis/BookingsApi.ts
 apis/ClosingSlotsApi.ts
 apis/CountriesApi.ts
 apis/DefaultApi.ts
+apis/ItemsApi.ts
 apis/LocationsApi.ts
 apis/MembershipsApi.ts
 apis/OpeningSlotsApi.ts
@@ -15,6 +16,9 @@ apis/UsersApi.ts
 apis/index.ts
 index.ts
 models/ActivityCreate.ts
+models/ActivityItemCreate.ts
+models/ActivityItemRead.ts
+models/ActivityItemUpdate.ts
 models/ActivityRead.ts
 models/ActivityResourceCreate.ts
 models/ActivityResourceRead.ts
@@ -37,6 +41,7 @@ models/MembershipUpdate.ts
 models/OpeningSlotCreate.ts
 models/OpeningSlotRead.ts
 models/OpeningSlotUpdate.ts
+models/PageActivityItemRead.ts
 models/PageActivityRead.ts
 models/PageActivityResourceRead.ts
 models/PageBookingRead.ts

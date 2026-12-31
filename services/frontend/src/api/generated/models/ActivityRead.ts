@@ -13,6 +13,13 @@
  */
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import type { ActivityItemRead } from './ActivityItemRead';
+import {
+    ActivityItemReadFromJSON,
+    ActivityItemReadFromJSONTyped,
+    ActivityItemReadToJSON,
+    ActivityItemReadToJSONTyped,
+} from './ActivityItemRead';
 import type { ResourceRead } from './ResourceRead';
 import {
     ResourceReadFromJSON,
@@ -46,6 +53,10 @@ export interface ActivityRead {
     /**
      * 
      */
+    basePrice: number | null;
+    /**
+     * 
+     */
     durationMinutes: number;
     /**
      * 
@@ -54,7 +65,15 @@ export interface ActivityRead {
     /**
      * 
      */
+    pricePerPerson: number | null;
+    /**
+     * 
+     */
     tenantId: string;
+    /**
+     * 
+     */
+    items: Array<ActivityItemRead>;
     /**
      * 
      */
@@ -69,9 +88,12 @@ export function instanceOfActivityRead(value: object): value is ActivityRead {
     if ((!('createdAt' in (value as Record<string, any>)) && !('created_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['createdAt'] === undefined && (value as Record<string, any>)['created_at'] === undefined)) return false;
     if ((!('lastUpdatedAt' in (value as Record<string, any>)) && !('last_updated_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['lastUpdatedAt'] === undefined && (value as Record<string, any>)['last_updated_at'] === undefined)) return false;
     if (!('deleted' in value) || value['deleted'] === undefined) return false;
+    if ((!('basePrice' in (value as Record<string, any>)) && !('base_price' in (value as Record<string, any>))) || ((value as Record<string, any>)['basePrice'] === undefined && (value as Record<string, any>)['base_price'] === undefined)) return false;
     if ((!('durationMinutes' in (value as Record<string, any>)) && !('duration_minutes' in (value as Record<string, any>))) || ((value as Record<string, any>)['durationMinutes'] === undefined && (value as Record<string, any>)['duration_minutes'] === undefined)) return false;
     if (!('name' in value) || value['name'] === undefined) return false;
+    if ((!('pricePerPerson' in (value as Record<string, any>)) && !('price_per_person' in (value as Record<string, any>))) || ((value as Record<string, any>)['pricePerPerson'] === undefined && (value as Record<string, any>)['price_per_person'] === undefined)) return false;
     if ((!('tenantId' in (value as Record<string, any>)) && !('tenant_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['tenantId'] === undefined && (value as Record<string, any>)['tenant_id'] === undefined)) return false;
+    if (!('items' in value) || value['items'] === undefined) return false;
     if (!('resources' in value) || value['resources'] === undefined) return false;
     return true;
 }
@@ -90,9 +112,12 @@ export function ActivityReadFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'createdAt': (json['created_at'] == null ? json['created_at'] : parseDateTime(json['created_at'])),
         'lastUpdatedAt': (json['last_updated_at'] == null ? json['last_updated_at'] : parseDateTime(json['last_updated_at'])),
         'deleted': json['deleted'],
+        'basePrice': json['base_price'],
         'durationMinutes': json['duration_minutes'],
         'name': json['name'],
+        'pricePerPerson': json['price_per_person'],
         'tenantId': json['tenant_id'],
+        'items': ((json['items'] as Array<any>).map(ActivityItemReadFromJSON)),
         'resources': ((json['resources'] as Array<any>).map(ResourceReadFromJSON)),
     };
 }
@@ -112,9 +137,12 @@ export function ActivityReadToJSONTyped(value?: ActivityRead | null, ignoreDiscr
         'created_at': value['createdAt'] == null ? value['createdAt'] : serializeDateTime(value['createdAt']),
         'last_updated_at': value['lastUpdatedAt'] == null ? value['lastUpdatedAt'] : serializeDateTime(value['lastUpdatedAt']),
         'deleted': value['deleted'],
+        'base_price': value['basePrice'],
         'duration_minutes': value['durationMinutes'],
         'name': value['name'],
+        'price_per_person': value['pricePerPerson'],
         'tenant_id': value['tenantId'],
+        'items': ((value['items'] as Array<any>).map(ActivityItemReadToJSON)),
         'resources': ((value['resources'] as Array<any>).map(ResourceReadToJSON)),
     };
 }

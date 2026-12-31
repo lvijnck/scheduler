@@ -27,7 +27,24 @@ export interface TenantCreate {
      * 
      */
     name: string;
+    /**
+     * 
+     */
+    theme?: TenantCreateThemeEnum | undefined;
 }
+
+
+/**
+ * @export
+ */
+export const TenantCreateThemeEnum = {
+    Brown: 'brown',
+    Navy: 'navy',
+    Sand: 'sand',
+    White: 'white',
+} as const;
+export type TenantCreateThemeEnum = typeof TenantCreateThemeEnum[keyof typeof TenantCreateThemeEnum];
+
 
 /**
  * Check if a given object implements the TenantCreate interface.
@@ -49,6 +66,7 @@ export function TenantCreateFromJSONTyped(json: any, ignoreDiscriminator: boolea
         
         'maxDaysAhead': json['max_days_ahead'] == null ? undefined : json['max_days_ahead'],
         'name': json['name'],
+        'theme': json['theme'] == null ? undefined : json['theme'],
     };
 }
 
@@ -65,6 +83,7 @@ export function TenantCreateToJSONTyped(value?: TenantCreate | null, ignoreDiscr
         
         'max_days_ahead': value['maxDaysAhead'],
         'name': value['name'],
+        'theme': value['theme'],
     };
 }
 

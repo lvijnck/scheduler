@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlmodel import BigInteger, Field, Index, Relationship, UniqueConstraint, and_, text
 
 from ..base import Base
+from .activity_item import ActivityItem
 from .activity_resource import ActivityResource
 from .resource import Resource
 
@@ -16,9 +17,20 @@ class Activity(Base, table=True):
         Index(None, "tenant_id", "name", unique=True, postgresql_where=text("NOT deleted")),
     )
 
+    base_price: float | None = None
     duration_minutes: int = Field(sa_type=BigInteger)
     name: str
+    price_per_person: float | None = None
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
+    items: list[ActivityItem] = Relationship(
+        sa_relationship_kwargs={
+            "viewonly": True,
+            "lazy": "selectin",
+            "primaryjoin": lambda: and_(
+                ActivityItem.activity_id == Activity.id, ActivityItem.deleted.is_(False)
+            ),
+        },
+    )
     resources: list[Resource] = Relationship(
         link_model=ActivityResource,
         sa_relationship_kwargs={

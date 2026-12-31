@@ -1,7 +1,7 @@
 """The handwritten booking rules; fastendpoints tests the generated parts."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from api.generated.models.closing_slot import ClosingSlot
 from api.generated.models.opening_slot import OpeningSlot
-from api.opening import is_open
+from api.opening import is_open, start_times
 
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # The Monday after next, at midnight.
@@ -148,6 +148,26 @@ def test_tenant_sets_how_far_ahead(site) -> None:
         assert site.book().status_code == status
 
 
+def test_booking_keeps_its_price(site) -> None:
+    for i in range(4):
+        site.add_room(f"Room {i}")
+    activity = f"{site.tenant}/activities/{site.activity}"
+    assert site.book().json()["price"] is None
+    bookings = []
+    # 10.1 * 3 is 30.299999999999997
+    for prices, total in (
+        ({"price_per_person": 10.1}, 30.3),
+        ({"base_price": 25, "price_per_person": 20}, 85),
+        ({"price_per_person": None}, 25),
+    ):
+        change = site.client.patch(activity, json=prices, headers=site.headers)
+        assert change.status_code == 200
+        bookings.append((site.book(people=3).json()["id"], total))
+    for booking, total in bookings:
+        url = f"{site.location}/bookings/{booking}"
+        assert site.client.get(url, headers=site.headers).json()["price"] == total
+
+
 def test_phone_is_optional(site) -> None:
     site.add_room("Room 1")
     assert site.book().json()["phone"] is None
@@ -160,6 +180,33 @@ def test_closing_slot(site) -> None:
     site.add(f"{site.location}/closing_slots", starts_at=starts, ends_at=ends)
     assert site.book(hours=11.5).status_code == 422
     assert site.book(hours=11).status_code == site.book(hours=15).status_code == 201
+
+
+def test_available_days_and_start_times(site) -> None:
+    def get(what: str, **params) -> list[str]:
+        params = {"activity_id": site.activity} | params
+        response = site.client.get(f"{site.location}/{what}", params=params)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    monday, tuesday, saturday = ((MONDAY + timedelta(days=d)).date().isoformat() for d in (0, 1, 5))
+    assert get("start_times", day=monday) == []  # no room yet
+    site.add_room("Room 1")
+    starts, ends = ((MONDAY + timedelta(hours=h)).isoformat() for h in (24, 48))
+    site.add(f"{site.location}/closing_slots", starts_at=starts, ends_at=ends)
+
+    for day, bookable in ((monday, True), (tuesday, False), (saturday, False)):
+        assert (day in get("available_days", month=day[:7])) is bookable
+        assert bool(get("start_times", day=day)) is bookable
+    times = get("start_times", day=monday)
+    assert datetime.fromisoformat(times[0]) == MONDAY + timedelta(hours=10)
+    assert site.book(starts_at=times[0]).status_code == 201
+    for day in ("0001-01-01", "9999-12-31"):
+        assert get("start_times", day=day) == []
+
+    url = f"{site.location}/start_times"
+    unknown = {"activity_id": str(uuid4()), "day": monday}
+    assert site.client.get(url, params=unknown).status_code == 404
 
 
 def test_repeating_closing_slot(site) -> None:
@@ -318,3 +365,48 @@ def test_clock_changes(starts, hours_open) -> None:
     starts, location = starts.astimezone(UTC), amsterdam([slot(6, 22, 7, 6)])
     assert is_open(location, starts, starts + timedelta(hours=hours_open))
     assert not is_open(location, starts, starts + timedelta(hours=hours_open, minutes=1))
+
+
+NEW_YEAR = at(2027, 1, 1)
+
+
+def times(location, day: date, minutes: int, earliest=NEW_YEAR, days=365) -> list[str]:
+    latest = earliest + timedelta(days=days)
+    found = start_times(location, day, day, timedelta(minutes=minutes), earliest, latest)
+    assert all(start.date() == day for start in found)
+    return [f"{start:%H:%M}" for start in found]
+
+
+JANUARY_4 = date(2027, 1, 4)  # a Monday
+
+
+def test_start_times_fit_before_closing_time() -> None:
+    location = amsterdam([slot(1, 9, 1, 11)])
+    assert times(location, JANUARY_4, 90) == ["09:00", "09:30"]
+    assert times(location, date(2027, 1, 5), 90) == []
+    assert times(location, date(2027, 7, 5), 90) == ["09:00", "09:30"]  # also in summer
+
+
+def test_start_times_past_midnight() -> None:
+    location = amsterdam([slot(7, 22, 1, 0), slot(1, 0, 1, 1)])
+    assert times(location, date(2027, 1, 3), 120) == ["22:00", "22:30", "23:00"]
+    assert times(location, JANUARY_4, 60) == ["00:00"]
+
+
+def test_start_times_around_a_closing_slot() -> None:
+    lunch = ClosingSlot(starts_at=at(2027, 1, 4, 10), ends_at=at(2027, 1, 4, 11))
+    location = amsterdam([slot(1, 9, 1, 12)], lunch)
+    assert times(location, JANUARY_4, 30) == ["09:00", "09:30", "11:00", "11:30"]
+    assert times(location, JANUARY_4, 30, earliest=at(2027, 1, 4, 11)) == ["11:30"]
+
+
+def test_start_times_stop_at_the_limit() -> None:
+    one = at(2027, 1, 1, 1)
+    assert len(times(amsterdam([ALWAYS]), JANUARY_4, 60, one, days=4)) == 48
+    assert times(amsterdam([ALWAYS]), JANUARY_4, 60, one, days=3) == ["00:00", "00:30"]
+
+
+@pytest.mark.parametrize(("day", "amount"), [(date(2027, 3, 28), 46), (date(2027, 10, 31), 48)])
+def test_start_times_when_the_clock_changes(day, amount) -> None:
+    found = times(amsterdam([ALWAYS]), day, 30)
+    assert len(found) == len(set(found)) == amount

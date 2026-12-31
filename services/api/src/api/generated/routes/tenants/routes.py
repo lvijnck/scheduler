@@ -51,7 +51,7 @@ async def list_tenants(
 
 @router.get("/{tenant_id}", response_model=TenantRead)
 async def get_tenant(
-    scope: Annotated[TenantScope, Depends(tenant_scope(["manager", "owner", "staff"]))],
+    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
 ) -> Tenant:
     row = scope.tenant
     return row

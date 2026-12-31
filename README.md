@@ -11,12 +11,12 @@ conftest.py        # test fixtures shared by all members
 adr/               # decisions, one directory per topic
 packages/
   fastendpoints/   # generates a FastAPI API from YAML (see packages/fastendpoints/README.md)
-tests/api/         # Tavern tests for the running API
 deploy/            # Docker Compose files and the local Keycloak setup
 Makefile           # all common commands
 services/
   api/             # FastAPI service (see services/api/README.md)
   frontend/        # Next.js frontend (see services/frontend/CLAUDE.md)
+  tavern/          # Tavern tests for the running API
 ```
 
 ## Getting started
@@ -25,7 +25,7 @@ You need Docker, and for development also uv, Python 3.12 and Node.js 26 or newe
 command.
 
 ```sh
-make up       # start everything in the background
+make up       # start everything in the background, with hot reload
 make down     # stop, and keep the database
 ```
 
@@ -36,15 +36,21 @@ make down     # stop, and keep the database
 | Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
 | Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
 
+The first time, `make up` also runs the API tests, so that you have a company with two locations and
+some bookings to start with. A new database gets it again.
+
+A tenant's booking page is at `http://localhost:3001/<tenant id>/book`, in Dutch or English. It needs a location with opening
+slots, and an activity linked to a resource there. To find one, run this in `make psql`:
+
+```sql
+SELECT id, name FROM tenants;
+```
+
 The ports are fixed in `deploy/docker-compose.yml`. To use another database password, set `DB_PASSWORD`
 (letters and digits) before the first `make up`. Postgres only reads it when it creates the database.
 
-For hot reload, add the development file. Saved code changes then show up in the
-API and the frontend:
-
-```sh
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build
-```
+Saved code changes show up in the API and the frontend by themselves. Run `make up` again after changing
+dependencies or adding a migration.
 
 ### Try the API
 
@@ -80,8 +86,6 @@ make client
 # 3. only if a model changed:
 make migration m="add phone"      # review the new file
 make migrate
-# 4. only without hot reload:
-make up
 ```
 
 Run `make lint`, `make test` and `make test-api` before you push.
@@ -89,7 +93,7 @@ Run `make lint`, `make test` and `make test-api` before you push.
 ### Test the API
 
 `make test-api` starts a temporary copy of everything, runs the [Tavern](https://tavern.readthedocs.io)
-tests from `tests/api` in their own container, and stops. Its database lives in memory, so every run
+tests from `services/tavern` in their own container, and stops. Its database lives in memory, so every run
 starts empty. It uses no ports, so it can run next to `make up`. GitHub runs the same command on every pull request.
 
 This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` to the real

@@ -8,21 +8,26 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fastendpoints import types
 
+from ....routes.tenants.activities.items.schemas import ActivityItemRead
 from ....routes.tenants.locations.resources.schemas import ResourceRead
 
 
 class ActivityCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    base_price: Annotated[types.Float, Field(ge=0)] | None = None
     duration_minutes: Annotated[types.Integer, Field(ge=1, le=10080)]
     name: Annotated[types.Text, Field(max_length=200, min_length=1)]
+    price_per_person: Annotated[types.Float, Field(ge=0)] | None = None
 
 
 class ActivityUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    base_price: Annotated[types.Float, Field(ge=0)] | None = None
     duration_minutes: Annotated[types.Integer, Field(ge=1, le=10080)] = None
     name: Annotated[types.Text, Field(max_length=200, min_length=1)] = None
+    price_per_person: Annotated[types.Float, Field(ge=0)] | None = None
 
 
 class ActivityRead(BaseModel):
@@ -32,7 +37,10 @@ class ActivityRead(BaseModel):
     created_at: datetime
     last_updated_at: datetime
     deleted: bool
+    base_price: float | None
     duration_minutes: int
     name: str
+    price_per_person: float | None
     tenant_id: UUID
+    items: list[ActivityItemRead]
     resources: list[ResourceRead]

@@ -1,21 +1,13 @@
-# Runs the API tests in tests/api, on top of docker-compose.yml. Start them with `make test-api`.
+# Runs the API tests in services/tavern, on top of docker-compose.yml. Start them with `make test-api`.
 # This is a separate project with its own image, so it leaves `make up` and its data alone.
 name: scheduler-test
 
 services:
   tavern:
-    build:
-      dockerfile_inline: |
-        FROM python:3.12-slim
-        RUN pip install --no-cache-dir tavern==4.1.0
+    build: ../services/tavern
     environment:
       API_URL: http://api:8000
       TOKEN_URL: http://keycloak:8080/realms/scheduler/protocol/openid-connect/token
-      PYTHONDONTWRITEBYTECODE: "1"
-    volumes:
-      - ../tests/api:/tests:ro
-    working_dir: /tests
-    command: pytest -p no:cacheprovider --tavern-strict json:off
     depends_on:
       api: { condition: service_healthy }
 
