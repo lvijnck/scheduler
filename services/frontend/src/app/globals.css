@@ -32,7 +32,8 @@
 }
 
 /* The colours that a visitor can choose, see lib/colors.ts. Everything follows from three values: the
-   background, the text on it, and how light a panel is. An element can switch them with data-color. */
+   background, the text on it, and how light a panel is. An element can switch them with data-color.
+   Directly in the body it switches the whole page, because Safari colours its toolbar like the body. */
 :root,
 [data-color] {
   --panel: color-mix(in srgb, #fff var(--glass), var(--background));
@@ -42,6 +43,7 @@
   --soft: color-mix(in srgb, var(--foreground) 80%, var(--panel));
 }
 /* Nothing is lighter than white, so here the panel is darker. */
+:root:has(> body > [data-color="white"]),
 [data-color="white"] {
   --background: #fff;
   --foreground: #232b49;
@@ -54,12 +56,14 @@
   --foreground: #232b49;
   --glass: 45%;
 }
+:root:has(> body > [data-color="brown"]),
 [data-color="brown"] {
   --background: #6b5038;
   --foreground: #efeae4;
   --glass: 8%;
   --hover: color-mix(in srgb, #fff 10%, var(--raised));
 }
+:root:has(> body > [data-color="navy"]),
 [data-color="navy"] {
   --background: #232b49;
   --foreground: #efeae4;
