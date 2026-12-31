@@ -431,6 +431,28 @@ stages:
       headers:
         $ext: { function: conftest:sign_in, extra_kwargs: { user: admin } }
     response: { status_code: 200 }
+  - name: The owner opens a second company
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants"
+      headers: *owner
+      json: { name: Paintball Hasselt }
+    response: { status_code: 201 }
+  - name: The owner can choose between both companies
+    request: &list_companies
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants"
+      headers: *owner
+    response:
+      status_code: 200
+      json: { total: 2, items: [{ name: LASER3000 }, { name: Paintball Hasselt }] }
+  - name: The staff member only sees the company they work for
+    request:
+      <<: *list_companies
+      headers: *staff
+    response:
+      status_code: 200
+      json: { total: 1, items: [{ name: LASER3000 }] }
   - name: The owner removes the staff member
     request:
       method: DELETE

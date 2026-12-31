@@ -10,7 +10,7 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
   as possible.
 - Pages load data on the server and pass on only the fields that the client needs.
 - Change data with Server Actions. Treat their arguments as untrusted: the API decides what is allowed.
-- Do not fetch from the browser, and do not add Route Handlers for our own pages.
+- Do not fetch from the browser, and do not add Route Handlers for our own pages. Auth.js has one of its own.
 - `API_URL` and other settings are read on the server only. Never use `NEXT_PUBLIC_` for them.
 
 ## API client
@@ -19,6 +19,14 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
   `fetch` to the API by hand, and take types from `@/api/generated`.
 - `src/api/generated` comes from the API. Do not edit it; run `make client` in `projects/scheduler` after
   the API changes, and commit the result.
+
+## Admin and signing in
+
+- Admin pages are in `src/app/[lang]/admin`. Every page and Server Action there calls `getAdmin()` or
+  `getCompanyAdmin(tenantId)` from `src/lib/admin.ts` itself: a layout does not run again on every navigation.
+- Call the API with the `api` configuration that they return: `new BookingsApi(api)`.
+- Auth.js handles signing in, in `src/auth.ts`; `src/proxy.ts` renews the session. Never copy a token to the
+  session or to a Client Component, because browsers can read those.
 
 ## Look
 
@@ -40,7 +48,7 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
 
 ## Tenants
 
-- The tenant comes from the URL (`/[lang]/[tenantId]/...`) and is passed on as an argument.
+- The tenant comes from the URL (`/[lang]/[tenantId]/...`, or `/[lang]/admin/[tenantId]/...`) and is passed on as an argument.
 - Never keep a tenant in an environment variable, a cookie, a module variable or a default.
 - Cached functions take `tenantId` as an argument, so that it is part of the cache key.
 
