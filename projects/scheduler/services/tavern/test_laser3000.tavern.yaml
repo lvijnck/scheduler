@@ -69,7 +69,7 @@ stages:
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations"
       headers: *manager
       json:
-        name: LASER3000 Hasselt
+        name: Hasselt
         street: Via Media 1
         postal_code: "3500"
         city: Hasselt
@@ -82,7 +82,7 @@ stages:
     request:
       <<: *add_location
       json:
-        name: LASER3000 Leuven
+        name: Leuven
         street: Bondgenotenlaan 122
         postal_code: "3000"
         city: Leuven
@@ -286,8 +286,8 @@ stages:
       json:
         total: 2
         items:
-          - { id: "{hasselt}", city: Hasselt }
-          - { id: "{leuven}", city: Leuven }
+          - { id: "{hasselt}", name: Hasselt, city: Hasselt }
+          - { id: "{leuven}", name: Leuven, city: Leuven }
 
   - name: A guest sees the prices of two games
     request:
