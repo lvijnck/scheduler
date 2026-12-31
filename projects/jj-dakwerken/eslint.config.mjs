@@ -13,11 +13,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
-  // shadcn's files stay as they come; its carousel sets state in an effect.
-  {
-    files: ["src/components/ui/**"],
-    rules: { "react-hooks/set-state-in-effect": "off" },
-  },
 ]);
 
 export default eslintConfig;

@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Phones and upright tablets: the roof story has its own frames there, with the text under the house. */
+@custom-variant tall (@media (max-aspect-ratio: 4/5));
 
 @theme inline {
   --font-sans: var(--font-geist);
@@ -46,9 +48,9 @@
   --ring: #a0261b;
 }
 
-/* The dark bands. The background is the exact colour of the roof frames in public/roof; WebP rounds #1e1b19 to it. */
+/* The dark bands. The roof story ends on this colour, see DARK in tools/bake_frames.py. */
 .dark {
-  --background: #1e1c1a;
+  --background: #1e1b19;
   --foreground: #f4f1ec;
   --card: #2b2420;
   --secondary: #2b2420;
