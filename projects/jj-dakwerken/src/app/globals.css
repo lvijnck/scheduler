@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
-/* Phones and upright tablets: the roof story has its own frames there, with the text under the house. */
+/* Phones and upright tablets: the roof story has its own garden there, with the text under the house. */
 @custom-variant tall (@media (max-aspect-ratio: 4/5));
 
 @theme inline {
@@ -48,7 +48,7 @@
   --ring: #a0261b;
 }
 
-/* The dark bands. The roof story ends on this colour, see DARK in tools/bake_frames.py. */
+/* The dark bands. The roof story ends on this colour. */
 .dark {
   --background: #1e1b19;
   --foreground: #f4f1ec;
@@ -57,6 +57,27 @@
   --muted-foreground: #b8ada1;
   --border: #453c36;
   --ring: #efe6da;
+}
+
+/* The frame of the roof images: 16:10, as high as the stage. On phones the house, at 64%, is as wide as the screen. */
+@utility scene {
+  --scene: max(var(--stage) * 1.6, 66.7vw);
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--scene) / 2);
+  width: var(--scene);
+  aspect-ratio: 16 / 10;
+  container-type: inline-size;
+  @variant tall {
+    --scene: min(184vw, var(--stage));
+    top: calc(var(--stage) * 0.4 - var(--scene) * 0.2125);
+    bottom: auto;
+    left: calc(50% - var(--scene) * 0.64);
+  }
+}
+
+@utility sky {
+  background: linear-gradient(#f4f1ec, #e9dcca 60%);
 }
 
 /* Page width: the background fills the screen, the content stays within 1200px. */

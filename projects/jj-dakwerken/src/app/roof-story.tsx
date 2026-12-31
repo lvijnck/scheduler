@@ -1,127 +1,116 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { frameAt, LAYERS, loadingOrder, positionOf } from "@/lib/roof-story";
+import images from "@/lib/roof-images.json";
+import { LAYERS, liftOf, STACK } from "@/lib/roof-story";
+import { cn } from "@/lib/utils";
 
-const FOLLOW = 0.16; // how quickly the model catches up with the scroll, from 0 to 1
 const TALL = "(max-aspect-ratio: 4/5)"; // the same as the variant `tall` in globals.css
 
 const STEP =
-  "flex items-center opacity-0 transition-opacity duration-300 data-[active=true]:opacity-100 motion-reduce:transition-none tall:items-end";
+  "flex items-center opacity-0 transition-opacity duration-500 data-[active=true]:opacity-100 motion-reduce:transition-none tall:items-end";
 const STEP_TEXT = "pointer-events-auto max-w-80 tall:max-w-none";
 
-/** One shot from the hero, given as children, to the roof that opens and is built up layer by layer. */
+type ImageName = keyof typeof images;
+
+/** Where an image goes in the scene, and which file the browser needs for it. */
+function place(name: ImageName) {
+  const { left, top, width, height, pixels } = images[name];
+  return {
+    style: {
+      left: `${left}%`,
+      top: `${top}%`,
+      width: `${width}%`,
+      height: `${height}%`,
+    },
+    srcSet: pixels.map((w) => `/roof/${name}-${w}.avif ${w}w`).join(", "),
+    // The width of the scene, see `scene` in globals.css.
+    sizes: `calc(${width / 100} * ${name === "garden_tall" ? "min(184vw, 100vh)" : "max(160vh, 66.7vw)"})`,
+    src: `/roof/${name}-${pixels[1]}.avif`,
+  };
+}
+
+/** One view of the house, from the hero, given as children, to the roof of which the layers move up and down. */
 export function RoofStory({ children }: { children: React.ReactNode }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
   const steps = useRef<HTMLOListElement>(null);
   const [active, setActive] = useState(0);
 
+  // The scroll only chooses the step. CSS transitions do the moving, on the GPU.
   useEffect(() => {
-    const canvasElement = canvas.current!;
-    const context = canvasElement.getContext("2d")!;
-    const stepElements = [...steps.current!.children];
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    const tall = matchMedia(TALL);
-    let images: HTMLImageElement[] = [];
-    let current = 0;
-    let request = 0;
-
-    // Draws the wanted frame, or the nearest one that has loaded. Without a frame, the sharper hero image shows.
-    function draw(frame: number) {
-      context.clearRect(0, 0, canvasElement.width, canvasElement.height);
-      if (frame < 0.5) return;
-      let nearest: number | undefined;
-      images.forEach((_, i) => {
-        if (
-          nearest === undefined ||
-          Math.abs(i - frame) < Math.abs(nearest - frame)
-        )
-          nearest = i;
-      });
-      if (nearest) context.drawImage(images[nearest], 0, 0);
-    }
-
-    function tick() {
-      request = 0;
-      const middle = canvasElement.clientHeight / 2;
-      const position = positionOf(
-        stepElements.map((element) => {
-          const box = element.getBoundingClientRect();
-          return box.top + box.height / 2 - middle;
-        }),
-      );
-      const target = frameAt(position, reducedMotion.matches);
-      const gap = target - current;
-      current =
-        reducedMotion.matches || Math.abs(gap) < 0.05
-          ? target
-          : current + gap * FOLLOW;
-      draw(current);
-      setActive(
-        Math.max(0, Math.min(stepElements.length - 1, Math.round(position))),
-      );
-      if (current !== target) wake();
-    }
-    function wake() {
-      if (!request) request = requestAnimationFrame(tick);
-    }
-
-    function load() {
-      const loaded: HTMLImageElement[] = [];
-      images = loaded;
-      const view = tall.matches ? "tall" : "wide";
-      [canvasElement.width, canvasElement.height] = tall.matches
-        ? [720, 1280]
-        : [1600, 900];
-      const queue = loadingOrder();
-      function loadNext() {
-        const i = queue.shift();
-        if (i === undefined || images !== loaded) return; // done, or the screen was turned
-        const image = new Image();
-        image.onload = () => {
-          loaded[i] = image;
-          wake();
-          loadNext();
-        };
-        image.onerror = loadNext;
-        image.src = `/roof/${view}/${String(i).padStart(3, "0")}.webp`;
-      }
-      for (let n = 0; n < 6; n++) loadNext();
-      wake();
-    }
-
-    load();
-    tall.addEventListener("change", load);
-    addEventListener("scroll", wake, { passive: true });
-    addEventListener("resize", wake);
-    return () => {
-      images = [];
-      cancelAnimationFrame(request);
-      tall.removeEventListener("change", load);
-      removeEventListener("scroll", wake);
-      removeEventListener("resize", wake);
-    };
+    const elements = [...steps.current!.children];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting) setActive(elements.indexOf(entry.target));
+      },
+      { rootMargin: "-50% 0px -50% 0px" }, // the step in the middle of the screen
+    );
+    for (const element of elements) observer.observe(element);
+    return () => observer.disconnect();
   }, []);
 
   const activeLayer = active - 2; // after the hero and the introduction
+  const tall = place("garden_tall");
+  const wide = place("garden_wide");
 
   return (
     <section id="top" className="relative [--stage:max(100svh,38rem)]">
       <div className="dark sticky top-0 h-(--stage) overflow-clip bg-background text-foreground">
-        <picture>
-          <source media={TALL} srcSet="/roof/tall/hero.webp" />
-          <img
-            src="/roof/wide/hero.webp"
-            alt="Witte woning met antraciet pannendak, hoge ramen en een houten aanbouw, in een groene tuin"
-            fetchPriority="high"
-            className="absolute inset-0 size-full object-cover tall:object-[50%_30%]"
-          />
-        </picture>
-        <canvas
-          ref={canvas}
-          aria-hidden
-          className="absolute inset-0 size-full object-cover tall:object-[50%_30%]"
+        <div
+          className={cn(
+            "sky absolute inset-0 transition-opacity duration-1000 motion-reduce:transition-none",
+            active > 0 && "opacity-0",
+          )}
         />
+        <div className="scene">
+          {STACK.map(({ image, layer }) => {
+            const { style, ...source } = place(image);
+            return (
+              // eslint-disable-next-line @next/next/no-img-element -- a static export has no image optimizer
+              <img
+                key={image}
+                {...source}
+                alt=""
+                decoding="async"
+                className="absolute max-w-none transition-transform duration-1000 ease-in-out will-change-transform motion-reduce:transition-none"
+                style={{
+                  ...style,
+                  transform: `translateY(${-liftOf(layer, activeLayer)}cqw)`,
+                }}
+              />
+            );
+          })}
+          <picture
+            className={cn(
+              "transition-opacity duration-1000 motion-reduce:transition-none",
+              "absolute top-(--top) left-(--left) h-(--height) w-(--width)",
+              "tall:top-(--tall-top) tall:left-(--tall-left) tall:h-(--tall-height) tall:w-(--tall-width)",
+              active > 0 && "opacity-0",
+            )}
+            style={
+              {
+                "--top": wide.style.top,
+                "--left": wide.style.left,
+                "--height": wide.style.height,
+                "--width": wide.style.width,
+                "--tall-top": tall.style.top,
+                "--tall-left": tall.style.left,
+                "--tall-height": tall.style.height,
+                "--tall-width": tall.style.width,
+              } as React.CSSProperties
+            }
+          >
+            <source media={TALL} srcSet={tall.srcSet} sizes={tall.sizes} />
+            <img
+              src={wide.src}
+              srcSet={wide.srcSet}
+              sizes={wide.sizes}
+              alt="Witte woning met antraciet pannendak, hoge ramen en een houten aanbouw, in een groene tuin"
+              fetchPriority="high"
+              className="size-full max-w-none"
+            />
+          </picture>
+        </div>
         <nav
           aria-label="Lagen van het dak"
           data-active={activeLayer >= 0}

@@ -1,21 +1,22 @@
-"""The house of the JJ Dakwerken scroll story, in one continuous shot. Renders the frames with Blender Cycles.
+"""The house of the JJ Dakwerken roof story. Renders the garden and every roof layer once, from one camera.
 
-  pip install bpy numpy pillow                              (bpy 5.3 needs Python 3.13)
-  python tools/fetch_assets.py assets3d                     plants, sky and wood (CC0)
-  python tools/roof_model.py --view wide --frames 0,30      quick test
-  python tools/roof_model.py --view wide --out render/wide  all frames as transparent PNG; also --view tall
-  python tools/bake_frames.py                               PNG -> public/roof
+  pip install bpy numpy pillow                     (bpy 5.3 needs Python 3.13)
+  python tools/fetch_assets.py assets3d            plants, sky and wood (CC0)
+  python tools/roof_model.py --scale .3            quick test
+  python tools/roof_model.py --gpu                 transparent PNGs in render/
+  python tools/bake_layers.py                      PNG -> public/roof and src/lib/roof-layers.json
 
-The timeline runs from t = -24 to 104 over FRAMES frames. Until t = 0 the camera rises from the garden (the hero of the
-page) to the model; then the house opens and is built up layer by layer. Frames in which the garden fades out are
-rendered twice, with and without it, and bake_frames.py blends them.
-Useful places: M.update(...) = materials, garden() = surroundings, pose(t) = which layer moves when, camera(t) = path.
+The page stacks the images and moves them up and down. A layer on both slopes has two images, because the back slope is
+behind the house and the front slope is in front of it.
+Useful places: M.update(...) = materials, garden() = surroundings, LAYERS = the images, CAMERA = the point of view.
 """
 import argparse, os
-ap=argparse.ArgumentParser(); ap.add_argument('--view',choices=('wide','tall'),default='wide'); ap.add_argument('--frames',default='all'); ap.add_argument('--scale',type=float,default=1); ap.add_argument('--samples',type=int,default=48); ap.add_argument('--out',default='render'); ap.add_argument('--assets',default='assets3d'); ap.add_argument('--gpu',action='store_true')
+ap=argparse.ArgumentParser(); ap.add_argument('--only',nargs='*'); ap.add_argument('--scale',type=float,default=1); ap.add_argument('--samples',type=int,default=160); ap.add_argument('--out',default='render'); ap.add_argument('--assets',default='assets3d'); ap.add_argument('--gpu',action='store_true')
 ARGS=ap.parse_args()
-FRAMES=120; T0,T1=-24,104; GARDEN=(-17,-3)  # the garden fades out between these times
-SIZE=dict(wide=(1600,900),tall=(720,1280))[ARGS.view]
+SIZE=(3200,2000)  # the scene: every layer has this frame
+# The garden goes on outside that frame: left, right, top and bottom as shares of it. One for wide screens, one for phones.
+GARDEN=dict(garden_wide=(-.25,1.25,0,1),garden_tall=(.2,1.08,0,1.7))
+CAMERA=dict(azimuth=30,elevation=9,distance=43,lens=54,target=(1.75,3.0,2.7),shift=(-.14,.07))
 
 # ===================== helpers: materials and mesh building =====================
 import bpy, bmesh, math, random, sys
@@ -251,50 +252,53 @@ def rafters():
     for y in (Y0+.02,Y1-.14): box(X0+.24,X1-.24,y,y+.12,HE,HE+.1,'tim',.004)
     for x in np.arange(X0+.55,X1-.3,1.24): box(x,x+.07,Y0+1.62,Y1-1.62,HE+1.3,HE+1.44,'tim',.004)
 def insul():
-    for side in (0,1):
+    for side in SIDES:
         O,u,v,n=frameof(side); xs=list(np.arange(.3,LX-.2,.62))
         for a,b in zip(xs[:-1],xs[1:]):
             m=Lv*.5; boxes([obox(O,u,v,n,a+.08,b-.004,.42,m-.006,.015,.185),obox(O,u,v,n,a+.08,b-.004,m+.006,Lv-.04,.015,.185)],'ins',bev=.012)
 def membrane():
-    for side in (0,1):
+    for side in SIDES:
         O,u,v,n=frameof(side); z=.2
         for k in range(4): boxes([obox(O,u,v,n,0,LX,k*Lv/4,(k+1)*Lv/4+(.05 if k<3 else 0),z+.004*(3-k),z+.012+.004*(3-k))],'mem')
 TE=.24  # visible length of a tile
 def battens():
-    for side in (0,1):
+    for side in SIDES:
         O,u,v,n=frameof(side); boxes([obox(O,u,v,n,x+.01,x+.06,0,Lv,.226,.25) for x in np.arange(.3,LX-.2,.62)],'tim')
         boxes([obox(O,u,v,n,0,LX,b,b+.045,.25,.278) for b in np.arange(.02,Lv-.05,TE)],'tim')
 RL=(1.2,2.15,.42)  # rooflight: x from the left verge, width .95; from the ridge fraction
 rx0,rx1=6.5,7.45; rv0,rv1=1.6,3.1
 G={}
-G['house']=group('house',house); G['raf']=group('raf',rafters); G['ins']=group('ins',insul); G['mem']=group('mem',membrane); G['bat']=group('bat',battens)
-rows=[]
+G['house']=group('house',house); SIDES=(0,1); G['raf']=group('raf',rafters)
+for SIDES in ((0,),(1,)):
+    for name,fn in (('ins',insul),('mem',membrane),('bat',battens)): G[f'{name}{SIDES[0]}']=group(name,fn)
 nrow=int(math.ceil(Lv/TE))
 for side in (0,1):
     O,u,v,n=frameof(side)
     for j in range(nrow):
         def one(j=j,side=side,O=O,u=u,v=v,n=n):
-            hole=(lambda c:False) if side else (lambda c: rx0-.12<(c-O).dot(u)<rx1+.12 and rv0-.12<(c-O).dot(v)<rv1+.12)
             off=O+v*(j*TE)+n*.283; L=[];R=[]
             sh=.11 if j%2 else 0
             for i in range(-1,int(LX/.22)+1):
                 a0=max(i*.22+sh,0); a1=min((i+1)*.22+sh,LX)
                 if a1-a0<.03: continue
-                b1=min(TE+.05,Lv-j*TE+.01); c=off+u*((a0+a1)/2)+v*(b1/2)
-                if hole(c): continue
+                b1=min(TE+.05,Lv-j*TE+.01)
                 d=random.gauss(0,.0008); q=lambda a,b,w: off+u*a+v*b+n*w
                 L.append([q(a0+.002,0,.012+d),q(a1-.002,0,.012+d),q(a1-.002,b1,-.006+d),q(a0+.002,b1,-.006+d),q(a0+.002,0,.026+d),q(a1-.002,0,.026+d),q(a1-.002,b1,.008+d),q(a0+.002,b1,.008+d)]); R.append(random.random())
             if L: o=boxes(L,'tile',R); b=o.modifiers.new('b','BEVEL'); b.width=.002; b.segments=1
-        rows.append((side,j,group(f'row{side}_{j}',one)))
+        G[f'row{side}_{j}']=group('row',one)
 def ridgecap():
     z=ZR+.30/cs-.055; x=xa
     i=0
     while x<xb-.05: cyl((x,YM,z-.06),(min(xb,x+.36),YM,z-.06),.085+.002*(i%2),'tile',16,(-.15,math.pi+.15)); x+=.35; i+=1
     box(xa,xb,YM-.09,YM+.09,z-.26,z-.03,'tile')
-    for side in (0,1):  # verge boards along the sloping edges
-        O,u,v,n=frameof(side)
-        boxes([obox(O,u,v,n,0,LX,-.03,-.004,.17,.292)],'dark')  # closes the eave
-        for a,b in ((-.035,.0),(LX,LX+.035)): boxes([obox(O,u,v,n,a,b,-.02,Lv+.1,.02,.335)],'dark')
+def verge(side):  # boards along the sloping edges and the eave
+    O,u,v,n=frameof(side)
+    boxes([obox(O,u,v,n,0,LX,-.03,-.004,.17,.292)],'dark')
+    for a,b in ((-.035,.0),(LX,LX+.035))[side:]: boxes([obox(O,u,v,n,a,b,-.02,Lv+.1,.02,.335)],'dark')
+for side in (0,1): G[f'verge{side}']=group('verge',lambda: verge(side))
+def barge():  # the board of the back slope that is in front of the gable
+    O,u,v,n=frameof(1); a,b=(LX,LX+.035) if (O+u*LX).x<O.x else (-.035,0); boxes([obox(O,u,v,n,a,b,-.02,Lv+.1,.02,.335)],'dark')
+G['barge']=group('barge',barge)
 G['ridge']=group('ridge',ridgecap)
 def light():
     O,u,v,n=frameof(0); boxes([obox(O,u,v,n,rx0-.17,rx1+.17,rv0-.28,rv1+.2,.27,.318)],'dark'); boxes([obox(O,u,v,n,rx0,rx1,rv0,rv1,.29,.41)],'frame',bev=.008); boxes([obox(O,u,v,n,rx0+.075,rx1-.075,rv0+.075,rv1-.075,.40,.415)],'glass')
@@ -311,9 +315,11 @@ def gutter(p,q,r=.075):
     for e in (p,q):
         e=Vector(e); vv=[e]+[e+s*r*math.cos(a)+Vector((0,0,1))*r*math.sin(a) for a in np.linspace(math.pi,2*math.pi,12)]; mesh('cap',vv,[(0,i,i+1) for i in range(1,12)],'zinc')
 def gut():
-    for y in (Y0-OV-.07,Y1+OV+.07): gutter((xa,y,zg),(xb,y,zg))
+    y=Y0-OV-.07; gutter((xa,y,zg),(xb,y,zg))  # the one at the back is never in view
+def pipe():
     y=Y0-OV-.07; x=X0+.28; cyl((x,y,zg-.05),(x,y,zg-.17),.04,'zinc'); cyl((x,y,zg-.15),(x,-.06,zg-.5),.04,'zinc'); cyl((x,-.06,zg-.47),(x,-.06,0),.04,'zinc')
     for z in (.5,1.6): cyl((x,-.06,z),(x,-.06,z+.035),.049,'zinc')
+G['pipe']=group('pipe',pipe)
 G['gut']=group('gut',gut)
 # ---- annex: body grows, roof and cladding follow ----
 AX0,AX1,AY0,AY1,AH=X1,X1+3.7,.9,5.3,2.6
@@ -330,7 +336,6 @@ def aroof():
         for j in range(n): q=i*(n+1)+j; F.append((q,q+n+1,q+n+2,q+1))
     dm=mat('dm','#cfdbe2',.08,spec=1); mesh('dome',V,F,dm,smooth=True)
 G['aroof']=group('aroof',aroof)
-slat=[]
 for k in range(13):
     def sl(k=k):
         z0=.06+k*.2; z1=min(z0+.185,AH-.01)
@@ -339,7 +344,7 @@ for k in range(13):
                 if z0+h+.085<AH: box(a,b,AY0,AY0+.045,z0+h,z0+h+.086,'clad')
         for h in (0,.1):
             if z0+h+.085<AH: box(AX1-.045,AX1,AY0,AY1,z0+h,z0+h+.086,'clad')
-    slat.append(group(f'slat{k}',sl))
+    G[f'slat{k}']=group('slat',sl)
 # ---- garden: only in the first shot ----
 def leaves(points,normals,size,m):
     k=len(points); a=rng.normal(size=(k,3)); a/=np.linalg.norm(a,axis=1)[:,None]; b=np.cross(a,normals+rng.normal(size=(k,3))*.6); b/=np.linalg.norm(b,axis=1)[:,None]
@@ -366,13 +371,13 @@ def put(data,x,y,scale,z=0):
     o=bpy.data.objects.new('plant',data); C.objects.link(o); o.location=(x,y,z); o.scale=(scale,)*3; o.rotation_euler=(0,0,rng.uniform(0,6.28))
 def garden():
     M.update(core=mat('core','#1c2616',.95),pave=mat('pave','#aaa69e',.75,0,.05,.07,1.5,.12,60),soil=mat('soil','#3a3026',1,0,0,.3,6,.6,40),turf=mat('turf','#33431c',1,0,0,.3,.8),grass=mat('grass','#5d7a2e',.6,0,.38),hedge=mat('hedge','#4a6331',.6,0,.45))
-    bpy.ops.mesh.primitive_plane_add(size=240,location=(0,60,.0)); bpy.context.object.data.materials.append(M['turf'])
+    mesh('lawn',[(-70,-70,0),(70,-70,0),(70,15.6,0),(-70,15.6,0)],[(0,1,2,3)],'turf')
     boxes([[(a,b,.0),(a+1.19,b,.0),(a+1.19,b+1.19,.0),(a,b+1.19,.0),(a,b,.05),(a+1.19,b,.05),(a+1.19,b+1.19,.05),(a,b+1.19,.05)] for a in np.arange(-4.9,9.4,1.2) for b in (-3.0,-1.8,-.6)],'pave',bev=.006)
-    k=900000; x=rng.uniform(-24,24,k); y=-3.05-rng.random(k)**1.5*24; m=k//3; x[:m]=rng.uniform(-30,-5.2,m); y[:m]=rng.uniform(-3,14,m)
-    x[m:m+m//2]=rng.uniform(8.6,30,m//2); y[m:m+m//2]=rng.uniform(-3,14,m//2)
+    x,y=rng.uniform(-40,45,2600000),rng.uniform(-34,14.8,2600000)
+    free=~((x>-6.7)&(x<10.7)&(y>-3.1)&(y<6.5)); x,y=x[free],y[free]; k=len(x)
     h=rng.uniform(.03,.06,k); dx,dy=rng.normal(size=(2,k))*.016; a=rng.uniform(0,3.14,k); wx,wy=np.cos(a)*.0035,np.sin(a)*.0035
     mesh('blades',np.stack([np.stack([x-wx,y-wy,0*x],1),np.stack([x+wx,y+wy,0*x],1),np.stack([x+dx,y+dy,h],1)],1).reshape(-1,3),np.arange(k*3).reshape(-1,3),'grass',rng.random(k))
-    hedge(-45,45,15,16.2,1.9)
+    hedge(-40,55,15,16.2,1.9)
     shrubs=[plant('searsia_lucida',f'searsia_lucida_{q}_LOD1') for q in 'abcde']; tufts=[plant('grass_medium_01',f'grass_medium_01_{q}_LOD0') for q in ('tall_a','tall_b','tall_c','large_a','mid_a')]
     small=plant('tree_small_02','tree_small_02_LOD1'); big=plant('jacaranda_tree','jacaranda_tree_LOD1')
     # planted beds: along the left gable, in front of the wall between the windows, beside the annex
@@ -381,63 +386,45 @@ def garden():
         for _ in range(n_shrub): put(shrubs[rng.integers(5)],rng.uniform(x0+.3,x1-.3),rng.uniform(y0+.2,y1-.1),rng.uniform(.45,.8))
         for _ in range(n_tuft): put(tufts[rng.integers(5)],rng.uniform(x0,x1),rng.uniform(y0,y1),rng.uniform(1.0,2.0))
     put(small,9.9,-.6,1.25); put(small,12.6,6.5,1.7)
-    for x,y,z in ((16,24,.62),(-20,34,.42),(4,34,.6),(31,30,.7),(-34,40,.5)): put(big,x,y,z)
-JOBS=[(f,T0+f*(T1-T0)/(FRAMES-1)) for f in (range(FRAMES) if ARGS.frames=='all' else map(int,ARGS.frames.split(',')))]
-G['garden']=group('garden',garden if any(t<GARDEN[1] for _,t in JOBS) else lambda:None)  # slow, so only when it shows
+    for x,y,z in ((19,24,.36),(11,36,.34),(33,30,.42)): put(big,x,y,z)
+G['garden']=group('garden',garden)
 # ---- light ----
 w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; nt=w.node_tree; bg=nt.nodes['Background']; env=nt.nodes.new('ShaderNodeTexEnvironment'); env.image=bpy.data.images.load(os.path.abspath(f'{A}/sky.hdr')); turn=nt.nodes.new('ShaderNodeMapping'); turn.inputs['Rotation'].default_value=(0,0,math.radians(150)); tc=nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(tc.outputs['Generated'],turn.inputs[0]); nt.links.new(turn.outputs[0],env.inputs[0]); nt.links.new(env.outputs[0],bg.inputs[0]); bg.inputs[1].default_value=.8
 sl=bpy.data.lights.new('sun','SUN'); sl.energy=4; sl.angle=math.radians(1.2); sl.color=(1,.86,.70); so=bpy.data.objects.new('sun',sl); C.objects.link(so); so.rotation_euler=(math.radians(61),0,math.radians(-58))
 bpy.ops.mesh.primitive_plane_add(size=80,location=(0,0,.012)); pl=bpy.context.object; pl.is_shadow_catcher=True
-# ---- timeline ----
-ss=lambda x:0 if x<=0 else 1 if x>=1 else x*x*x*(x*(6*x-15)+10)
-def seg(t,a,b): return ss((t-a)/(b-a))
-def lerp(a,b,k): return a+(b-a)*k
-KEY=dict(hero=0,open=16,ins=30,bat=46,tile=64,zinc=78,annex=94,end=104); NF=105
-def pose(t):
-    op=seg(t,2,16)                       # everything lifts
-    lift=lambda name,h,a,b: setattr(G[name],'location',(0,0,h*(op-seg(t,a,b))))
-    lift('ins',1.15,18,29); lift('mem',2.05,32,40); lift('bat',2.75,36,45)
-    H=3.75
-    for side,j,e in rows:
-        a=48+j*.5; o=max(0,op-seg(t,a,a+6.5)); e.location=(0,0,H*o)
-    lift('ridge',H+.35,58,64); 
-    zz=op-seg(t,66,74); G['light'].location=(0,-sn*0,(H+.95)*zz); G['flash'].location=(0,0,.95*(op-seg(t,68,75))*1.0+0); G['gut'].location=(0,-.7*(op-seg(t,69,77)),.1*(op-seg(t,69,77)))
-    G['chim'].location=(0,0,0)
-    # annex folds into the base while the roof is open
-    away=1-seg(t,3,13); g=max(away,seg(t,79,85)); G['abody'].scale=(1,1,max(.001,g)); G['abody'].hide_render=g<.004
-    for o in G['abody'].children_recursive: o.hide_render=g<.004 or o.name.startswith('cut')
-    r=max(1-seg(t,2,11),seg(t,80,88)); vis=t>80.2 or t<9; G['aroof'].location=(0,0,2.4*(1-r))
-    for o in G['aroof'].children_recursive: o.hide_render=not vis
-    for k,e in enumerate(slat):
-        s_=max(1-seg(t,1+(11-k)*.35,5+(11-k)*.35),seg(t,85+k*.5,88.5+k*.5)); e.location=(.28*(1-s_),-.42*(1-s_),0)
-        for o in e.children_recursive: o.hide_render=s_<.02
-def smoothkeys(t,ks):
-    for (a,va),(b,vb) in zip(ks[:-1],ks[1:]):
-        if t<=b: return lerp(va,vb,ss((t-a)/(b-a)))
-    return ks[-1][1]
-cam=bpy.data.cameras.new('c'); cam.type='PERSP'; cam.lens=85; cam.clip_end=300; co=bpy.data.objects.new('c',cam); C.objects.link(co); S.camera=co
-KEYS=dict(  # azimuth, elevation, size of the view, look-at x, look-at z, shift x, shift y, lens
- wide=[(-24,24,0,57,.4,1.65,-.03,.125,34),(0,31,17,65,1.7,2.6,-.13,-.015,55),(16,47,23,72,0,4.8,-.13,-.02,60),(46,36,25,70,0,4.6,-.13,-.02,60),(64,30,25,66,0,3.7,-.13,-.02,60),(78,38,25,64,.2,3.0,-.13,-.02,60),(94,22,22,67,2.0,2.8,-.13,-.02,60),(104,28,17,66,1.8,2.6,-.13,-.02,55)],
- tall=[(-24,24,0,64,1.6,1.65,0,.24,34),(0,31,17,76,2.0,2.6,0,-.17,55),(16,47,23,76,0,4.7,0,-.17,60),(46,36,25,74,0,4.4,0,-.17,60),(64,30,25,71,0,3.6,0,-.17,60),(78,38,25,71,.2,3.0,0,-.17,60),(94,22,22,80,2.0,2.8,0,-.17,60),(104,28,17,79,2.0,2.6,0,-.17,55)])[ARGS.view]
-def camera(t):
-    az,el,d,cx,cz,sx,sy,lens=[smoothkeys(t,[(k[0],k[i]) for k in KEYS]) for i in range(1,9)]; az,el=math.radians(az),math.radians(el); cam.lens=lens; d*=lens/85
-    c=Vector((cx,2.5,cz)); co.location=c+Vector((-math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)))*d; co.rotation_euler=(c-co.location).to_track_quat('-Z','Y').to_euler(); cam.shift_x=sx; cam.shift_y=sy
-    evening=seg(t,-20,-4); sl.energy=lerp(4,3.1,evening); bg.inputs[1].default_value=lerp(.8,.5,evening)  # so that the windows glow
+# ---- camera ----
+cam=bpy.data.cameras.new('c'); cam.sensor_fit='HORIZONTAL'; cam.clip_end=300; co=bpy.data.objects.new('c',cam); C.objects.link(co); S.camera=co
+az,el=math.radians(CAMERA['azimuth']),math.radians(CAMERA['elevation']); aim=Vector(CAMERA['target'])
+co.location=aim+Vector((-math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)))*CAMERA['distance']; co.rotation_euler=(aim-co.location).to_track_quat('-Z','Y').to_euler()
 r=S.render; r.engine='CYCLES'; S.cycles.device='GPU' if ARGS.gpu else 'CPU'; S.cycles.use_adaptive_sampling=True; S.cycles.adaptive_threshold=.06; S.cycles.use_denoising=True; S.cycles.denoising_prefilter='FAST'; S.cycles.denoising_quality='BALANCED'; S.render.threads_mode='AUTO'; S.cycles.max_bounces=6; S.cycles.diffuse_bounces=3; S.cycles.glossy_bounces=3; S.cycles.transmission_bounces=4; S.cycles.transparent_max_bounces=24; S.cycles.sample_clamp_indirect=6
 r.film_transparent=True; r.use_persistent_data=True; S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Contrast'; S.view_settings.exposure=.12; r.image_settings.file_format='PNG'; r.image_settings.color_mode='RGBA'
 if ARGS.gpu:
     p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='METAL'; p.get_devices()
     for d in p.devices: d.use=d.type=='METAL'
-def frame(t,path,with_garden):
-    if os.path.exists(path): return  # so that several processes, or a second run, can share the work
-    open(path,'w').close()
-    pose(t); camera(t); pl.hide_render=with_garden
-    for o in G['garden'].children_recursive: o.hide_render=not with_garden
-    S.cycles.samples=ARGS.samples; r.resolution_x,r.resolution_y=[round(x*ARGS.scale) for x in SIZE]; r.filepath=os.path.abspath(path); q=time.time(); bpy.ops.render.render(write_still=True); print('DONE',path,round(time.time()-q,1),flush=True)
+S.cycles.samples=ARGS.samples; S.cycles.adaptive_threshold=.02
 
-# ===================== render =====================
+# ===================== the images =====================
+rows=lambda side: [k for k in G if k.startswith(f'row{side}_')]
+base=['house','raf','chim','flash','pipe','abody',*(f'slat{k}' for k in range(13))]
+LAYERS=dict(
+ garden_wide=list(G), garden_tall=list(G),
+ base=base,
+ insulation_back=['ins1'], insulation=['ins0'],
+ underlay_back=['mem1','bat1'], underlay=['mem0','bat0'],
+ tiles_back=[*rows(1),'verge1'], tiles=[*rows(0),'verge0','ridge','barge'],
+ zinc=['light','gut'],
+ flat=['aroof'])
+def frame(x0,x1,y0,y1):  # shares of the scene; the point of view stays the same, so all images fit on each other
+    f=x1-x0; cam.lens=CAMERA['lens']/f
+    cam.shift_x=(CAMERA['shift'][0]+(x0+x1)/2-.5)/f; cam.shift_y=(CAMERA['shift'][1]+(.5-(y0+y1)/2)*SIZE[1]/SIZE[0])/f
+    r.resolution_x,r.resolution_y=round(SIZE[0]*f*ARGS.scale),round(SIZE[1]*(y1-y0)*ARGS.scale)
+CAST=dict(base=['row0_0','row0_1'])  # not visible, but the eaves throw their shadow on the wall
 if __name__=='__main__':
-    os.makedirs(ARGS.out,exist_ok=True); S.cycles.adaptive_threshold=.05
-    for f,t in JOBS:
-        if t<GARDEN[1]: frame(t,f'{ARGS.out}/{f:03d}-garden.png',True)
-        if t>GARDEN[0]: frame(t,f'{ARGS.out}/{f:03d}.png',False)
+    for name in ARGS.only or LAYERS:
+        day=name in GARDEN; pl.hide_render=name!='base'
+        frame(*GARDEN.get(name,(0,1,0,1)))
+        sl.energy=4 if day else 3.1; bg.inputs[1].default_value=.8 if day else .5  # evening, so that the windows glow
+        for key,e in G.items():
+            seen=key in LAYERS[name]; cast=key in CAST.get(name,[])
+            for o in e.children_recursive: o.hide_render=o.name.startswith('cut') or not (seen or cast); o.visible_camera=seen
+        r.filepath=os.path.abspath(f'{ARGS.out}/{name}.png'); q=time.time(); bpy.ops.render.render(write_still=True); print('DONE',name,round(time.time()-q,1),flush=True)

@@ -1,0 +1,79 @@
+{
+  "base": {
+    "left": 0.0,
+    "top": 0.0,
+    "width": 100.0,
+    "height": 100.0,
+    "pixels": [1600, 3200]
+  },
+  "flat": {
+    "left": 68.594,
+    "top": 55.7,
+    "width": 19.438,
+    "height": 6.45,
+    "pixels": [311, 622]
+  },
+  "garden_tall": {
+    "left": 20.0,
+    "top": 27.1,
+    "width": 88.0,
+    "height": 142.9,
+    "pixels": [1408, 2816]
+  },
+  "garden_wide": {
+    "left": -25.0,
+    "top": 27.1,
+    "width": 150.0,
+    "height": 72.9,
+    "pixels": [2400, 4800]
+  },
+  "insulation": {
+    "left": 43.062,
+    "top": 43.55,
+    "width": 35.625,
+    "height": 23.45,
+    "pixels": [570, 1140]
+  },
+  "insulation_back": {
+    "left": 38.812,
+    "top": 43.4,
+    "width": 33.438,
+    "height": 18.05,
+    "pixels": [535, 1070]
+  },
+  "tiles": {
+    "left": 36.906,
+    "top": 41.9,
+    "width": 43.781,
+    "height": 27.6,
+    "pixels": [700, 1401]
+  },
+  "tiles_back": {
+    "left": 37.062,
+    "top": 42.2,
+    "width": 36.438,
+    "height": 20.2,
+    "pixels": [583, 1166]
+  },
+  "underlay": {
+    "left": 41.781,
+    "top": 43.1,
+    "width": 38.656,
+    "height": 25.5,
+    "pixels": [618, 1237]
+  },
+  "underlay_back": {
+    "left": 37.125,
+    "top": 42.95,
+    "width": 35.906,
+    "height": 19.15,
+    "pixels": [574, 1149]
+  },
+  "zinc": {
+    "left": 47.125,
+    "top": 49.3,
+    "width": 33.281,
+    "height": 19.95,
+    "pixels": [532, 1065]
+  }
+}
