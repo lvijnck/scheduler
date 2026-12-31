@@ -38,7 +38,7 @@ function Hero() {
           <h1 className="max-w-lg text-[34px] leading-[1.06] tracking-[-0.03em] md:text-[44px] xl:text-[56px]">
             Uw dak gebouwd door vakmannen
           </h1>
-          <p className="mt-4 max-w-sm text-muted-foreground md:max-w-xs xl:max-w-sm">
+          <p className="mt-4 max-w-sm text-muted-foreground md:max-w-64 xl:max-w-sm">
             Totaalservice voor hellende en platte daken, gevels en zinkwerk. Van
             nieuwbouw tot renovatie.
           </p>

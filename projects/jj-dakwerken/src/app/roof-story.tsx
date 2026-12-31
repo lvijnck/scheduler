@@ -112,7 +112,7 @@ export function RoofStory({ children }: { children: React.ReactNode }) {
           <source media={TALL} srcSet="/roof/tall/hero.webp" />
           <img
             src="/roof/wide/hero.webp"
-            alt="Bakstenen woning met rood pannendak en houten aanbouw, in een groene tuin"
+            alt="Witte woning met antraciet pannendak, hoge ramen en een houten aanbouw, in een groene tuin"
             fetchPriority="high"
             className="absolute inset-0 size-full object-cover tall:object-[50%_30%]"
           />
