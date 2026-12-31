@@ -7,8 +7,6 @@
 @theme inline {
   --font-sans: var(--font-inter-tight);
   --color-brand: var(--brand);
-  --color-tint: var(--tint);
-  --color-tint-foreground: var(--tint-foreground);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-panel: var(--panel);
@@ -85,8 +83,13 @@
   --brand: #4b5ced;
   --primary: var(--brand);
   --primary-foreground: #fff;
-  --tint: color-mix(in srgb, var(--brand) 12%, #fff);
-  --tint-foreground: #3040c4;
+  /* One per location, see lib/admin.ts. In this order, neighbours also differ for colour-blind people. */
+  --location-1: #4b5ced;
+  --location-2: #e8875a;
+  --location-3: #3b9bd4;
+  --location-4: #a8437a;
+  --location-5: #23967f;
+  --location-6: #b98a1c;
   /* Deep blue, with sky blue and peach light on the right, away from the text. */
   --hero:
     radial-gradient(60% 75% at 100% 0%, #a9c9ee, transparent),

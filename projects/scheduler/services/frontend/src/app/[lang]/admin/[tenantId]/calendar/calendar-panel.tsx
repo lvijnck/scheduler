@@ -56,7 +56,12 @@ export async function CalendarPanel({
   );
   return (
     <>
-      <PageHeader tenantId={tenantId} location={location} title={t.calendar} />
+      <PageHeader
+        tenantId={tenantId}
+        location={location}
+        title={t.bookings}
+        withViews
+      />
       <BookingsCalendar
         locale={locale}
         timeZone={timeZone}
@@ -69,9 +74,10 @@ export async function CalendarPanel({
           ],
           timeZone,
         )}
-        events={locations.flatMap(({ name }, index) =>
+        events={locations.flatMap(({ name, color }, index) =>
           found[index].map((booking) => ({
             id: booking.id,
+            color,
             start: booking.startsAt.toISOString(),
             end: booking.endsAt.toISOString(),
             title: [

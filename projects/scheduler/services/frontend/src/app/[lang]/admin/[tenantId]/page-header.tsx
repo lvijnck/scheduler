@@ -1,15 +1,27 @@
 import { lang } from "next/root-params";
 import { getCompanyAdmin, getLocations } from "@/lib/admin";
 import { getDictionary } from "@/lib/dictionary";
-import { LocationNav } from "./nav";
+import { LocationNav, ViewNav } from "./nav";
 
-type Props = { tenantId: string; location?: { name: string }; title: string };
+type Props = {
+  tenantId: string;
+  location?: { name: string };
+  title: string;
+  /** Shows the switch between the list and the calendar. */
+  withViews?: boolean;
+};
 
 /** The title of a page, what it is about, and the locations to switch to. */
-export async function PageHeader({ tenantId, location, title }: Props) {
+export async function PageHeader({
+  tenantId,
+  location,
+  title,
+  withViews,
+}: Props) {
   const { company } = await getCompanyAdmin(tenantId);
   const locations = await getLocations(tenantId);
   const { admin: t } = await getDictionary();
+  const url = `/${await lang()}/admin/${tenantId}`;
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-6">
       <div className="max-md:pr-14">
@@ -20,11 +32,14 @@ export async function PageHeader({ tenantId, location, title }: Props) {
           {title}
         </h1>
       </div>
-      <LocationNav
-        t={t}
-        company={`/${await lang()}/admin/${tenantId}`}
-        locations={locations.map(({ id, name }) => ({ id, name }))}
-      />
+      <div className="flex max-w-full flex-wrap gap-3">
+        {withViews && <ViewNav t={t} company={url} />}
+        <LocationNav
+          t={t}
+          company={url}
+          locations={locations.map(({ id, name }) => ({ id, name }))}
+        />
+      </div>
     </div>
   );
 }

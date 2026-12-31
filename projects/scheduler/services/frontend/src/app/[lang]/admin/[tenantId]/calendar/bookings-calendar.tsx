@@ -28,6 +28,7 @@ type Props = {
     start: string;
     end: string;
     title: string;
+    color: string;
   }[];
 };
 
@@ -57,7 +58,6 @@ export function BookingsCalendar({
       height="auto"
       borderless
       className="overflow-clip rounded-lg [--background:var(--raised)] [--destructive:var(--brand)]"
-      eventColor="var(--brand)"
       eventMinHeight={24}
       eventDisplay="block"
       slotEventOverlap={false}

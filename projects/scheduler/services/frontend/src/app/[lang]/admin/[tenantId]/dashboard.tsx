@@ -5,21 +5,14 @@ import { lang } from "next/root-params";
 import type { Configuration } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { getLocations } from "@/lib/admin";
 import { getDictionary } from "@/lib/dictionary";
 import { activityNames } from "./activity-names";
+import { BookingsTable } from "./bookings-table";
 import { dayOf, daysFrom } from "./days";
 import { loadBookings } from "./load-bookings";
+import { LocationTag } from "./location-tag";
 import { PageHeader } from "./page-header";
-import { TABLE } from "./table-style";
 
 const DAYS = 30;
 const CARD = "gap-0 rounded-lg p-6 ring-0";
@@ -48,9 +41,10 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
     ),
   ]);
 
-  const figures = locations.map(({ id, name }, index) => ({
+  const figures = locations.map(({ id, name, color }, index) => ({
     id,
     name,
+    color,
     bookings: loaded[index].total,
     revenue: loaded[index].items
       .slice(0, 100)
@@ -79,10 +73,21 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
   const next = upcoming.at(0);
 
   const today = dayOf(now, timeZone);
-  const days = daysFrom(today, DAYS).map((day) => ({
-    day,
-    count: upcoming.filter((booking) => booking.day === day).length,
-  }));
+  const days = daysFrom(today, DAYS).map((day) => {
+    const bookings = upcoming.filter((booking) => booking.day === day);
+    return {
+      day,
+      count: bookings.length,
+      parts: locations
+        .map(({ id, name, color }) => ({
+          id,
+          name,
+          color,
+          count: bookings.filter(({ location }) => location.id === id).length,
+        }))
+        .filter(({ count }) => count > 0),
+    };
+  });
   const busiest = Math.max(...days.map(({ count }) => count), 1);
 
   const euros = (amount: number) =>
@@ -124,29 +129,62 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
       />
       <div className="grid gap-3 lg:grid-cols-12">
         <Card className={`${HERO} overflow-visible lg:col-span-7`}>
-          <h2 className="text-base font-medium">{t.nextDays}</h2>
+          <div className="flex flex-wrap justify-between gap-x-6 gap-y-2">
+            <h2 className="text-base font-medium">{t.nextDays}</h2>
+            {!location && (
+              <ul className="flex flex-wrap gap-1.5">
+                {locations.map(({ id, name, color }) => (
+                  <li key={id}>
+                    <LocationTag name={name} color={color} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <p className="mt-2 text-5xl font-medium tracking-[-0.03em]">
             {days.reduce((sum, { count }) => sum + count, 0)}{" "}
             {t.bookings.toLowerCase()}
           </p>
-          <ol className="mt-auto flex h-44 items-stretch border-b border-line pt-6">
-            {days.map(({ day, count }) => (
+          <ol className="mt-auto flex h-44 items-stretch border-b border-line pt-14">
+            {days.map(({ day, count, parts }) => (
               <li key={day} className="flex flex-1">
                 {count > 0 ? (
                   <Link
                     href={calendar(day)}
                     className="group relative flex flex-1 items-end justify-center rounded-t-md outline-none hover:bg-hover focus-visible:bg-hover"
                   >
+                    {/* The parts are on top of each other, one per location. */}
                     <span
                       aria-hidden
-                      className="w-1 rounded-t-full bg-brand"
+                      className="flex w-2 flex-col-reverse gap-0.5 overflow-hidden rounded-t-sm"
                       style={{ height: `${(count / busiest) * 100}%` }}
-                    />
+                    >
+                      {parts.map(({ id, color, count }) => (
+                        <span
+                          key={id}
+                          style={{ flexGrow: count, background: color }}
+                        />
+                      ))}
+                    </span>
                     <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 rounded-lg bg-foreground px-3 py-2 whitespace-nowrap text-background opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-first:translate-x-0">
                       <span className="block text-xs">
                         {dayName(day, { day: "numeric", month: "long" })}
                       </span>
                       <span className="font-semibold">{plural(count)}</span>
+                      {!location &&
+                        parts.map(({ id, name, color, count }) => (
+                          <span
+                            key={id}
+                            className="flex items-center gap-1.5 text-xs"
+                          >
+                            <span
+                              aria-hidden
+                              className="size-2 rounded-full"
+                              style={{ background: color }}
+                            />
+                            {name} {count}
+                          </span>
+                        ))}
                     </span>
                   </Link>
                 ) : (
@@ -205,7 +243,7 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
           )}
         </Card>
 
-        <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:col-span-5">
+        <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 sm:[&>:last-child:nth-child(odd)]:col-span-2 lg:col-span-5">
           <Card className={CARD}>
             <h2 className="text-base text-muted-foreground">{t.revenue}</h2>
             <p className="mt-6 text-3xl font-medium">{euros(revenue)}</p>
@@ -228,7 +266,7 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
                 <p className="mt-6 text-3xl font-medium">{locations.length}</p>
                 <p className="mt-1 text-muted-foreground">{plural(bookings)}</p>
               </Card>
-              {figures.map(({ id, name, bookings, revenue }) => (
+              {figures.map(({ id, name, color, bookings, revenue }) => (
                 <Link
                   key={id}
                   href={`${path}/${id}` as Route}
@@ -250,8 +288,11 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
                     </p>
                     <span
                       aria-hidden
-                      className="mt-4 block h-1.5 rounded-full bg-brand"
-                      style={{ width: `${(bookings / mostBookings) * 100}%` }}
+                      className="mt-4 block h-1.5 rounded-full"
+                      style={{
+                        width: `${(bookings / mostBookings) * 100}%`,
+                        background: color,
+                      }}
                     />
                   </Card>
                 </Link>
@@ -260,72 +301,18 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
           )}
         </div>
 
-        <Card className={`${CARD} min-w-0 lg:col-span-7`}>
-          <div className="flex items-center justify-between pb-3">
-            <h2 className="text-base text-muted-foreground">{t.upcoming}</h2>
-            <Link
-              href={`${scope}/bookings` as Route}
-              className="text-muted-foreground underline-offset-4 hover:underline"
-            >
-              {t.viewAll}
-            </Link>
-          </div>
-          {/* The text of the table lines up with the rest of the card. */}
-          <div className="-mx-2">
-            <Table className={TABLE}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.time}</TableHead>
-                  <TableHead>{t.customer}</TableHead>
-                  <TableHead>{t.activity}</TableHead>
-                  {!location && <TableHead>{t.location}</TableHead>}
-                  <TableHead>{t.price}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {upcoming.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                      {t.noUpcoming}
-                    </TableCell>
-                  </TableRow>
-                )}
-                {upcoming.slice(0, 6).map((booking) => (
-                  <TableRow key={booking.id}>
-                    <TableCell className="h-12">
-                      {booking.day === today
-                        ? t.today
-                        : dayName(booking.day, {
-                            day: "numeric",
-                            month: "short",
-                            // Later than the chart, it could be another year.
-                            year:
-                              booking.day > days[DAYS - 1].day
-                                ? "numeric"
-                                : undefined,
-                          })}
-                      , {booking.time}
-                    </TableCell>
-                    <TableCell>{booking.name}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {booking.activity}
-                    </TableCell>
-                    {!location && (
-                      <TableCell>
-                        <span className="rounded-md bg-tint px-2.5 py-1 text-tint-foreground">
-                          {booking.location.name}
-                        </span>
-                      </TableCell>
-                    )}
-                    <TableCell className="font-medium">
-                      {booking.price == null ? "—" : euros(booking.price)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
+        <div className="grid min-w-0 lg:col-span-7">
+          <BookingsTable
+            tenantId={tenantId}
+            title={t.upcoming}
+            text={t.upcomingText}
+            empty={t.noUpcoming}
+            withLocation={!location}
+            bookings={upcoming}
+            soonestFirst
+            limit={6}
+          />
+        </div>
       </div>
     </>
   );

@@ -2,9 +2,9 @@ import type { Configuration } from "@/api/generated";
 import type { getLocations } from "@/lib/admin";
 import { getDictionary } from "@/lib/dictionary";
 import { activityNames } from "../activity-names";
+import { BookingsTable } from "../bookings-table";
 import { loadBookings } from "../load-bookings";
 import { PageHeader } from "../page-header";
-import { BookingsTable } from "./bookings-table";
 
 type Location = Awaited<ReturnType<typeof getLocations>>[number];
 type Props = {
@@ -21,44 +21,35 @@ export async function BookingsPanel({
   locations,
   location,
 }: Props) {
-  const { admin: t, locale } = await getDictionary();
-  // shortcut: the 100 latest bookings per location. Let the API do the paging when a location has more.
+  const { admin: t } = await getDictionary();
+  // shortcut: the 100 latest bookings per location. Let the API do the paging, searching and sorting when a location has more.
   const [names, ...loaded] = await Promise.all([
     activityNames(api, tenantId),
     ...locations.map(({ id }) => loadBookings(api, tenantId, id)),
   ]);
-  const bookings = locations
-    .flatMap(({ name, timezone }, index) =>
-      loaded[index].items.map((booking) => ({
-        ...booking,
-        location: name,
-        timezone,
-      })),
-    )
-    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+  const bookings = locations.flatMap((location, index) =>
+    loaded[index].items.map((booking) => ({
+      ...booking,
+      location,
+      activity: names.get(booking.activityId) ?? "—",
+    })),
+  );
   return (
     <>
-      <PageHeader tenantId={tenantId} location={location} title={t.bookings} />
+      <PageHeader
+        tenantId={tenantId}
+        location={location}
+        title={t.bookings}
+        withViews
+      />
       <BookingsTable
-        t={t}
+        tenantId={tenantId}
+        title={t.allBookings}
+        text={t.allBookingsText}
+        empty={t.noBookings}
         withLocation={!location}
-        bookings={bookings.map((booking) => ({
-          id: booking.id,
-          customer: booking.name,
-          start: booking.startsAt.toLocaleString(locale, {
-            dateStyle: "medium",
-            timeStyle: "short",
-            timeZone: booking.timezone,
-          }),
-          activity: names.get(booking.activityId) ?? "—",
-          location: booking.location,
-          guests: booking.people,
-          price:
-            booking.price?.toLocaleString(locale, {
-              style: "currency",
-              currency: "EUR",
-            }) ?? "—",
-        }))}
+        withColumnMenu
+        bookings={bookings}
       />
     </>
   );
