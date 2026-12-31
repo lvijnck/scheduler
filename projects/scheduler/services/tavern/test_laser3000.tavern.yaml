@@ -1,6 +1,6 @@
 # Also the data that `make up` starts with. The details come from https://www.laser3000.be/en/our-locations
 ---
-test_name: LASER3000 opens two arenas and guests book games
+test_name: LASER3000 opens three arenas and guests book games
 marks:
   - usefixtures: [monday, tuesday, month]
 stages:
@@ -91,6 +91,19 @@ stages:
     response:
       status_code: 201
       save: { json: { leuven: id } }
+  - name: The manager adds Kortrijk
+    request:
+      <<: *add_location
+      json:
+        name: Kortrijk
+        street: President Kennedylaan 100
+        postal_code: "8500"
+        city: Kortrijk
+        country_id: "{country}"
+        timezone_id: "{timezone}"
+    response:
+      status_code: 201
+      save: { json: { kortrijk: id } }
 
   - name: Hasselt is open every day from 10:00 to 22:00
     request: &open_hasselt
@@ -131,6 +144,19 @@ stages:
   - name: Leuven is open until 23:00 on Saturday
     request: { <<: *open_leuven, json: *saturday_night }
     response: { status_code: 201 }
+  - name: Kortrijk is open every day from 10:00 to 22:00
+    request: &open_kortrijk
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{kortrijk}/opening_slots"
+      headers: *manager
+      json: *every_day
+    response: { status_code: 201 }
+  - name: Kortrijk is open until 23:00 on Friday
+    request: { <<: *open_kortrijk, json: *friday_night }
+    response: { status_code: 201 }
+  - name: Kortrijk is open until 23:00 on Saturday
+    request: { <<: *open_kortrijk, json: *saturday_night }
+    response: { status_code: 201 }
   - name: Hasselt is closed next Monday from 14:00 to 16:00 UTC
     request:
       method: POST
@@ -165,6 +191,15 @@ stages:
     response:
       status_code: 201
       save: { json: { leuven_arena: id } }
+  - name: The manager adds the arena in Kortrijk
+    request:
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{kortrijk}/resources"
+      headers: *manager
+      json: { name: Arena, min_capacity: 4, max_capacity: 16 }
+    response:
+      status_code: 201
+      save: { json: { kortrijk_arena: id } }
   # A game takes 15 minutes, with a break of 15 minutes in between. The prices are made up.
   - name: Guests can play one game
     request: &add_activity
@@ -255,13 +290,28 @@ stages:
       <<: *link
       json: { activity_id: "{three_games}", resource_id: "{leuven_arena}" }
     response: { status_code: 201 }
+  - name: One game can be played in Kortrijk
+    request:
+      <<: *link
+      json: { activity_id: "{one_game}", resource_id: "{kortrijk_arena}" }
+    response: { status_code: 201 }
+  - name: Two games can be played in Kortrijk
+    request:
+      <<: *link
+      json: { activity_id: "{two_games}", resource_id: "{kortrijk_arena}" }
+    response: { status_code: 201 }
+  - name: Three games can be played in Kortrijk
+    request:
+      <<: *link
+      json: { activity_id: "{three_games}", resource_id: "{kortrijk_arena}" }
+    response: { status_code: 201 }
 
   - name: Staff cannot change a location
     request:
       method: PATCH
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}"
       headers: *staff
-      json: { city: Kortrijk }
+      json: { city: Gent }
     response: { status_code: 403 }
   - name: The owner chooses a theme and how far ahead guests can book
     request:
@@ -284,9 +334,10 @@ stages:
     response:
       status_code: 200
       json:
-        total: 2
+        total: 3
         items:
           - { id: "{hasselt}", name: Hasselt, city: Hasselt }
+          - { id: "{kortrijk}", name: Kortrijk, city: Kortrijk }
           - { id: "{leuven}", name: Leuven, city: Leuven }
 
   - name: A guest sees the prices of two games
