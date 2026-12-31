@@ -63,6 +63,7 @@ test: ## Run all tests (needs Docker)
 	npm --prefix services/frontend test
 
 test-api: ## Run the API tests against a temporary copy of everything
+	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml down
 	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml up --build --force-recreate \
 		--abort-on-container-exit --exit-code-from tavern tavern
 

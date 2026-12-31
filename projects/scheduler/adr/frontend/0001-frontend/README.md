@@ -21,6 +21,7 @@ The rules that follow from this are in `services/frontend/CLAUDE.md`.
 | Changing data | Server Actions that call the API                                                         |
 | API client    | Generated from the API's OpenAPI description with OpenAPI Generator (`typescript-fetch`) |
 | Tenants       | One deployment; the tenant is in the URL                                                 |
+| Signing in    | Auth.js with Keycloak; one login for all tenants                                         |
 | Languages     | Dutch and English, in the URL; one file with texts per language, without a library       |
 | State         | URL, forms and local state; no state library                                             |
 | Components    | shadcn/ui: copied into the repo, so we can change them                                   |
@@ -43,6 +44,26 @@ The tenant is in every path, after the language: `/[lang]/[tenantId]/book`. Page
 | Deployment per tenant     | More to run and update for every tenant                                                     |
 | Tenant in a cookie        | Links cannot be shared, and two tabs can mix up tenants                                     |
 | Readable name in the path | Nicer, but the API has no such name yet: the name of a tenant is not unique                 |
+
+## Signing in
+
+The admin panel has one login, at `/[lang]/admin/login`. After that, the URL has the tenant: `/[lang]/admin/[tenantId]`.
+
+- **Keycloak** has the accounts and asks for the password, so this website never sees one.
+- **Auth.js** does the sign-in and keeps the session in an encrypted cookie. It holds the access token for the API, which
+  JavaScript in the browser cannot read.
+- **The API** decides who may see what. Pages ask it on every request which tenants the user belongs to.
+
+Access tokens last minutes. `src/proxy.ts` renews them, because a page cannot set cookies while it renders. Signing out also
+ends the session at Keycloak.
+
+| Alternative                    | Why not                                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| Email and password on our page | Our server would see passwords, and two-step or Google sign-in would not work            |
+| A login per tenant             | The accounts are shared, so people with two companies would sign in twice for no benefit |
+| Better Auth                    | The successor of Auth.js. Reconsider it if Auth.js is no longer maintained               |
+
+Version 5 of Auth.js, for the App Router, is still a beta, so its exact version is fixed. Only `src/auth.ts`, `src/proxy.ts` and one route use it.
 
 ## Languages
 
@@ -69,4 +90,4 @@ Most state problems come from keeping the same thing in two places. So each kind
 
 ## Not included
 
-Signing in, translations, a look per tenant, and browser tests in CI.
+Translations, a look per tenant, and browser tests in CI.

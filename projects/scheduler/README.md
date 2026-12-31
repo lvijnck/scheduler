@@ -36,8 +36,8 @@ make down     # stop, and keep the database
 | Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
 | Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
 
-The first time, `make up` also runs the API tests, so that you have a company with two locations and
-some bookings to start with. A new database gets it again.
+The first time, `make up` also runs the API tests, so that you have some data to start with: a company with two
+locations and some bookings, and an empty second company. A new database gets it again.
 
 A tenant's booking page is at `http://localhost:3001/<tenant id>/book`, in Dutch or English. It needs a location with opening
 slots, and an activity linked to a resource there. To find one, run this in `make psql`:
@@ -51,6 +51,10 @@ The ports are fixed in `deploy/docker-compose.yml`. To use another database pass
 
 Saved code changes show up in the API and the frontend by themselves. Run `make up` again after changing
 dependencies or adding a migration.
+
+The admin panel is at `http://localhost:3001/admin`. Sign in as `owner@example.com` with password `password`; the other
+test users are below. After pulling a change to `deploy/keycloak`, run `make down` and `make up`, because Keycloak
+only reads it when its container is created.
 
 ### Try the API
 
@@ -96,8 +100,16 @@ Run `make lint`, `make test` and `make test-api` before you push.
 tests from `services/tavern` in their own container, and stops. Its database lives in memory, so every run
 starts empty. It uses no ports, so it can run next to `make up`. GitHub runs the same command on every pull request.
 
-This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` to the real
-provider.
+This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` of the API to the real
+provider. The frontend needs these for the admin panel:
+
+| Variable                                      | What                                                                         |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| `AUTH_URL`                                    | The public address of the website, starting with `https`                     |
+| `AUTH_SECRET`                                 | Encrypts the session cookie. Make one with `openssl rand -base64 33`         |
+| `AUTH_KEYCLOAK_ISSUER`                        | The same as `OIDC_ISSUER`                                                    |
+| `AUTH_KEYCLOAK_ID` and `AUTH_KEYCLOAK_SECRET` | The client, with `<AUTH_URL>/api/auth/callback/keycloak` as redirect address |
+| `KEYCLOAK_INTERNAL_URL`                       | Optional. Only if the server reaches Keycloak at another address             |
 
 ## Adding a Python service
 

@@ -88,6 +88,13 @@ services:
     build: ../services/frontend
     environment:
       API_URL: http://api:8000 # only used on the server
+      # Signing in to the admin panel. The client is in keycloak/scheduler-realm.json.
+      AUTH_URL: http://localhost:3001
+      AUTH_SECRET: local-only-secret-that-encrypts-the-session-cookie
+      AUTH_KEYCLOAK_ISSUER: http://localhost:8180/realms/scheduler
+      AUTH_KEYCLOAK_ID: scheduler-web
+      AUTH_KEYCLOAK_SECRET: scheduler-web-secret
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
     ports:
       - "127.0.0.1:3001:3000"
     depends_on:

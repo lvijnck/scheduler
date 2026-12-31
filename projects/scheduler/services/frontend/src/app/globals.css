@@ -14,14 +14,16 @@
   --color-line: var(--line);
   --color-popover: var(--raised);
   --color-popover-foreground: var(--foreground);
+  --color-card: var(--raised);
+  --color-card-foreground: var(--foreground);
   --color-primary: var(--foreground);
   --color-primary-foreground: var(--background);
   --color-secondary: var(--raised);
   --color-secondary-foreground: var(--foreground);
-  --color-muted: var(--raised);
+  --color-muted: var(--muted, var(--raised));
   --color-muted-foreground: var(--soft);
-  --color-accent: var(--raised);
-  --color-accent-foreground: var(--foreground);
+  --color-accent: var(--accent, var(--raised));
+  --color-accent-foreground: var(--accent-foreground, var(--foreground));
   --color-destructive: var(--foreground);
   --color-border: var(--line);
   --color-input: var(--foreground);
@@ -69,6 +71,21 @@
   --foreground: #efeae4;
   --glass: 8%;
   --hover: color-mix(in srgb, #fff 10%, var(--raised));
+}
+
+/* The admin panel looks the same for every company, so this is not a choice in lib/colors.ts. */
+:root:has(> body > [data-color="admin"]),
+[data-color="admin"] {
+  --background: #fff;
+  --foreground: #1a1830;
+  --panel: #f8f8f9;
+  --raised: #fff;
+  --hover: #f1f1f4;
+  --line: #e8e8ec;
+  --soft: #63626f;
+  --muted: #f1f1f4;
+  --accent: #e8e4f8;
+  --accent-foreground: #5237b5;
 }
 
 /* Fades the bottom of a scrolling element, but only while there is more below. Without anything to scroll

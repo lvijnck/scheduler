@@ -23,6 +23,29 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "scheduler-web",
+      "name": "Admin panel in the browser (the secret is for local use only)",
+      "enabled": true,
+      "secret": "scheduler-web-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://localhost:3001/api/auth/callback/keycloak"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "scheduler-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
