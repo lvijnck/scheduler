@@ -13,11 +13,10 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Columns3,
 } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -40,43 +39,27 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Dictionary } from "@/lib/dictionary";
+import { TABLE } from "../table-style";
 
 type Booking = {
   id: string;
   start: string;
   customer: string;
   activity: string;
+  location: string;
   guests: number;
   price: string;
 };
-type Props = { t: Dictionary["admin"]; bookings: Booking[] };
+type Props = {
+  t: Dictionary["admin"];
+  bookings: Booking[];
+  withLocation: boolean;
+};
 
-const columns = (t: Dictionary["admin"]): ColumnDef<Booking>[] => [
-  {
-    id: "select",
-    enableHiding: false,
-    header: ({ table }) => (
-      <Checkbox
-        className="mx-auto"
-        checked={
-          table.getIsAllPageRowsSelected() ||
-          (table.getIsSomePageRowsSelected() && "indeterminate")
-        }
-        onCheckedChange={(checked) =>
-          table.toggleAllPageRowsSelected(checked === true)
-        }
-        aria-label={t.selectAll}
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        className="mx-auto"
-        checked={row.getIsSelected()}
-        onCheckedChange={(checked) => row.toggleSelected(checked === true)}
-        aria-label={`${t.selectRow}: ${row.original.customer}`}
-      />
-    ),
-  },
+const columns = (
+  t: Dictionary["admin"],
+  withLocation: boolean,
+): ColumnDef<Booking>[] => [
   { accessorKey: "customer", header: t.customer, enableHiding: false },
   { accessorKey: "start", header: t.time },
   {
@@ -86,15 +69,28 @@ const columns = (t: Dictionary["admin"]): ColumnDef<Booking>[] => [
       <span className="text-muted-foreground">{row.original.activity}</span>
     ),
   },
+  ...(withLocation
+    ? [
+        {
+          accessorKey: "location",
+          header: t.location,
+          cell: ({ row }: { row: { original: Booking } }) => (
+            <span className="rounded-md bg-tint px-2.5 py-1 text-tint-foreground">
+              {row.original.location}
+            </span>
+          ),
+        },
+      ]
+    : []),
   { accessorKey: "guests", header: t.guests },
   { accessorKey: "price", header: t.price },
 ];
 
-export function BookingsTable({ t, bookings }: Props) {
+export function BookingsTable({ t, bookings, withLocation }: Props) {
   // eslint-disable-next-line react-hooks/incompatible-library -- we do not use the React Compiler
   const table = useReactTable({
     data: bookings,
-    columns: useMemo(() => columns(t), [t]),
+    columns: useMemo(() => columns(t, withLocation), [t, withLocation]),
     getRowId: ({ id }) => id,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -127,11 +123,13 @@ export function BookingsTable({ t, bookings }: Props) {
     },
   ];
   return (
-    <section className="flex flex-col gap-4">
+    <Card className="gap-4 rounded-lg p-6 pt-3 ring-0">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" className="self-end">
-            <Columns3 aria-hidden />
+          <Button
+            variant="ghost"
+            className="h-11 self-end px-0 hover:bg-transparent aria-expanded:bg-transparent"
+          >
             {t.columns}
             <ChevronDown aria-hidden />
           </Button>
@@ -152,9 +150,10 @@ export function BookingsTable({ t, bookings }: Props) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <div className="overflow-hidden rounded-lg border">
-        <Table>
-          <TableHeader className="bg-muted">
+      {/* The text of the table lines up with the rest of the card. */}
+      <div className="-mx-2">
+        <Table className={TABLE}>
+          <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
                 {group.headers.map((header) => (
@@ -168,7 +167,7 @@ export function BookingsTable({ t, bookings }: Props) {
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody className="**:data-[slot=table-cell]:first:w-8">
+          <TableBody>
             {bookings.length === 0 && (
               <TableRow>
                 <TableCell
@@ -180,12 +179,9 @@ export function BookingsTable({ t, bookings }: Props) {
               </TableRow>
             )}
             {table.getRowModel().rows.map((row) => (
-              <TableRow
-                key={row.id}
-                data-state={row.getIsSelected() ? "selected" : undefined}
-              >
+              <TableRow key={row.id}>
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className="h-11">
+                  <TableCell key={cell.id} className="h-12">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}
@@ -196,18 +192,7 @@ export function BookingsTable({ t, bookings }: Props) {
       </div>
 
       <div className="flex items-center gap-8 text-sm">
-        <p
-          aria-live="polite"
-          className="flex-1 text-muted-foreground max-lg:hidden"
-        >
-          {t.rowsSelected
-            .replace(
-              "{selected}",
-              String(table.getSelectedRowModel().rows.length),
-            )
-            .replace("{total}", String(bookings.length))}
-        </p>
-        <div className="flex items-center gap-2 max-lg:hidden">
+        <div className="mr-auto flex items-center gap-2 max-lg:hidden">
           <span id="rows-per-page" className="font-medium">
             {t.rowsPerPage}
           </span>
@@ -240,7 +225,7 @@ export function BookingsTable({ t, bookings }: Props) {
           {pageButtons.map(({ name, icon: Icon, open, enabled }) => (
             <Button
               key={name}
-              variant="outline"
+              variant="ghost"
               size="icon"
               aria-label={name}
               disabled={!enabled}
@@ -251,6 +236,6 @@ export function BookingsTable({ t, bookings }: Props) {
           ))}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

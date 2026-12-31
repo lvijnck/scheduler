@@ -1,7 +1,8 @@
 "use client";
 
-import { Building2, ChevronsUpDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,12 +10,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar";
 import type { Dictionary } from "@/lib/dictionary";
 import type { Language } from "@/lib/languages";
 
@@ -24,56 +19,36 @@ type Props = {
   language: Language;
   company: Company;
   companies: Company[];
-  email: string;
 };
 
 /** The company you are looking at, and a menu to open another one. */
-export function CompanyMenu({ t, language, company, companies, email }: Props) {
-  const { isMobile } = useSidebar();
+export function CompanyMenu({ t, language, company, companies }: Props) {
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              aria-label={`${t.chooseCompany}: ${company.name}`}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          className="h-auto rounded-md px-2.5 py-2 text-[13px] leading-normal md:px-4 md:text-sm"
+          aria-label={`${t.chooseCompany}: ${company.name}`}
+        >
+          <span className="max-w-40 truncate">{company.name}</span>
+          <ChevronDown aria-hidden className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-fit max-w-72">
+        <DropdownMenuLabel>{t.companies}</DropdownMenuLabel>
+        {companies.map(({ id, name }) => (
+          <DropdownMenuItem key={id} asChild className="p-2">
+            <Link
+              href={`/${language}/admin/${id}`}
+              aria-current={id === company.id ? "true" : undefined}
+              className="aria-[current]:font-medium"
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <Building2 aria-hidden />
-              </span>
-              <span className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{company.name}</span>
-                <span className="truncate text-[11px] text-muted-foreground">
-                  {email}
-                </span>
-              </span>
-              <ChevronsUpDown aria-hidden className="ml-auto" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side={isMobile ? "bottom" : "right"}
-            align="start"
-            className="w-fit max-w-72"
-          >
-            <DropdownMenuLabel>{t.companies}</DropdownMenuLabel>
-            {companies.map(({ id, name }) => (
-              <DropdownMenuItem key={id} asChild className="gap-2 p-2">
-                <Link
-                  href={`/${language}/admin/${id}`}
-                  aria-current={id === company.id ? "true" : undefined}
-                  className="aria-[current]:font-medium"
-                >
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md border">
-                    <Building2 aria-hidden className="size-3.5" />
-                  </span>
-                  <span className="truncate">{name}</span>
-                </Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
+              <span className="truncate">{name}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

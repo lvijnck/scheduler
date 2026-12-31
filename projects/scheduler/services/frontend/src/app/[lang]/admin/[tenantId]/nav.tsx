@@ -1,76 +1,100 @@
 "use client";
 
-import { CalendarDays, LayoutDashboard } from "lucide-react";
+import { CalendarDays, LayoutGrid, List, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
-import {
-  BreadcrumbItem,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
+import type { ReactNode } from "react";
 import type { Dictionary } from "@/lib/dictionary";
 
 type Props = { t: Dictionary["admin"]; company: string };
 
-/** The pages of the location you are looking at. */
-function usePages({ t, company }: Props) {
+/** The open location, or else the whole company, and which of its pages is open. */
+function useOpen(company: string) {
   const { locationId } = useParams<{ locationId?: string }>();
-  if (!locationId) return [];
-  const home = `${company}/${locationId}`;
-  return [
-    { name: t.dashboard, icon: LayoutDashboard, href: home },
-    { name: t.bookings, icon: CalendarDays, href: `${home}/bookings` },
-  ];
+  const scope = locationId ? `${company}/${locationId}` : company;
+  return { scope, page: usePathname().slice(scope.length) };
 }
 
-export function Nav(props: Props) {
-  const pathname = usePathname();
-  const { setOpenMobile } = useSidebar();
-  const pages = usePages(props);
+function Pills({
+  label,
+  links,
+  children,
+}: {
+  label: string;
+  children?: ReactNode;
+  links: { name: string; href: string; open: boolean; icon?: LucideIcon }[];
+}) {
   return (
-    <nav aria-label={props.t.menu}>
-      <SidebarMenu>
-        {pages.map(({ name, icon: Icon, href }) => (
-          <SidebarMenuItem key={href}>
-            <SidebarMenuButton
-              asChild
-              isActive={pathname === href}
-              tooltip={name}
-            >
-              <Link
-                href={href as Route}
-                aria-current={pathname === href ? "page" : undefined}
-                onClick={() => setOpenMobile(false)}
-              >
-                <Icon aria-hidden />
-                <span>{name}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ))}
-      </SidebarMenu>
+    <nav
+      aria-label={label}
+      className="flex max-w-full overflow-x-auto rounded-lg bg-raised p-1"
+    >
+      {children}
+      {links.map(({ name, href, open, icon: Icon }) => (
+        <Link
+          key={name + href}
+          href={href as Route}
+          aria-current={open ? "page" : undefined}
+          className="flex items-center gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium md:px-5 md:text-sm whitespace-nowrap outline-none not-aria-[current]:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:lit aria-[current]:bg-primary aria-[current]:text-primary-foreground"
+        >
+          {/* A phone has no room for them. */}
+          {Icon && <Icon aria-hidden className="size-4 max-md:hidden" />}
+          {name}
+        </Link>
+      ))}
     </nav>
   );
 }
 
-/** The name of the open page, in the header. */
-export function PageName(props: Props) {
-  const pathname = usePathname();
-  const page = usePages(props).find(({ href }) => href === pathname);
-  if (!page) return null;
+/** The pages, after the menu to choose a company. You stay in the same location. */
+export function PageNav({
+  t,
+  company,
+  children,
+}: Props & { children: ReactNode }) {
+  const { scope, page } = useOpen(company);
   return (
-    <>
-      <BreadcrumbSeparator />
-      <BreadcrumbItem>
-        <BreadcrumbPage>{page.name}</BreadcrumbPage>
-      </BreadcrumbItem>
-    </>
+    <Pills
+      label={t.menu}
+      links={[
+        { name: t.dashboard, path: "", icon: LayoutGrid },
+        { name: t.calendar, path: "/calendar", icon: CalendarDays },
+        { name: t.bookings, path: "/bookings", icon: List },
+      ].map(({ name, path, icon }) => ({
+        name,
+        icon,
+        href: scope + path,
+        open: page === path,
+      }))}
+    >
+      {children}
+    </Pills>
+  );
+}
+
+/** The locations. You stay on the same page, and in the same week of the calendar. */
+export function LocationNav({
+  t,
+  company,
+  locations,
+}: Props & { locations: { id: string; name: string }[] }) {
+  const { scope, page } = useOpen(company);
+  const search = useSearchParams().toString();
+  return (
+    <Pills
+      label={t.locations}
+      links={[
+        { name: t.allLocations, path: company },
+        ...locations.map(({ id, name }) => ({
+          name,
+          path: `${company}/${id}`,
+        })),
+      ].map(({ name, path }) => ({
+        name,
+        href: path + page + (search && `?${search}`),
+        open: path === scope,
+      }))}
+    />
   );
 }

@@ -53,10 +53,11 @@ export const getLocations = cache(async (tenantId: string) => {
     tenantId,
     size: 100,
   });
-  return items.map(({ id, name, timezone }) => ({
+  return items.map(({ id, name, timezone, openingSlots }) => ({
     id,
     name,
     timezone: timezone.name,
+    openingSlots,
   }));
 });
 

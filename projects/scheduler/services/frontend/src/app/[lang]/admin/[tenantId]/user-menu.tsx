@@ -25,12 +25,12 @@ export function UserMenu({ t, language, email }: Props) {
         <Button
           variant="ghost"
           size="icon"
-          className="rounded-full"
+          className="size-10 rounded-lg"
           disabled={pending}
           aria-label={`${t.account}: ${email}`}
         >
-          <Avatar className="after:hidden">
-            <AvatarFallback className="bg-muted/50 text-foreground uppercase">
+          <Avatar className="size-10 rounded-lg after:hidden">
+            <AvatarFallback className="rounded-lg bg-raised text-foreground uppercase">
               {email.slice(0, 2)}
             </AvatarFallback>
           </Avatar>
