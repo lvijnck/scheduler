@@ -1,23 +1,23 @@
 # scheduler
 
-The scheduler: Python services and packages, and a Next.js frontend. Python is managed as a [uv](https://docs.astral.sh/uv/) workspace.
+An online booking system: a FastAPI service and a Next.js frontend. Run every command below in this directory.
 
 ## Layout
 
 ```
-pyproject.toml     # workspace root: members, shared dev tools (pytest, httpx2, ruff)
-uv.lock            # single lockfile for the whole workspace
-conftest.py        # test fixtures shared by all members
-adr/               # decisions, one directory per topic
-packages/
-  fastendpoints/   # generates a FastAPI API from YAML (see packages/fastendpoints/README.md)
-deploy/            # Docker Compose files and the local Keycloak setup
 Makefile           # all common commands
+pyproject.toml     # the scheduler's uv workspace, and the settings for ruff and pytest
+uv.lock            # versions of all Python dependencies
+adr/               # decisions, one directory per topic
+deploy/            # Docker Compose files and the local Keycloak setup
 services/
   api/             # FastAPI service (see services/api/README.md)
   frontend/        # Next.js frontend (see services/frontend/CLAUDE.md)
   tavern/          # Tavern tests for the running API
 ```
+
+The API is generated with [fastendpoints](../../packages/fastendpoints/README.md), a package that all projects
+in this repository share.
 
 ## Getting started
 
@@ -99,47 +99,9 @@ starts empty. It uses no ports, so it can run next to `make up`. GitHub runs the
 This setup is for local use only. In production, set `OIDC_ISSUER` and `OIDC_AUDIENCE` to the real
 provider.
 
-## Adding a service
+## Adding a Python service
 
 1. Create `services/<name>/` with its own `pyproject.toml` (`[project] name = "<name>"`)
    and code under `services/<name>/src/<name>/`.
-2. Add the service's import package to `known-first-party` under `[tool.ruff.lint.isort]`
-   in the root `pyproject.toml`.
-3. Run `uv lock` from the repository root. The `services/*` glob picks the new member up.
-
-## Pre-commit hooks
-
-Install [pre-commit](https://pre-commit.com) once:
-
-```sh
-pipx install pre-commit   # or: uv tool install pre-commit
-pre-commit install
-pre-commit run --all-files
-```
-
-Run `pre-commit autoupdate` to bump the pinned hook versions.
-
-### What the hooks cover
-
-- **General hygiene** (`pre-commit-hooks`): whitespace, line endings, YAML/JSON/TOML validity, merge conflicts, case conflicts, large files (over 1000 KB, lockfiles exempt), private keys, executables without shebangs, leftover debugger statements.
-- **Python** (`ruff`): `ruff-check --fix` then `ruff-format`.
-- **Docker** (`hadolint`): Dockerfile linting via a prebuilt hadolint binary, so no Docker daemon is needed.
-- **Web** (`prettier`): JS/TS/CSS/JSON/Markdown/YAML formatting. Lockfiles are excluded.
-
-### Caveats
-
-- Hooks only run locally after `pre-commit install`. Nothing enforces them without CI.
-- The prettier hook pins its own prettier version. Match it to the app's prettier and plugins once an app exists.
-- `check-yaml` only checks the syntax, because Tavern and Compose use custom tags.
-- ESLint is not in the shared config: Next.js ESLint needs the app's installed `eslint-config-next`. Add it per app as a local hook, for example:
-
-```yaml
-- repo: local
-  hooks:
-    - id: eslint
-      name: eslint
-      entry: npm --prefix services/frontend run lint
-      language: system
-      files: ^services/frontend/
-      pass_filenames: false
-```
+2. Add it in `pyproject.toml` to `members`, `testpaths` and `known-first-party`.
+3. Run `uv lock`.

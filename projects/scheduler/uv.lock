@@ -10,7 +10,6 @@ resolution-markers = [
 [manifest]
 members = [
     "api",
-    "fastendpoints",
 ]
 
 [manifest.dependency-groups]
@@ -81,7 +80,7 @@ dependencies = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "fastendpoints", editable = "packages/fastendpoints" },
+    { name = "fastendpoints", editable = "../../packages/fastendpoints" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
 
@@ -511,7 +510,7 @@ wheels = [
 [[package]]
 name = "fastendpoints"
 version = "0.1.0"
-source = { editable = "packages/fastendpoints" }
+source = { editable = "../../packages/fastendpoints" }
 dependencies = [
     { name = "asyncpg" },
     { name = "fastapi" },
@@ -535,6 +534,14 @@ requires-dist = [
     { name = "sqlmodel", specifier = ">=0.0.56" },
     { name = "typer", specifier = ">=0.15" },
     { name = "tzdata" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "httpx2", specifier = ">=2.18" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "ruff", specifier = ">=0.6" },
+    { name = "testcontainers", specifier = ">=4.9" },
 ]
 
 [[package]]

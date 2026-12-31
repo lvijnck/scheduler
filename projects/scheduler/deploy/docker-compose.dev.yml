@@ -5,8 +5,8 @@
 services:
   migrate:
     volumes: &source
-      - ../packages:/app/packages:ro
-      - ../services/api:/app/services/api:ro
+      - ../../../packages:/app/packages:ro
+      - ../services/api:/app/projects/scheduler/services/api:ro
 
   api:
     command:
@@ -15,7 +15,7 @@ services:
       - --host=0.0.0.0
       - --port=8000
       - --reload
-      - --reload-dir=/app/services/api/src
+      - --reload-dir=/app/projects/scheduler/services/api/src
       - --reload-dir=/app/packages/fastendpoints/src
     environment:
       PYTHONDONTWRITEBYTECODE: "1"

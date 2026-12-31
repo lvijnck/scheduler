@@ -1,9 +1,8 @@
-# Virtual uv workspace root for the scheduler.
-# Each directory under packages/ and services/ is a workspace member with its own pyproject.toml.
+# The scheduler's own uv workspace, separate from other projects.
+# Shared code comes from the repository's packages/, see [tool.uv.sources] in services/api/pyproject.toml.
 
 [tool.uv.workspace]
-members = ["packages/*", "services/*"]
-exclude = ["services/frontend", "services/tavern"] # Next.js, and tests with their own image
+members = ["services/api"]
 
 [dependency-groups]
 dev = [
@@ -14,24 +13,15 @@ dev = [
 ]
 
 [tool.ruff]
-target-version = "py312"
-line-length = 100
-# Generated code must stay byte-identical; force-exclude makes pre-commit respect this too.
-extend-exclude = ["generated"]
-force-exclude = true
-
-[tool.ruff.format]
-exclude = ["*.md"] # prettier formats these
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+extend = "../../ruff.toml"
 
 [tool.ruff.lint.isort]
-# Add each service's import package here when it joins the workspace.
+# Add each Python service's import package here.
 known-first-party = ["api", "fastendpoints"]
 
 [tool.pytest.ini_options]
-testpaths = ["packages", "services"]
-# importlib mode lets services reuse test file names (e.g. tests/test_health.py).
 # services/tavern runs in its own container, see `make test-api`.
-addopts = ["--import-mode=importlib", "--ignore=services/tavern"]
+testpaths = ["services/api"]
+# importlib mode lets services reuse test file names (e.g. tests/test_health.py).
+# The plugin has the fixtures for a database and sign-in.
+addopts = ["--import-mode=importlib", "-p", "fastendpoints.testing"]
