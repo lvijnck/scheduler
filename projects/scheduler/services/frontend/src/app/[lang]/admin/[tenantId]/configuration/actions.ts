@@ -4,12 +4,15 @@ import { refresh } from "next/cache";
 import {
   ActivitiesApi,
   ActivityResourcesApi,
+  OpeningSlotsApi,
   ResourcesApi,
   ResponseError,
+  TenantsApi,
 } from "@/api/generated";
-import { getCompanyAdmin } from "@/lib/admin";
+import { getCompanyAdmin, getLocationAdmin } from "@/lib/admin";
 import type { Dictionary } from "@/lib/dictionary";
 import { readActivity, readResource } from "./forms";
+import { readOpeningSlot } from "./opening-hours";
 
 /** Undefined when it worked. */
 export type Problem = keyof Dictionary["admin"]["problems"] | undefined;
@@ -116,6 +119,66 @@ export async function deleteResource(
   return attempt(() =>
     new ResourcesApi(api).deleteResource({ tenantId, locationId, resourceId }),
   );
+}
+
+/** Creates opening hours without an id, at the location from the form. */
+export async function saveOpeningHours(
+  tenantId: string,
+  existing: { id: string; locationId: string } | null,
+  form: FormData,
+): Promise<Problem> {
+  const locationId = existing?.locationId ?? String(form.get("location"));
+  const { api, location } = await getLocationAdmin(tenantId, locationId);
+  const slots = new OpeningSlotsApi(api);
+  return attempt(async () => {
+    const fields = readOpeningSlot(
+      form,
+      location.timezone,
+      location.openingSlots.find(({ id }) => id === existing?.id),
+    );
+    if (existing)
+      await slots.updateOpeningSlot({
+        tenantId,
+        locationId,
+        openingSlotId: existing.id,
+        openingSlotUpdate: fields,
+      });
+    else
+      await slots.createOpeningSlot({
+        tenantId,
+        locationId,
+        openingSlotCreate: fields,
+      });
+  });
+}
+
+export async function deleteOpeningHours(
+  tenantId: string,
+  locationId: string,
+  openingSlotId: string,
+): Promise<Problem> {
+  const { api } = await getCompanyAdmin(tenantId);
+  return attempt(() =>
+    new OpeningSlotsApi(api).deleteOpeningSlot({
+      tenantId,
+      locationId,
+      openingSlotId,
+    }),
+  );
+}
+
+/** The API only lets owners do this. */
+export async function saveBookingPage(
+  tenantId: string,
+  form: FormData,
+): Promise<Problem> {
+  const { api } = await getCompanyAdmin(tenantId);
+  return attempt(async () => {
+    await new TenantsApi(api).updateTenant({
+      tenantId,
+      tenantUpdate: { maxDaysAhead: Number(form.get("maxDaysAhead")) },
+    });
+  });
 }
 
 /** Also loads the page again when it failed, because a part may be saved. */

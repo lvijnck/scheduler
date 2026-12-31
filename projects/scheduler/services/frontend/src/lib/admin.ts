@@ -28,7 +28,11 @@ export const getAdmin = cache(async () => {
     return {
       api,
       email: user.email ?? "",
-      companies: companies.items.map(({ id, name }) => ({ id, name })),
+      companies: companies.items.map(({ id, name, maxDaysAhead }) => ({
+        id,
+        name,
+        maxDaysAhead,
+      })),
     };
   } catch (error) {
     if (error instanceof ResponseError && error.response.status === 401)

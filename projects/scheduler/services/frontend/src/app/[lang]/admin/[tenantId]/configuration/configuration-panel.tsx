@@ -3,7 +3,8 @@ import {
   type Configuration,
   ResourcesApi,
 } from "@/api/generated";
-import type { getLocations } from "@/lib/admin";
+import { Card } from "@/components/ui/card";
+import { getCompanyAdmin, type getLocations } from "@/lib/admin";
 import { getDictionary } from "@/lib/dictionary";
 import { priceText } from "@/lib/prices";
 import { PageHeader } from "../page-header";
@@ -11,12 +12,17 @@ import { DataTable } from "../data-table";
 import { LocationTag } from "../location-tag";
 import {
   deleteActivity,
+  deleteOpeningHours,
   deleteResource,
   saveActivity,
+  saveBookingPage,
+  saveOpeningHours,
   saveResource,
 } from "./actions";
+import { BookingPageForm } from "./booking-page-form";
 import { AddDialog, RowActions } from "./dialogs";
-import { ActivityFields, ResourceFields } from "./fields";
+import { ActivityFields, OpeningHoursFields, ResourceFields } from "./fields";
+import { formValues } from "./opening-hours";
 
 type Location = Awaited<ReturnType<typeof getLocations>>[number];
 type Props = {
@@ -35,6 +41,7 @@ export async function ConfigurationPanel({
   location,
 }: Props) {
   const { admin: t, locale, minutes, perPerson } = await getDictionary();
+  const { company } = await getCompanyAdmin(tenantId);
   // shortcut: the first 100 activities, and resources per location. Load more pages when a company has more.
   const [{ items: allActivities }, ...pages] = await Promise.all([
     new ActivitiesApi(api).listActivities({
@@ -69,6 +76,36 @@ export async function ConfigurationPanel({
     amount.toLocaleString(locale, { style: "currency", currency: "EUR" });
   // A new activity starts with the resources of the open location.
   const preset = location ? resources.map(({ id }) => id) : [];
+  // 1 January 2024 was a Monday.
+  const days = [
+    { id: "daily", name: t.repeats.daily },
+    ...[1, 2, 3, 4, 5, 6, 7].map((day) => ({
+      id: String(day),
+      name: t.repeats.weekly.replace(
+        "{day}",
+        new Date(Date.UTC(2024, 0, day)).toLocaleDateString(locale, {
+          weekday: "long",
+          timeZone: "UTC",
+        }),
+      ),
+    })),
+  ];
+  const openingHours = (location ? [location] : locations)
+    .flatMap((location) =>
+      location.openingSlots.map((slot) => {
+        const values = formValues(slot, location.timezone);
+        const date = slot.startsAt.toLocaleDateString(locale, {
+          dateStyle: "medium",
+          timeZone: location.timezone,
+        });
+        const day = days.find(({ id }) => id === values.when) ?? {
+          id: values.when,
+          name: t.repeats[slot.frequency].replace("{date}", date),
+        };
+        return { id: slot.id, location, values, date, day };
+      }),
+    )
+    .sort((a, b) => days.indexOf(a.day) - days.indexOf(b.day));
   return (
     <>
       <PageHeader
@@ -245,6 +282,81 @@ export async function ConfigurationPanel({
             };
           })}
         />
+        <DataTable
+          t={t}
+          title={t.general}
+          text={t.generalText}
+          columns={[t.when, t.location, t.hours]}
+          sortBy={{ column: 1, desc: false }}
+          empty={t.noHours}
+          add={
+            locations.length > 0 && (
+              <AddDialog
+                t={t}
+                title={t.newHours}
+                save={saveOpeningHours.bind(null, tenantId, null)}
+              >
+                <OpeningHoursFields
+                  t={t}
+                  days={days}
+                  locations={locations.map(({ id, name }) => ({ id, name }))}
+                  locationId={(location ?? locations[0]).id}
+                />
+              </AddDialog>
+            )
+          }
+          rows={openingHours.map(({ id, location, values, date, day }) => {
+            const hours = `${values.from}–${values.until}`;
+            return {
+              id,
+              name: day.name,
+              search: `${day.name} ${location.name} ${hours}`,
+              cells: [
+                {
+                  show: (
+                    <LocationTag name={location.name} color={location.color} />
+                  ),
+                  sort: location.name,
+                },
+                { show: hours, sort: hours },
+              ],
+              details: [{ label: t.startsOn, value: date }],
+              actions: (
+                <RowActions
+                  t={t}
+                  title={`${day.name} · ${location.name}`}
+                  save={saveOpeningHours.bind(null, tenantId, {
+                    id,
+                    locationId: location.id,
+                  })}
+                  remove={deleteOpeningHours.bind(
+                    null,
+                    tenantId,
+                    location.id,
+                    id,
+                  )}
+                >
+                  <OpeningHoursFields
+                    t={t}
+                    days={days.includes(day) ? days : [day, ...days]}
+                    slot={values}
+                  />
+                </RowActions>
+              ),
+            };
+          })}
+        />
+        <Card className="min-w-0 gap-5 rounded-lg p-6 ring-0">
+          <div>
+            <h2 className="text-base font-medium">{t.bookingPage}</h2>
+            <p className="mt-0.5 text-muted-foreground">{t.bookingPageText}</p>
+          </div>
+          <BookingPageForm
+            t={t}
+            maxDaysAhead={company.maxDaysAhead}
+            save={saveBookingPage.bind(null, tenantId)}
+          />
+        </Card>
       </div>
     </>
   );

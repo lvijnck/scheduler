@@ -147,6 +147,26 @@
     "newBooking": "Nieuwe boeking",
     "previous": "Vorige",
     "next": "Volgende",
-    "perPage": "{count} per pagina"
+    "perPage": "{count} per pagina",
+    "general": "Algemeen",
+    "generalText": "Openingsuren per locatie.",
+    "noHours": "Nog geen openingsuren",
+    "newHours": "Nieuwe openingsuren",
+    "when": "Wanneer",
+    "hours": "Uren",
+    "from": "Van",
+    "until": "Tot",
+    "startsOn": "Geldt vanaf",
+    "repeats": {
+      "once": "Eenmalig op {date}",
+      "daily": "Elke dag",
+      "weekly": "Elke {day}",
+      "monthly": "Elke maand vanaf {date}",
+      "yearly": "Elk jaar vanaf {date}"
+    },
+    "bookingPage": "Boekingspagina",
+    "bookingPageText": "Voor alle locaties samen.",
+    "maxDaysAhead": "Hoeveel dagen vooruit gasten kunnen boeken",
+    "saved": "Opgeslagen"
   }
 }

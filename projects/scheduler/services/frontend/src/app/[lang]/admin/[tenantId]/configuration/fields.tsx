@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useId } from "react";
 import type { ActivityRead, ResourceRead } from "@/api/generated";
 import { Input } from "@/components/ui/input";
 import {
@@ -13,7 +13,7 @@ import type { Dictionary } from "@/lib/dictionary";
 type Named = { id: string; name: string };
 type Props = { t: Dictionary["admin"] };
 
-function Field({
+export function Field({
   label,
   ...input
 }: { label: string } & ComponentProps<typeof Input>) {
@@ -25,6 +25,39 @@ function Field({
         {...input}
       />
     </label>
+  );
+}
+
+/** A list to choose one from. */
+function Choice({
+  label,
+  name,
+  options,
+  value,
+}: {
+  label: string;
+  name: string;
+  options: Named[];
+  /** The one that is chosen at first. */
+  value?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id}>{label}</label>
+      <Select name={name} defaultValue={value}>
+        <SelectTrigger id={id} className="w-full data-[size=default]:h-10">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(({ id, name }) => (
+            <SelectItem key={id} value={id}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
@@ -112,24 +145,12 @@ export function ResourceFields({
       <Name t={t} name={resource?.name} />
       {/* The API cannot move a resource. */}
       {!resource && (
-        <div className="grid gap-1.5">
-          <label htmlFor="location">{t.location}</label>
-          <Select name="location" defaultValue={locationId}>
-            <SelectTrigger
-              id="location"
-              className="w-full data-[size=default]:h-10"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {locations.map(({ id, name }) => (
-                <SelectItem key={id} value={id}>
-                  {name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <Choice
+          label={t.location}
+          name="location"
+          options={locations}
+          value={locationId}
+        />
       )}
       <div className="grid grid-cols-2 items-end gap-3">
         <Field
@@ -146,6 +167,56 @@ export function ResourceFields({
           type="number"
           min={1}
           defaultValue={resource?.maxCapacity}
+          required
+        />
+      </div>
+    </>
+  );
+}
+
+export function OpeningHoursFields({
+  t,
+  days,
+  slot,
+  locations,
+  locationId,
+}: Props & {
+  /** When it can repeat. */
+  days: Named[];
+  slot?: { when: string; from: string; until: string };
+  /** To choose from, for a new one. */
+  locations?: Named[];
+  locationId?: string;
+}) {
+  return (
+    <>
+      {locations && (
+        <Choice
+          label={t.location}
+          name="location"
+          options={locations}
+          value={locationId}
+        />
+      )}
+      <Choice
+        label={t.when}
+        name="when"
+        options={days}
+        value={slot?.when ?? "daily"}
+      />
+      <div className="grid grid-cols-2 items-end gap-3">
+        <Field
+          label={t.from}
+          name="from"
+          type="time"
+          defaultValue={slot?.from}
+          required
+        />
+        <Field
+          label={t.until}
+          name="until"
+          type="time"
+          defaultValue={slot?.until}
           required
         />
       </div>

@@ -147,6 +147,26 @@
     "newBooking": "New booking",
     "previous": "Previous",
     "next": "Next",
-    "perPage": "{count} per page"
+    "perPage": "{count} per page",
+    "general": "General",
+    "generalText": "Opening hours per location.",
+    "noHours": "No opening hours yet",
+    "newHours": "New opening hours",
+    "when": "When",
+    "hours": "Hours",
+    "from": "From",
+    "until": "Until",
+    "startsOn": "Starts on",
+    "repeats": {
+      "once": "Once on {date}",
+      "daily": "Every day",
+      "weekly": "Every {day}",
+      "monthly": "Every month from {date}",
+      "yearly": "Every year from {date}"
+    },
+    "bookingPage": "Booking page",
+    "bookingPageText": "For all locations together.",
+    "maxDaysAhead": "How many days ahead guests can book",
+    "saved": "Saved"
   }
 }
