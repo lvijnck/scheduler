@@ -4,7 +4,6 @@ import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbList,
-  BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -19,10 +18,11 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { getCompanyAdmin } from "@/lib/admin";
+import { getCompanyAdmin, getLocations } from "@/lib/admin";
 import { getDictionary } from "@/lib/dictionary";
 import type { Language } from "@/lib/languages";
 import { CompanyMenu } from "./company-menu";
+import { LocationMenu } from "./location-menu";
 import { Nav, PageName } from "./nav";
 import { UserMenu } from "./user-menu";
 
@@ -35,9 +35,13 @@ export default async function CompanyLayout({
 }: LayoutProps<"/[lang]/admin/[tenantId]">) {
   const { tenantId } = await params;
   const { company, companies, email } = await getCompanyAdmin(tenantId);
+  const locations = (await getLocations(tenantId)).map(({ id, name }) => ({
+    id,
+    name,
+  }));
   const { admin: t } = await getDictionary();
   const language = (await lang()) as Language;
-  const home = `/${language}/admin/${tenantId}`;
+  const companyPath = `/${language}/admin/${tenantId}`;
   return (
     <TooltipProvider>
       <SidebarProvider>
@@ -57,7 +61,7 @@ export default async function CompanyLayout({
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupLabel>{t.menu}</SidebarGroupLabel>
-              <Nav t={t} home={home} />
+              <Nav t={t} company={companyPath} />
             </SidebarGroup>
           </SidebarContent>
         </Sidebar>
@@ -70,13 +74,11 @@ export default async function CompanyLayout({
             />
             <Breadcrumb className="min-w-0 flex-1">
               <BreadcrumbList className="flex-nowrap">
-                <BreadcrumbItem className="min-w-0">
+                <BreadcrumbItem className="min-w-0 max-md:hidden">
                   <span className="truncate">{company.name}</span>
                 </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <PageName t={t} home={home} />
-                </BreadcrumbItem>
+                <LocationMenu t={t} locations={locations} />
+                <PageName t={t} company={companyPath} />
               </BreadcrumbList>
             </Breadcrumb>
             {/* shortcut: only the look, it finds nothing yet. Connect it when there is something to search. */}

@@ -16,7 +16,6 @@ import {
   Columns3,
 } from "lucide-react";
 import { useMemo } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -47,10 +46,8 @@ type Booking = {
   start: string;
   customer: string;
   activity: string;
-  location: string;
   guests: number;
   price: string;
-  cancelled: boolean;
 };
 type Props = { t: Dictionary["admin"]; bookings: Booking[] };
 
@@ -89,18 +86,8 @@ const columns = (t: Dictionary["admin"]): ColumnDef<Booking>[] => [
       <span className="text-muted-foreground">{row.original.activity}</span>
     ),
   },
-  { accessorKey: "location", header: t.location },
   { accessorKey: "guests", header: t.guests },
   { accessorKey: "price", header: t.price },
-  {
-    accessorKey: "cancelled",
-    header: t.status,
-    cell: ({ row }) => (
-      <Badge variant="outline" className="px-1.5 text-muted-foreground">
-        {row.original.cancelled ? t.cancelled : t.confirmed}
-      </Badge>
-    ),
-  },
 ];
 
 export function BookingsTable({ t, bookings }: Props) {
@@ -182,6 +169,16 @@ export function BookingsTable({ t, bookings }: Props) {
             ))}
           </TableHeader>
           <TableBody className="**:data-[slot=table-cell]:first:w-8">
+            {bookings.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={table.getVisibleLeafColumns().length}
+                  className="h-24 text-center"
+                >
+                  {t.noBookings}
+                </TableCell>
+              </TableRow>
+            )}
             {table.getRowModel().rows.map((row) => (
               <TableRow
                 key={row.id}
@@ -237,7 +234,7 @@ export function BookingsTable({ t, bookings }: Props) {
         <p className="font-medium">
           {t.pageOf
             .replace("{current}", String(pageIndex + 1))
-            .replace("{total}", String(table.getPageCount()))}
+            .replace("{total}", String(Math.max(table.getPageCount(), 1)))}
         </p>
         <div className="flex gap-2 max-lg:ml-auto">
           {pageButtons.map(({ name, icon: Icon, open, enabled }) => (

@@ -5,6 +5,7 @@ import { lang } from "next/root-params";
 import { cache } from "react";
 import {
   Configuration,
+  LocationsApi,
   ResponseError,
   TenantsApi,
   UsersApi,
@@ -42,6 +43,31 @@ export async function getCompanyAdmin(tenantId: string) {
   const company = admin.companies.find(({ id }) => id === tenantId);
   if (!company) notFound();
   return { ...admin, company };
+}
+
+/** The locations of a company that the user may manage. Asks the API once per request. */
+export const getLocations = cache(async (tenantId: string) => {
+  const { api } = await getCompanyAdmin(tenantId);
+  // shortcut: the first 100. Load more pages when a company gets that big.
+  const { items } = await new LocationsApi(api).listLocations({
+    tenantId,
+    size: 100,
+  });
+  return items.map(({ id, name, timezone }) => ({
+    id,
+    name,
+    timezone: timezone.name,
+  }));
+});
+
+/** Like getCompanyAdmin, for the pages of one location. Every one of them must call this. */
+export async function getLocationAdmin(tenantId: string, locationId: string) {
+  const admin = await getCompanyAdmin(tenantId);
+  const location = (await getLocations(tenantId)).find(
+    ({ id }) => id === locationId,
+  );
+  if (!location) notFound();
+  return { ...admin, location };
 }
 
 async function toLogin(): Promise<never> {

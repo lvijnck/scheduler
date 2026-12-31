@@ -73,12 +73,8 @@
     "customer": "Klant",
     "time": "Tijd",
     "activity": "Activiteit",
-    "location": "Locatie",
     "guests": "Gasten",
     "price": "Prijs",
-    "status": "Status",
-    "confirmed": "Bevestigd",
-    "cancelled": "Geannuleerd",
     "columns": "Kolommen",
     "selectAll": "Alle rijen selecteren",
     "selectRow": "Rij selecteren",
@@ -89,6 +85,11 @@
     "previousPage": "Vorige pagina",
     "nextPage": "Volgende pagina",
     "lastPage": "Laatste pagina",
-    "toggleMenu": "Menu tonen of verbergen"
+    "toggleMenu": "Menu tonen of verbergen",
+    "chooseLocation": "Kies een locatie",
+    "locations": "Locaties",
+    "noLocations": "Nog geen locaties",
+    "noLocationsText": "Dit bedrijf heeft geen locaties, dus er valt nog niets te beheren.",
+    "noBookings": "Nog geen boekingen"
   }
 }

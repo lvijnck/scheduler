@@ -73,12 +73,8 @@
     "customer": "Customer",
     "time": "Time",
     "activity": "Activity",
-    "location": "Location",
     "guests": "Guests",
     "price": "Price",
-    "status": "Status",
-    "confirmed": "Confirmed",
-    "cancelled": "Cancelled",
     "columns": "Columns",
     "selectAll": "Select all rows",
     "selectRow": "Select row",
@@ -89,6 +85,11 @@
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "lastPage": "Last page",
-    "toggleMenu": "Show or hide the menu"
+    "toggleMenu": "Show or hide the menu",
+    "chooseLocation": "Choose a location",
+    "locations": "Locations",
+    "noLocations": "No locations yet",
+    "noLocationsText": "This company has no locations, so there is nothing to manage yet.",
+    "noBookings": "No bookings yet"
   }
 }
