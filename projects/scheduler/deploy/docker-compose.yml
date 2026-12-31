@@ -24,8 +24,8 @@ services:
   # Applies new migrations, then keeps running so that others can wait until it is healthy.
   migrate:
     build: &build
-      context: ..
-      dockerfile: services/api/Dockerfile
+      context: ../../.. # the repository root, for packages/
+      dockerfile: projects/scheduler/services/api/Dockerfile
     image: scheduler-api
     command: sh -c "alembic upgrade head && touch /tmp/done && exec sleep infinity"
     init: true # so that it stops at once

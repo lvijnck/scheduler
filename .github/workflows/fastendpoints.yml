@@ -1,0 +1,27 @@
+name: fastendpoints
+
+on:
+  pull_request:
+    paths: &paths
+      - packages/fastendpoints/**
+      - ruff.toml
+      - .github/workflows/fastendpoints.yml
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/fastendpoints
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: make lint
+      - run: make test

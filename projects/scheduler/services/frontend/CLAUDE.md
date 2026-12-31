@@ -17,7 +17,7 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
 
 - Call the API only through `src/lib/api.ts`, which sets up the generated client. Never write a path or
   `fetch` to the API by hand, and take types from `@/api/generated`.
-- `src/api/generated` comes from the API. Do not edit it; run `make client` in the repository root after
+- `src/api/generated` comes from the API. Do not edit it; run `make client` in `projects/scheduler` after
   the API changes, and commit the result.
 
 ## Look

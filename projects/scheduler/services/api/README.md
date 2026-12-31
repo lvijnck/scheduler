@@ -1,13 +1,13 @@
 # api
 
-FastAPI service for the scheduler. It is a member of the repository's uv workspace.
+FastAPI service for the scheduler. It is a member of the uv workspace in `projects/scheduler`.
 
 `api.yaml` defines the models, access rules and endpoints. The code in `src/api/generated` comes
 from it, so do not edit that by hand.
 
 ## Run
 
-The easiest way is `make up` in the repository root, which starts everything the service needs.
+The easiest way is `make up` in `projects/scheduler`, which starts everything the service needs.
 To run it yourself, it needs Postgres and an OpenID Connect provider:
 
 | Variable             | Example                                                                           |
@@ -17,7 +17,7 @@ To run it yourself, it needs Postgres and an OpenID Connect provider:
 | `OIDC_AUDIENCE`      | The audience the provider puts in access tokens for this API                      |
 | `OIDC_DISCOVERY_URL` | Optional. Only if the API reaches the provider at another address than the issuer |
 
-From the repository root:
+From `projects/scheduler`:
 
 ```sh
 uv sync --all-packages
@@ -84,6 +84,8 @@ Guests may try 10 bookings per hour from one IP address, counted per process. Be
 uvicorn's `FORWARDED_ALLOW_IPS` to the proxy's address. Otherwise all visitors share one limit.
 
 ## Test
+
+In `projects/scheduler`:
 
 ```sh
 uv run pytest services/api

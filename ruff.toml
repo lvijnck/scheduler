@@ -1,0 +1,12 @@
+# Python style for the whole repository. Projects and packages extend this in their pyproject.toml.
+target-version = "py312"
+line-length = 100
+# Generated code must stay byte-identical; force-exclude makes pre-commit respect this too.
+extend-exclude = ["generated"]
+force-exclude = true
+
+[format]
+exclude = ["*.md"] # prettier formats these
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]

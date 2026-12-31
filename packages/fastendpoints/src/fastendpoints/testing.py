@@ -1,16 +1,26 @@
-"""A small OpenID Connect provider for tests. It signs tokens with its own throwaway key."""
+"""Test helpers and pytest fixtures. Load them with `-p fastendpoints.testing`.
 
+This needs pytest and testcontainers, which are not dependencies of this package.
+"""
+
+import asyncio
 import json
 import threading
 import time
+from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+import asyncpg
 import jwt
+import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from testcontainers.community.postgres import PostgresContainer
 
 
 class TokenIssuer:
+    """A small OpenID Connect provider. It signs tokens with its own throwaway key."""
+
     audience = "test-api"
 
     def __enter__(self) -> "TokenIssuer":
@@ -53,3 +63,28 @@ class TokenIssuer:
 
     def headers(self, sub: str, **claims: Any) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.token(sub, **claims)}"}
+
+
+@pytest.fixture(scope="session")
+def new_database() -> Iterator[Callable[[str], str]]:
+    """Create an empty database and return its SQLAlchemy URL."""
+    with PostgresContainer("postgres:18.7", driver=None) as postgres:
+        url = postgres.get_connection_url()
+
+        def create(name: str) -> str:
+            async def run() -> None:
+                connection = await asyncpg.connect(url)
+                await connection.execute(f'CREATE DATABASE "{name}"')
+                await connection.close()
+
+            asyncio.run(run())
+            base = url.rsplit("/", 1)[0].replace("postgresql://", "postgresql+asyncpg://")
+            return f"{base}/{name}"
+
+        yield create
+
+
+@pytest.fixture(scope="session")
+def issuer() -> Iterator[TokenIssuer]:
+    with TokenIssuer() as issuer:
+        yield issuer

@@ -73,23 +73,16 @@ The examples below use a small project tracker with tenants, projects and tasks.
 
 ### 2. Installation and finding the YAML
 
-The library is a member of the repository's uv workspace:
+The library is in the repository's `packages/`, which all projects share. Every project has its own uv workspace
+and lockfile. A service adds the library by its path and points to its YAML file:
 
 ```toml
-# pyproject.toml (workspace root)
-[tool.uv.workspace]
-members = ["packages/*", "services/*"]
-```
-
-A service adds it as a workspace dependency and points to its YAML file:
-
-```toml
-# services/api/pyproject.toml
+# projects/scheduler/services/api/pyproject.toml
 [project]
 dependencies = ["fastendpoints"]
 
 [tool.uv.sources]
-fastendpoints = { workspace = true }
+fastendpoints = { path = "../../../../packages/fastendpoints", editable = true }
 
 [tool.fastendpoints]
 spec = "api.yaml"              # paths are relative to this pyproject.toml
@@ -109,7 +102,7 @@ FastEndpoints(
 app.include_router(router)
 ```
 
-To generate from the workspace root, run `uv run --directory services/api fastendpoints generate`.
+To generate from the project's directory, run `uv run --directory services/api fastendpoints generate`.
 
 ### 3. Generated layout
 
@@ -495,7 +488,7 @@ The library's tests generate a sample API and run it against real Postgres:
 1. Workspace package, YAML validation, and generated models with Alembic
 2. Sign-in, scopes and access
 3. Generated schemas and routes for the five operations, and paging
-4. First use in `services/api`
+4. First use in `projects/scheduler/services/api`
 5. References between two models in the same scope, with foreign keys that include the tenant, and the options for the [booking system](../../api/0001-booking-system/README.md): `parent`, `relations`, `rate_limit`, `before_save` and `queries`
 6. Audit
 

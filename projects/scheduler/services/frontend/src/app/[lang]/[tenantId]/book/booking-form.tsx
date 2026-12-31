@@ -59,6 +59,12 @@ const slide = (direction: number) =>
     "duration-300 animate-in fade-in motion-reduce:animate-none",
     direction > 0 ? "slide-in-from-right-3" : "slide-in-from-left-3",
   );
+/** Slides open or shut. What is inside stays on the page, so use `inert` when it is shut. */
+const drawer = (open: boolean) =>
+  cn(
+    "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:duration-[1ms] [&>*]:min-h-0 [&>*]:overflow-hidden",
+    open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+  );
 const stepper =
   "size-11 border-0 hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:not-aria-[haspopup]:translate-y-0";
 const textButton =
@@ -335,7 +341,7 @@ export function BookingForm({
                 <h1 className="sr-only" tabIndex={-1}>
                   {t.step1Title}
                 </h1>
-                <div className="-mx-3.5 grid min-h-0 gap-6 px-3.5 pb-5 lg:overflow-y-auto lg:overscroll-contain lg:scroll-fade lg:[scrollbar-color:var(--line)_transparent] lg:[scrollbar-width:thin]">
+                <div className="-mx-3.5 grid min-h-0 grid-cols-1 gap-6 px-3.5 pb-5 lg:overflow-y-auto lg:overscroll-contain lg:scroll-fade lg:[scrollbar-color:var(--line)_transparent] lg:[scrollbar-width:thin]">
                   <Dropdown
                     title={t.location}
                     color={color}
@@ -413,116 +419,138 @@ export function BookingForm({
                       ref={dayPicker}
                       className="scroll-mb-8 rounded-lg bg-raised"
                     >
-                      {day && !calendarOpen && (
-                        <div
-                          role="group"
-                          aria-labelledby="day"
-                          className="flex"
-                        >
-                          <Button
-                            variant="ghost"
-                            className={cn(stepper, "rounded-r-none")}
-                            aria-label={t.previousDay}
-                            disabled={!previousDay}
-                            onClick={() =>
-                              previousDay && chooseDay(previousDay)
-                            }
-                          >
-                            <ChevronLeft aria-hidden="true" />
-                          </Button>
-                          <button
-                            ref={dayButton}
-                            type="button"
-                            aria-labelledby="day chosen-day"
-                            aria-expanded={false}
-                            onClick={(event) => {
-                              flushSync(() => setChoosingDay(true));
-                              // The calendar can be outside the panel.
-                              dayPicker.current?.scrollIntoView({
-                                block: "nearest",
-                              });
-                              // This button is gone now. Without a mouse, go on from the chosen day.
-                              if (event.detail === 0)
-                                dayPicker.current
-                                  ?.querySelector<HTMLElement>(
-                                    "[data-selected-single=true]",
-                                  )
-                                  ?.focus();
-                            }}
-                            className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 transition-colors outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                          >
-                            <span
-                              id="chosen-day"
-                              aria-live="polite"
-                              className="truncate font-medium"
+                      <div
+                        className={drawer(!calendarOpen)}
+                        inert={calendarOpen}
+                      >
+                        <div>
+                          {day && (
+                            <div
+                              role="group"
+                              aria-labelledby="day"
+                              className="flex"
                             >
-                              <span
-                                key={+day}
-                                className={cn("inline-block", slide(dayMove))}
+                              <Button
+                                variant="ghost"
+                                className={cn(stepper, "rounded-r-none")}
+                                aria-label={t.previousDay}
+                                disabled={!previousDay}
+                                onClick={() =>
+                                  previousDay && chooseDay(previousDay)
+                                }
                               >
-                                {date({
-                                  weekday: "long",
-                                  day: "numeric",
-                                  month: "long",
-                                })}
-                              </span>
-                            </span>
-                            <ChevronDown
-                              className="size-[18px] flex-none"
-                              aria-hidden="true"
-                            />
-                          </button>
-                          <Button
-                            variant="ghost"
-                            className={cn(stepper, "rounded-l-none")}
-                            aria-label={t.nextDay}
-                            disabled={!nextDay}
-                            onClick={() => nextDay && chooseDay(nextDay)}
-                          >
-                            <ChevronRight aria-hidden="true" />
-                          </Button>
+                                <ChevronLeft aria-hidden="true" />
+                              </Button>
+                              <button
+                                ref={dayButton}
+                                type="button"
+                                aria-labelledby="day chosen-day"
+                                aria-expanded={false}
+                                onClick={(event) => {
+                                  flushSync(() => setChoosingDay(true));
+                                  // This button is gone now. Without a mouse, go on from the chosen day.
+                                  if (event.detail === 0)
+                                    dayPicker.current
+                                      ?.querySelector<HTMLElement>(
+                                        "[data-selected-single=true]",
+                                      )
+                                      ?.focus({ preventScroll: true });
+                                }}
+                                className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 transition-colors outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                              >
+                                <span
+                                  id="chosen-day"
+                                  aria-live="polite"
+                                  className="truncate font-medium"
+                                >
+                                  <span
+                                    key={+day}
+                                    className={cn(
+                                      "inline-block",
+                                      slide(dayMove),
+                                    )}
+                                  >
+                                    {date({
+                                      weekday: "long",
+                                      day: "numeric",
+                                      month: "long",
+                                    })}
+                                  </span>
+                                </span>
+                                <ChevronDown
+                                  className="size-[18px] flex-none"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                              <Button
+                                variant="ghost"
+                                className={cn(stepper, "rounded-l-none")}
+                                aria-label={t.nextDay}
+                                disabled={!nextDay}
+                                onClick={() => nextDay && chooseDay(nextDay)}
+                              >
+                                <ChevronRight aria-hidden="true" />
+                              </Button>
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {calendarOpen && (
-                        <Calendar
-                          aria-busy={!daysOfMonth}
-                          mode="single"
-                          required
-                          locale={t.locale === "nl-BE" ? nlBE : enGB}
-                          today={today}
-                          month={month}
-                          onMonthChange={setMonth}
-                          startMonth={today}
-                          endMonth={later(maxDaysAhead)}
-                          selected={day}
-                          onSelect={async (day) => {
-                            await chooseDay(day);
-                            // The times can be outside the panel.
-                            timePicker.current?.scrollIntoView({
-                              block: "nearest",
-                            });
-                            // The calendar had the focus and is gone now.
-                            dayButton.current?.focus({ preventScroll: true });
-                          }}
-                          disabled={(d) => !daysOfMonth?.includes(iso(d))}
-                          showOutsideDays={false}
-                          className="w-full bg-transparent p-3 [--cell-radius:999px] [--cell-size:--spacing(10)] [&_button:not([data-selected-single=true]):hover]:bg-hover"
-                          classNames={{
-                            root: "w-full",
-                            caption_label: "text-base font-medium",
-                            today: "font-medium",
-                            day: "group/day flex-1 p-0 text-center",
-                            weekday: "flex-1 text-sm font-normal",
-                            week: "mt-1 flex w-full",
-                            disabled: "opacity-50",
-                          }}
-                        />
-                      )}
+                      </div>
+                      <div
+                        className={drawer(calendarOpen)}
+                        inert={!calendarOpen}
+                        onTransitionEnd={(event) => {
+                          if (event.target !== event.currentTarget) return;
+                          // What just appeared can be outside the panel.
+                          const shown = calendarOpen ? dayPicker : timePicker;
+                          shown.current?.scrollIntoView({
+                            block: "nearest",
+                            behavior: "smooth",
+                          });
+                        }}
+                      >
+                        <div>
+                          <Calendar
+                            aria-busy={!daysOfMonth}
+                            mode="single"
+                            required
+                            locale={t.locale === "nl-BE" ? nlBE : enGB}
+                            today={today}
+                            month={month}
+                            onMonthChange={setMonth}
+                            startMonth={today}
+                            endMonth={later(maxDaysAhead)}
+                            selected={day}
+                            onSelect={async (day) => {
+                              await chooseDay(day);
+                              // The calendar had the focus and is gone now.
+                              dayButton.current?.focus({ preventScroll: true });
+                            }}
+                            disabled={(d) => !daysOfMonth?.includes(iso(d))}
+                            showOutsideDays={false}
+                            className="w-full bg-transparent p-3 [--cell-radius:999px] [--cell-size:--spacing(10)] [&_button:not([data-selected-single=true]):hover]:bg-hover"
+                            classNames={{
+                              root: "w-full",
+                              caption_label: "text-base font-medium",
+                              today: "font-medium",
+                              day: "group/day flex-1 p-0 text-center",
+                              weekday: "flex-1 text-sm font-normal",
+                              week: "mt-1 flex w-full",
+                              disabled: "opacity-50",
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </section>
                   {!calendarOpen && (
                     <div ref={timePicker} className="scroll-mb-8">
-                      <div key={+(day ?? 0)} className={cn(slide(dayMove))}>
+                      <div
+                        key={+(day ?? 0)}
+                        className={cn(
+                          "duration-300 animate-in fade-in motion-reduce:animate-none",
+                          slide(dayMove),
+                        )}
+                      >
                         <OptionGroup
                           title={t.time}
                           value={start ? String(+start) : ""}

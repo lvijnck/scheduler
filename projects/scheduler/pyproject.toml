@@ -1,0 +1,27 @@
+# The scheduler's own uv workspace, separate from other projects.
+# Shared code comes from the repository's packages/, see [tool.uv.sources] in services/api/pyproject.toml.
+
+[tool.uv.workspace]
+members = ["services/api"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "pytest>=8",
+    "ruff>=0.6",
+    "testcontainers>=4.9",
+]
+
+[tool.ruff]
+extend = "../../ruff.toml"
+
+[tool.ruff.lint.isort]
+# Add each Python service's import package here.
+known-first-party = ["api", "fastendpoints"]
+
+[tool.pytest.ini_options]
+# services/tavern runs in its own container, see `make test-api`.
+testpaths = ["services/api"]
+# importlib mode lets services reuse test file names (e.g. tests/test_health.py).
+# The plugin has the fixtures for a database and sign-in.
+addopts = ["--import-mode=importlib", "-p", "fastendpoints.testing"]

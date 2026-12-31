@@ -2,17 +2,18 @@
 
 Generates a FastAPI API from one YAML file: SQLModel tables, Pydantic schemas and routes, with
 sign-in, roles, tenant isolation, paging and filters. The design is in
-`adr/fastendpoints/0001-yaml-defined-apis`. For a complete example, see `services/api/api.yaml`.
+`adr/0001-yaml-defined-apis`. For a complete example, see
+`projects/scheduler/services/api/api.yaml`.
 
 ## Use it in a service
 
 ```toml
-# services/<name>/pyproject.toml
+# projects/<project>/services/<name>/pyproject.toml
 [project]
 dependencies = ["fastendpoints"]
 
-[tool.uv.sources]
-fastendpoints = { workspace = true }
+[tool.uv.sources]              # the number of ../ depends on where the service is
+fastendpoints = { path = "../../../../packages/fastendpoints", editable = true }
 
 [tool.fastendpoints]           # paths are relative to this file
 spec = "api.yaml"
@@ -107,6 +108,7 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   gives a 404 if a row does not exist in this scope. The function gets the session, and by name the row, its
   scope and the parameters: `start_times(db, location, tenant, activity, day)`. It may raise an
   `HTTPException`. Lists are not paged, so keep them short.
+
 - Every model has a `deleted` column, which responses include. Generated endpoints leave out rows where it
   is set: they give a 404 and cannot be referred to. Lists have a filter for it, which is `false` by
   default: `?deleted=true` shows only deleted rows, to everyone who may use the list.
