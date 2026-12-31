@@ -1,0 +1,33 @@
+name: JJ Dakwerken
+
+on:
+  pull_request:
+    paths: &paths
+      - projects/jj-dakwerken/**
+      - .github/workflows/jj-dakwerken.yml
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: projects/jj-dakwerken
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: projects/jj-dakwerken/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

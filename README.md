@@ -4,6 +4,7 @@ All projects of the business, in one repository.
 
 ```
 projects/
+  jj-dakwerken/    # website of JJ Dakwerken, roofers (see projects/jj-dakwerken/README.md)
   scheduler/       # online booking system (see projects/scheduler/README.md)
 packages/
   fastendpoints/   # generates a FastAPI API from YAML (see packages/fastendpoints/README.md)

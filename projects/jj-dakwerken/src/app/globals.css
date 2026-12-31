@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: #fff;
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--secondary);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--primary);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  /* No rounded corners anywhere. */
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+}
+
+:root {
+  --background: #f4f1ec;
+  --foreground: #1e1b19;
+  --card: #fff;
+  --primary: #a0261b;
+  --primary-hover: #7f1d15;
+  --secondary: #efe6da;
+  --muted-foreground: #655c53;
+  --border: #d3cabe;
+  --input: #8a7f74;
+  --ring: #a0261b;
+}
+
+/* The dark bands. The background is the exact colour of the roof frames in public/roof; WebP rounds #1e1b19 to it. */
+.dark {
+  --background: #1e1c1a;
+  --foreground: #f4f1ec;
+  --card: #2b2420;
+  --secondary: #2b2420;
+  --muted-foreground: #b8ada1;
+  --border: #453c36;
+  --ring: #efe6da;
+}
+
+/* Page width: the background fills the screen, the content stays within 1200px. */
+@utility wrap {
+  padding-inline: max(1.5rem, calc((100% - 75rem) / 2));
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  html {
+    @apply motion-safe:scroll-smooth;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold tracking-tight text-balance;
+  }
+}
