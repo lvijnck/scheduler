@@ -58,11 +58,11 @@ export function ExpandableRow({ name, label, details, children }: Props) {
             colSpan={1 + Children.toArray(children).length}
             className="whitespace-normal"
           >
-            <dl className="flex max-w-[calc(100vw-4.5rem)] flex-wrap gap-x-10 gap-y-4 pt-1 pb-4 pl-7.5 font-normal">
+            <dl className="grid max-w-[calc(100vw-4.5rem)] grid-cols-[auto_1fr] gap-x-8 gap-y-2 pt-1 pb-4 pl-7.5 font-normal">
               {details.map(({ label, value }) => (
-                <div key={label}>
-                  <dt className="text-[13px] text-muted-foreground">{label}</dt>
-                  <dd className="mt-0.5">{value}</dd>
+                <div key={label} className="contents">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd>{value}</dd>
                 </div>
               ))}
             </dl>

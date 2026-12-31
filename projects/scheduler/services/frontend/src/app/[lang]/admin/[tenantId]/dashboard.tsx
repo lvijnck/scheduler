@@ -228,8 +228,7 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
                 </p>
                 <Button
                   asChild
-                  size="lg"
-                  className="mt-5 bg-raised px-4 text-foreground hover:bg-hover"
+                  className="mt-5 h-10 bg-raised bg-clip-border px-4 text-foreground hover:bg-hover"
                 >
                   <Link href={calendar(next.day)}>
                     {t.openCalendar}

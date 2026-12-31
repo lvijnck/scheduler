@@ -99,20 +99,36 @@ export async function ConfigurationPanel({
             )
           }
           rows={resources.map(({ location: { name, color }, ...resource }) => {
-            const activities =
-              allActivities
-                .filter((a) => a.resources.some((r) => r.id === resource.id))
-                .map(({ name }) => name)
-                .join(", ") || "—";
+            const activities = allActivities.filter((a) =>
+              a.resources.some((r) => r.id === resource.id),
+            );
             return {
               id: resource.id,
               name: resource.name,
-              search: `${resource.name} ${name} ${activities}`,
+              search: [
+                resource.name,
+                name,
+                ...activities.map((a) => a.name),
+              ].join(" "),
               cells: [
                 { show: <LocationTag name={name} color={color} />, sort: name },
                 { show: guests(resource), sort: resource.maxCapacity },
               ],
-              details: [{ label: t.activities, value: activities }],
+              details: [
+                {
+                  label: t.activities,
+                  value:
+                    activities.length === 0 ? (
+                      "—"
+                    ) : (
+                      <span className="grid gap-2">
+                        {activities.map(({ id, name }) => (
+                          <span key={id}>{name}</span>
+                        ))}
+                      </span>
+                    ),
+                },
+              ],
               actions: (
                 <RowActions
                   t={t}
@@ -193,7 +209,7 @@ export async function ConfigurationPanel({
                     linked.length === 0 ? (
                       "—"
                     ) : (
-                      <span className="mt-1.5 grid gap-2">
+                      <span className="grid gap-2">
                         {linked.map((r) => (
                           <span
                             key={r.id}
