@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useTransition } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -24,21 +24,20 @@ export function UserMenu({ t, language, email }: Props) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className="h-11"
+          size="icon"
+          className="rounded-full"
           disabled={pending}
           aria-label={`${t.account}: ${email}`}
         >
-          <Avatar>
-            <AvatarFallback className="bg-accent text-accent-foreground uppercase">
-              {email.slice(0, 1)}
+          <Avatar className="after:hidden">
+            <AvatarFallback className="bg-muted/50 text-foreground uppercase">
+              {email.slice(0, 2)}
             </AvatarFallback>
           </Avatar>
-          <span className="max-w-56 truncate max-sm:hidden">{email}</span>
-          <ChevronDown aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
-        <DropdownMenuLabel className="sm:hidden">{email}</DropdownMenuLabel>
+        <DropdownMenuLabel>{email}</DropdownMenuLabel>
         <DropdownMenuItem
           onSelect={() => startTransition(() => logOut(language))}
         >

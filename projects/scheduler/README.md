@@ -50,7 +50,8 @@ The ports are fixed in `deploy/docker-compose.yml`. To use another database pass
 (letters and digits) before the first `make up`. Postgres only reads it when it creates the database.
 
 Saved code changes show up in the API and the frontend by themselves. Run `make up` again after changing
-dependencies or adding a migration.
+dependencies or adding a migration. A new page folder in the frontend can give a 404 until you restart it:
+`docker restart scheduler-frontend-1`.
 
 The admin panel is at `http://localhost:3001/admin`. Sign in as `owner@example.com` with password `password`; the other
 test users are below. After pulling a change to `deploy/keycloak`, run `make down` and `make up`, because Keycloak

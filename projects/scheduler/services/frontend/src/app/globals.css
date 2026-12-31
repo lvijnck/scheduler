@@ -16,7 +16,7 @@
   --color-popover-foreground: var(--foreground);
   --color-card: var(--raised);
   --color-card-foreground: var(--foreground);
-  --color-primary: var(--foreground);
+  --color-primary: var(--primary, var(--foreground));
   --color-primary-foreground: var(--background);
   --color-secondary: var(--raised);
   --color-secondary-foreground: var(--foreground);
@@ -26,11 +26,19 @@
   --color-accent-foreground: var(--accent-foreground, var(--foreground));
   --color-destructive: var(--foreground);
   --color-border: var(--line);
-  --color-input: var(--foreground);
-  --color-ring: var(--foreground);
+  --color-input: var(--input, var(--foreground));
+  --color-ring: var(--ring, var(--foreground));
+  --color-sidebar: var(--panel);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-primary: var(--primary, var(--foreground));
+  --color-sidebar-primary-foreground: var(--background);
+  --color-sidebar-accent: var(--hover);
+  --color-sidebar-accent-foreground: var(--foreground);
+  --color-sidebar-border: var(--line);
+  --color-sidebar-ring: var(--ring, var(--foreground));
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-lg: var(--radius, 12px);
 }
 
 /* The colours that a visitor can choose, see lib/colors.ts. Everything follows from three values: the
@@ -73,19 +81,22 @@
   --hover: color-mix(in srgb, #fff 10%, var(--raised));
 }
 
-/* The admin panel looks the same for every company, so this is not a choice in lib/colors.ts. */
+/* The admin panel: shadcn's neutral colours. The same for every company, so not a choice in lib/colors.ts. */
 :root:has(> body > [data-color="admin"]),
 [data-color="admin"] {
   --background: #fff;
-  --foreground: #1a1830;
-  --panel: #f8f8f9;
+  --foreground: #0a0a0a;
+  --primary: #171717;
+  --input: #e5e5e5;
+  --ring: #a1a1a1;
+  --radius: 10px;
+  --panel: #fafafa;
   --raised: #fff;
-  --hover: #f1f1f4;
-  --line: #e8e8ec;
-  --soft: #63626f;
-  --muted: #f1f1f4;
-  --accent: #e8e4f8;
-  --accent-foreground: #5237b5;
+  --hover: #f5f5f5;
+  --line: #e5e5e5;
+  --soft: #737373;
+  --muted: #f5f5f5;
+  --accent: #f5f5f5;
 }
 
 /* Fades the bottom of a scrolling element, but only while there is more below. Without anything to scroll
@@ -116,5 +127,10 @@
   }
   body {
     @apply bg-background text-foreground font-sans leading-normal tracking-[-0.008em] antialiased;
+  }
+  /* On the body, so that menus have it too. */
+  body:has(> [data-color="admin"]) {
+    font-family: var(--font-geist);
+    letter-spacing: normal;
   }
 }

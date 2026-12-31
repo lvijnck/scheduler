@@ -1,12 +1,20 @@
-import { Building2, ChevronDown } from "lucide-react";
+"use client";
+
+import { Building2, ChevronsUpDown } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import type { Dictionary } from "@/lib/dictionary";
 import type { Language } from "@/lib/languages";
 
@@ -16,48 +24,56 @@ type Props = {
   language: Language;
   company: Company;
   companies: Company[];
+  email: string;
 };
 
-/** The company you are looking at, and a menu when you have more of them. */
-export function CompanyMenu({ t, language, company, companies }: Props) {
-  const name = (
-    <>
-      <Building2 aria-hidden />
-      <span className="truncate">{company.name}</span>
-    </>
-  );
-  if (companies.length === 1)
-    return (
-      <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium [&>svg]:size-4">
-        {name}
-      </span>
-    );
+/** The company you are looking at, and a menu to open another one. */
+export function CompanyMenu({ t, language, company, companies, email }: Props) {
+  const { isMobile } = useSidebar();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="lg"
-          className="min-w-0 shrink"
-          aria-label={`${t.chooseCompany}: ${company.name}`}
-        >
-          {name}
-          <ChevronDown aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto max-w-72">
-        {companies.map(({ id, name }) => (
-          <DropdownMenuItem key={id} asChild>
-            <Link
-              href={`/${language}/admin/${id}`}
-              aria-current={id === company.id ? "true" : undefined}
-              className="aria-[current]:font-semibold"
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton
+              size="lg"
+              aria-label={`${t.chooseCompany}: ${company.name}`}
             >
-              {name}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                <Building2 aria-hidden />
+              </span>
+              <span className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-medium">{company.name}</span>
+                <span className="truncate text-[11px] text-muted-foreground">
+                  {email}
+                </span>
+              </span>
+              <ChevronsUpDown aria-hidden className="ml-auto" />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={isMobile ? "bottom" : "right"}
+            align="start"
+            className="w-fit max-w-72"
+          >
+            <DropdownMenuLabel>{t.companies}</DropdownMenuLabel>
+            {companies.map(({ id, name }) => (
+              <DropdownMenuItem key={id} asChild className="gap-2 p-2">
+                <Link
+                  href={`/${language}/admin/${id}`}
+                  aria-current={id === company.id ? "true" : undefined}
+                  className="aria-[current]:font-medium"
+                >
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md border">
+                    <Building2 aria-hidden className="size-3.5" />
+                  </span>
+                  <span className="truncate">{name}</span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }
