@@ -13,10 +13,21 @@ from api.generated import router
 from api.generated.auth import CurrentUser
 from fastendpoints import FastEndpoints, OIDCAuth
 
+# Only needed when somebody pays, so a missing one would otherwise show up much too late.
+PAYMENT_SETTINGS = (
+    "SECRET_FIELDS_KEY",
+    "PAYMENT_TESTMODE",
+    "PUBLIC_URL",
+    "MOLLIE_CLIENT_ID",
+    "MOLLIE_CLIENT_SECRET",
+)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Read the settings when the server starts, so that importing the app needs none."""
+    if missing := [name for name in PAYMENT_SETTINGS if not os.environ.get(name)]:
+        raise RuntimeError(f"Missing settings: {', '.join(missing)}")
     FastEndpoints(
         engine=create_async_engine(os.environ["DATABASE_URL"]),
         auth=OIDCAuth(

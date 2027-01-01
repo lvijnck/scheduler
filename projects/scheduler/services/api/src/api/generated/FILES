@@ -12,6 +12,8 @@ models/country.py
 models/location.py
 models/membership.py
 models/opening_slot.py
+models/payment.py
+models/payment_connection.py
 models/resource.py
 models/tenant.py
 models/timezone.py
@@ -48,6 +50,12 @@ routes/tenants/locations/schemas.py
 routes/tenants/memberships/__init__.py
 routes/tenants/memberships/routes.py
 routes/tenants/memberships/schemas.py
+routes/tenants/payment_connections/__init__.py
+routes/tenants/payment_connections/routes.py
+routes/tenants/payment_connections/schemas.py
+routes/tenants/payments/__init__.py
+routes/tenants/payments/routes.py
+routes/tenants/payments/schemas.py
 routes/tenants/routes.py
 routes/tenants/schemas.py
 routes/timezones/__init__.py

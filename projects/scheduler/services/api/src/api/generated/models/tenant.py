@@ -7,6 +7,7 @@ from ..base import Base
 
 class Tenant(Base, table=True):
     __tablename__ = "tenants"
+    can_receive_payments: bool = False
     max_days_ahead: int = Field(default=365, sa_type=BigInteger)
     name: str
     theme: str = Field(default='sand', sa_type=Enum('sand', 'white', 'brown', 'navy', name="theme_enum"))

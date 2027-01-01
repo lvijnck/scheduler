@@ -34,6 +34,7 @@ make down     # stop, and keep the database
 | Frontend                             | http://localhost:3001                        |
 | API documentation                    | http://localhost:8000/docs                   |
 | Keycloak, the local sign-in provider | http://localhost:8180 (`admin` / `admin`)    |
+| A fake Mollie, to connect and pay    | http://localhost:8400                        |
 | Postgres                             | `localhost:5432` (`scheduler` / `scheduler`) |
 
 The first time, `make up` also runs the API tests, so that you have some data to start with: a company with two
@@ -45,6 +46,11 @@ slots, and an activity linked to a resource there. To find one, run this in `mak
 ```sql
 SELECT id, name FROM tenants;
 ```
+
+Payments go to a small fake Mollie, where you choose whether a payment succeeds. To try the real one in test mode, set
+`MOLLIE_CLIENT_ID` and `MOLLIE_CLIENT_SECRET`, set `MOLLIE_API_URL` and `MOLLIE_AUTHORIZE_URL` to nothing, and set
+`PUBLIC_URL` to a tunnel to port 3001, because Mollie refuses `localhost`. Signing in to the admin panel through that
+tunnel also needs its address in `deploy/keycloak`.
 
 The ports are fixed in `deploy/docker-compose.yml`. To use another database password, set `DB_PASSWORD`
 (letters and digits) before the first `make up`. Postgres only reads it when it creates the database.

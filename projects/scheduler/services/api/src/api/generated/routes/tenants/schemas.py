@@ -32,6 +32,7 @@ class TenantRead(BaseModel):
     created_at: datetime
     last_updated_at: datetime
     deleted: bool
+    can_receive_payments: bool
     max_days_ahead: int
     name: str
     theme: Literal['brown', 'navy', 'sand', 'white']

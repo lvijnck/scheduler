@@ -10,12 +10,21 @@ from it, so do not edit that by hand.
 The easiest way is `make up` in `projects/scheduler`, which starts everything the service needs.
 To run it yourself, it needs Postgres and an OpenID Connect provider:
 
-| Variable             | Example                                                                           |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `DATABASE_URL`       | `postgresql+asyncpg://user:password@localhost:5432/scheduler`                     |
-| `OIDC_ISSUER`        | The provider's issuer URL, exactly as the provider reports it                     |
-| `OIDC_AUDIENCE`      | The audience the provider puts in access tokens for this API                      |
-| `OIDC_DISCOVERY_URL` | Optional. Only if the API reaches the provider at another address than the issuer |
+| Variable                                   | Example                                                                                                                 |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                             | `postgresql+asyncpg://user:password@localhost:5432/scheduler`                                                           |
+| `OIDC_ISSUER`                              | The provider's issuer URL, exactly as the provider reports it                                                           |
+| `OIDC_AUDIENCE`                            | The audience the provider puts in access tokens for this API                                                            |
+| `OIDC_DISCOVERY_URL`                       | Optional. Only if the API reaches the provider at another address than the issuer                                       |
+| `SECRET_FIELDS_KEY`                        | Encrypts the payment tokens. Make one with the command below, and keep it: without it every tenant has to connect again |
+| `PAYMENT_TESTMODE`                         | `true` everywhere but in production. Only `false` takes real money                                                      |
+| `PUBLIC_URL`                               | The website's address, such as `https://scheduler.example.com`. Mollie sends guests and webhooks there                  |
+| `MOLLIE_CLIENT_ID`, `MOLLIE_CLIENT_SECRET` | Our app at Mollie. Register `<PUBLIC_URL>/admin/mollie` there as its redirect URL                                       |
+| `MOLLIE_API_URL`                           | Optional. Only to use the fake Mollie in `deploy/mollie`                                                                |
+
+```sh
+uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
 
 From `projects/scheduler`:
 
@@ -70,8 +79,17 @@ Guests see when they can start at `/locations/{location_id}/available_days?activ
 `/locations/{location_id}/start_times?activity_id=&day=2027-01-04`: every half hour that fits within the opening
 hours. These do not look at bookings yet, so a time can turn out to be taken.
 
-Guests then book with `POST /locations/{location_id}/bookings`. The API picks the smallest free resource.
-An activity and a resource with bookings cannot be unlinked: the database refuses it. Deleting an
+Guests then book in three steps. The reasons are in `adr/api/0003-mollie-payments`.
+
+1. `POST /locations/{location_id}/bookings` holds a time for 15 minutes. The API picks the smallest free resource.
+2. `PATCH` on that booking fills in the name and email, or chooses another time. A free booking is now `confirmed`.
+3. `POST /payments` starts the payment, and the guest pays at its `checkout_url`. Then `POST /payments/{payment_id}/check`
+   asks Mollie what happened, and confirms or cancels the booking. The webhook does the same.
+
+An activity without a price cannot be booked, and one that costs money only after the owner has connected a Mollie
+account with `POST /payment_connections`. The admin panel does that on its payments page.
+
+An activity and a resource with bookings that are held or confirmed cannot be unlinked: the database refuses it. Deleting an
 activity or resource only hides it, so it takes no new bookings and existing ones stay.
 Lists show what was deleted with `?deleted=true`. Bookings can be made up to
 `max_days_ahead` days ahead, a setting of the tenant that is 365 by default. The rules are in `src/api/bookings.py`, `src/api/availability.py` and `src/api/opening.py`. Changing slots, durations, prices or capacity does not change
@@ -80,7 +98,7 @@ bookings that already exist.
 Staff see the bookings of a location at `/locations/{location_id}/bookings`. Owners also see those of all
 locations at `/bookings`, and can filter them with `?location_id=`.
 
-Guests may try 10 bookings per hour from one IP address, counted per process. Behind a proxy, set
+Guests may hold 30 times and change 30 bookings per hour from one IP address, counted per process. Behind a proxy, set
 uvicorn's `FORWARDED_ALLOW_IPS` to the proxy's address. Otherwise all visitors share one limit.
 
 ## Test

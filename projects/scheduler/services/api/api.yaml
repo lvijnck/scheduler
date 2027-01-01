@@ -151,9 +151,15 @@ models:
       location: { ref: Location, on_delete: restrict }
       activity: { ref: Activity, on_delete: restrict }
       resource: { ref: Resource, on_delete: restrict }
-      # Makes the database refuse to unlink an activity and a resource that have bookings.
+      # Makes the database refuse to unlink an activity and a resource that have bookings. Empty if they were
+      # unlinked after this booking was cancelled or expired.
       activity_resource:
-        { ref: ActivityResource, on_delete: restrict, hidden: true }
+        {
+          ref: ActivityResource,
+          on_delete: restrict,
+          optional: true,
+          hidden: true,
+        }
       starts_at: { type: datetime }
       ends_at: { type: datetime }
       people: { type: integer, ge: 1 }
@@ -217,6 +223,9 @@ models:
         values: [open, pending, paid, failed, canceled, expired]
         default: open
       checkout_url: { type: string } # where the guest pays
+      # Paid, but the booking was cancelled, or the time was given to another guest. The owner decides
+      # about a refund, in Mollie's own dashboard.
+      lost_booking: { type: boolean, default: false }
     unique:
       - [provider, provider_payment_id]
 
@@ -366,6 +375,7 @@ resources:
       create: { access: [owner, manager], fields: [activity, resource] }
       delete:
         access: [owner, manager]
+        before_delete: api.bookings:unlink # leaves cancelled and expired bookings out of it
       list: { access: [guest], filters: [activity, resource] }
 
   opening_slots:
@@ -441,15 +451,21 @@ resources:
         before_save: api.payments:start # creates the payment at Mollie, and fills everything else
       list:
         access: [owner, manager, staff]
-        filters: [booking, payment_status]
+        filters: [booking, payment_status, lost_booking]
         sort: [created_at]
     actions:
-      # Requests the status from Mollie, updates the booking, and returns the payment's status. Called when the
-      # guest returns, and when Mollie calls the webhook on our website.
+      # Requests the status from Mollie and updates the booking. Called when the guest returns, and when
+      # Mollie calls the webhook on our website.
       check:
         access: [guest]
         rate_limit: { requests: 600, seconds: 3600 } # high, because all webhooks come from Mollie
-        returns: string
+        returns:
+          {
+            payment_status: string,
+            booking_status: string,
+            starts_at: datetime,
+            timezone: timezone,
+          }
         call: api.payments:check
 
   payment_connections:
@@ -473,3 +489,9 @@ resources:
         access: [owner]
         returns: [{ id: string, name: string }]
         call: api.payments:profiles
+    actions:
+      # Asks Mollie again whether the tenant can receive payments, because it checks a new company first.
+      refresh:
+        access: [owner]
+        returns: boolean
+        call: api.payments:refresh
