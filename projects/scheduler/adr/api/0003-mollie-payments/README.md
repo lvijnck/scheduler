@@ -242,9 +242,19 @@ Also ask Mollie what it requires of a platform before going live.
 
 ## Testing
 
-- `services/api`: the table with statuses, paying too late with and without a free resource, two webhooks at once, renewing a token from two requests, and an expired hold.
+| Test                                                        | Against                       | When                                                              |
+| ----------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------- |
+| Python tests in `services/api`                              | Postgres and prepared answers | Every pull request                                                |
+| Tavern: the whole story                                     | The fake Mollie               | Every pull request                                                |
+| `make test-mollie`: the same story, and a browser that pays | The real Mollie, in test mode | Every night, before a release, and when we update `mollie-api-py` |
+
+- **Python:** the table with statuses, paying too late with and without a free resource, two webhooks at once, renewing a token from two requests, and an expired hold.
 - **Two tenants with their own connection:** each payment uses its own token, and a webhook with the other tenant's Mollie ID changes nothing.
-- Tavern, with the fake Mollie: the owner connects, a guest books and pays, and the manager refunds.
+- **The story:** the owner connects, a guest books and pays, and the manager refunds. Another guest's payment fails, and the time is free again.
+
+The fake Mollie only does what we think Mollie does. So the last test uses the real one, with a test account of our own. In test mode, Mollie's payment page lets you choose whether the payment succeeds, so a browser can click through it without real money.
+
+It does not run on every pull request: it needs secrets, and then a problem at Mollie would stop all our work. The webhook needs a public address, so this test runs against a test version of the website on the internet, which we do not have yet. Until then, it runs without the webhook: the returning guest makes the API request the status. Approving the connection by signing in at Mollie stays a manual step, done once for the test account.
 
 ## Sources
 
