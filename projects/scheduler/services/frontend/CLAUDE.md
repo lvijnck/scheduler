@@ -22,8 +22,9 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
 
 ## Admin and signing in
 
-- Admin pages are in `src/app/[lang]/admin`. Every page and Server Action there calls `getAdmin()` or
-  `getCompanyAdmin(tenantId)` from `src/lib/admin.ts` itself: a layout does not run again on every navigation.
+- Admin pages are in `src/app/[lang]/admin`. Every page and Server Action there calls `getAdmin()`,
+  `getCompanyAdmin(tenantId)` or `getLocationAdmin(tenantId, locationId)` from `src/lib/admin.ts` itself: a layout does
+  not run again on every navigation.
 - Call the API with the `api` configuration that they return: `new BookingsApi(api)`.
 - Auth.js handles signing in, in `src/auth.ts`; `src/proxy.ts` renews the session. Never copy a token to the
   session or to a Client Component, because browsers can read those.
@@ -32,6 +33,8 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
 
 - Use shadcn components from `src/components/ui`; add one with `npx shadcn@latest add <name>`. Leave those
   files as they come, and style them where they are used.
+- In the admin panel, use `AssetTable` to manage something from the API, `Panel` for a card with a title, and
+  `SaveForm` for a form. They are in `src/app/[lang]/admin/[tenantId]`.
 - Colours come from the variables in `src/app/globals.css`. Never write a colour in a component.
 
 - The visitor chooses the colours (`src/lib/colors.ts`). They are saved in a cookie, so that the server
@@ -49,7 +52,8 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
 ## Tenants
 
 - The tenant comes from the URL (`/[lang]/[tenantId]/...`, or `/[lang]/admin/[tenantId]/...`) and is passed on as an argument.
-- Never keep a tenant in an environment variable, a cookie, a module variable or a default.
+- Admin pages about one location are in `/[lang]/admin/[tenantId]/[locationId]/...`. The location comes from the URL too.
+- Never keep a tenant or location in an environment variable, a cookie, a module variable or a default.
 - Cached functions take `tenantId` as an argument, so that it is part of the cache key.
 
 ## State

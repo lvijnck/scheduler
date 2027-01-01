@@ -1,17 +1,39 @@
-import { getCompanyAdmin } from "@/lib/admin";
+import { Card } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { getCompanyAdmin, getLocations } from "@/lib/admin";
 import { getDictionary } from "@/lib/dictionary";
+import { Dashboard } from "./dashboard";
+import { PageHeader } from "./page-header";
 
 // See ../page.tsx.
 export const instant = false;
 
-export default async function DashboardPage({
+export default async function CompanyDashboardPage({
   params,
 }: PageProps<"/[lang]/admin/[tenantId]">) {
-  await getCompanyAdmin((await params).tenantId);
+  const { tenantId } = await params;
+  const { api } = await getCompanyAdmin(tenantId);
+  const locations = await getLocations(tenantId);
+  if (locations.length > 0)
+    return <Dashboard api={api} tenantId={tenantId} locations={locations} />;
+
   const { admin: t } = await getDictionary();
   return (
-    <div className="flex-1 rounded-xl bg-muted/50 p-10">
-      <h1>{t.dashboard}</h1>
-    </div>
+    <>
+      <PageHeader tenantId={tenantId} title={t.dashboard} />
+      <Card className="rounded-lg ring-0">
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{t.noLocations}</EmptyTitle>
+            <EmptyDescription>{t.noLocationsText}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </Card>
+    </>
   );
 }

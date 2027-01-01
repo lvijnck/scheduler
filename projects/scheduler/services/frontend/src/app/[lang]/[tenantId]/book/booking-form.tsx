@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import type { Color } from "@/lib/colors";
 import type { Dictionary } from "@/lib/dictionary";
 import { LANGUAGES } from "@/lib/languages";
+import { priceText } from "@/lib/prices";
 import { cn } from "@/lib/utils";
 import { book, type Result } from "./actions";
 import { ColorPicker } from "./color-picker";
@@ -171,14 +172,6 @@ export function BookingForm({
   const total =
     activity.hasPrice &&
     euros(activity.basePrice + activity.pricePerPerson * people);
-  /** Leaves out what is zero, unless the activity is free. */
-  const prices = ({ basePrice, pricePerPerson, hasPrice }: Activity) =>
-    [
-      (basePrice || (hasPrice && !pricePerPerson)) && euros(basePrice),
-      pricePerPerson && `${euros(pricePerPerson)} ${t.perPerson}`,
-    ]
-      .filter(Boolean)
-      .join(" + ");
 
   const duration = (minutes: number) =>
     [
@@ -360,7 +353,7 @@ export function BookingForm({
                     options={activities.map((a) => ({
                       id: a.id,
                       label: a.name,
-                      detail: prices(a),
+                      detail: priceText(a, euros, t.perPerson),
                       disabled: !possible.includes(a),
                     }))}
                   />
