@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, LayoutDashboard } from "lucide-react";
+import { CalendarDays, CreditCard, LayoutDashboard } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,6 +18,7 @@ type Props = { t: Dictionary["admin"]; home: string };
 const pages = ({ t, home }: Props) => [
   { name: t.dashboard, icon: LayoutDashboard, href: home },
   { name: t.bookings, icon: CalendarDays, href: `${home}/bookings` },
+  { name: t.payments, icon: CreditCard, href: `${home}/payments` },
 ];
 
 export function Nav(props: Props) {

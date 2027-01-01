@@ -64,13 +64,18 @@ async function load(tenantId: string) {
     throw error;
   });
 
-  const activities = activityPage.items.map((activity) => ({
+  // Only what can be booked: with a price, and if that is not zero, with a way to pay it.
+  const bookable = activityPage.items.filter(({ basePrice, pricePerPerson }) =>
+    basePrice || pricePerPerson
+      ? tenant.canReceivePayments
+      : (basePrice ?? pricePerPerson) != null,
+  );
+  const activities = bookable.map((activity) => ({
     id: activity.id,
     name: activity.name,
     durationMinutes: activity.durationMinutes,
     basePrice: activity.basePrice ?? 0,
     pricePerPerson: activity.pricePerPerson ?? 0,
-    hasPrice: activity.basePrice != null || activity.pricePerPerson != null,
     groups: activity.resources.map((resource) => ({
       locationId: resource.locationId,
       min: resource.minCapacity,

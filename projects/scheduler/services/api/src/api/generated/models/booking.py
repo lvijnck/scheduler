@@ -3,9 +3,10 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlmodel import BigInteger, Field, ForeignKeyConstraint, Index
+from sqlmodel import BigInteger, Enum, Field, ForeignKeyConstraint, Index, Relationship, UniqueConstraint, and_
 
 from ..base import Base
+from .payment import Payment
 
 
 class Booking(Base, table=True):
@@ -15,19 +16,31 @@ class Booking(Base, table=True):
         ForeignKeyConstraint(["tenant_id", "activity_resource_id"], ["activity_resources.tenant_id", "activity_resources.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "location_id"], ["locations.tenant_id", "locations.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["tenant_id", "resource_id"], ["resources.tenant_id", "resources.id"], ondelete="RESTRICT"),
+        UniqueConstraint("tenant_id", "id"),
         Index(None, "location_id", "ends_at"),
         Index(None, "tenant_id", "starts_at"),
     )
 
     activity_id: UUID = Field(index=True)
-    activity_resource_id: UUID = Field(index=True)
-    email: str
+    activity_resource_id: UUID | None = Field(default=None, index=True)
+    email: str | None = None
     ends_at: datetime
+    held_until: datetime | None = None
     location_id: UUID = Field(index=True)
-    name: str
+    name: str | None = None
     people: int = Field(sa_type=BigInteger)
     phone: str | None = None
     price: float | None = None
     resource_id: UUID = Field(index=True)
     starts_at: datetime
+    status: str = Field(default='held', sa_type=Enum('held', 'confirmed', 'cancelled', 'expired', name="status_enum"))
     tenant_id: UUID = Field(foreign_key="tenants.id", index=True, ondelete="RESTRICT")
+    payments: list[Payment] = Relationship(
+        sa_relationship_kwargs={
+            "viewonly": True,
+            "lazy": "selectin",
+            "primaryjoin": lambda: and_(
+                Payment.booking_id == Booking.id, Payment.deleted.is_(False)
+            ),
+        },
+    )

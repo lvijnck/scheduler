@@ -10,7 +10,8 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
   as possible.
 - Pages load data on the server and pass on only the fields that the client needs.
 - Change data with Server Actions. Treat their arguments as untrusted: the API decides what is allowed.
-- Do not fetch from the browser, and do not add Route Handlers for our own pages. Auth.js has one of its own.
+- Do not fetch from the browser, and do not add Route Handlers for our own pages. They are for others that call us:
+  Auth.js, and Mollie's webhook and redirect.
 - `API_URL` and other settings are read on the server only. Never use `NEXT_PUBLIC_` for them.
 
 ## API client

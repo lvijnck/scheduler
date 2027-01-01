@@ -41,19 +41,33 @@
   "name": "Naam",
   "email": "E-mail",
   "phone": "Telefoon (optioneel)",
-  "payment": "Je betaalt op de locatie als je aankomt. Online betalen kan nog niet.",
+  "payment": "Je betaalt online, met Bancontact, iDEAL of een kaart. We houden deze tijd voor je vast terwijl je betaalt.",
+  "free": "Dit is gratis, dus je hoeft niet te betalen.",
+  "held": "We houden deze tijd voor je vast tot {time}.",
+  "pay": "{total} betalen",
   "next": "Volgende",
   "back": "Vorige",
   "book": "Boeken",
   "booking": "Bezig met boeken…",
   "bookedTitle": "Tot {day}",
   "booked": "Je boeking is bevestigd. Noteer de dag en tijd: we sturen nog geen e-mail.",
+  "paid": {
+    "waitingTitle": "We wachten op je betaling",
+    "waiting": "Deze pagina ververst vanzelf. Betaal niet nog eens.",
+    "failedTitle": "Je hebt niet betaald",
+    "failed": "De betaling is gestopt of geweigerd, dus er is niets geboekt.",
+    "lateTitle": "Deze tijd is niet meer beschikbaar",
+    "late": "Je hebt betaald, maar de boeking is geannuleerd of iemand anders heeft deze tijd gekregen. Neem contact op met {business} voor je geld of een andere tijd.",
+    "again": "Terug naar de boekingspagina",
+    "date": "{day} om {time}"
+  },
   "errors": {
     "full": "Deze tijd is net bezet. Kies een andere tijd.",
     "notPossible": "Je kunt deze tijd niet boeken. Kies een andere dag of tijd.",
     "details": "Controleer je naam, e-mailadres en telefoonnummer.",
     "tooOften": "Je hebt het te vaak geprobeerd. Probeer het over een uur opnieuw.",
-    "unknown": "Er ging iets mis en er is niets geboekt. Probeer het opnieuw."
+    "unknown": "Er ging iets mis. Probeer het opnieuw.",
+    "paymentDown": "Betalen lukt nu even niet. We houden deze tijd nog voor je vast, dus probeer het zo opnieuw."
   },
   "admin": {
     "title": "Beheer",
@@ -89,6 +103,33 @@
     "previousPage": "Vorige pagina",
     "nextPage": "Volgende pagina",
     "lastPage": "Laatste pagina",
-    "toggleMenu": "Menu tonen of verbergen"
+    "toggleMenu": "Menu tonen of verbergen",
+    "payments": "Betalingen",
+    "paymentsText": "Gasten betalen online, rechtstreeks aan je eigen Mollie-account. Zolang je dat niet koppelt, kunnen ze alleen gratis activiteiten boeken.",
+    "connect": "Mollie koppelen",
+    "disconnect": "Ontkoppelen",
+    "disconnectConfirm": "Gasten kunnen dan geen activiteiten meer boeken die geld kosten. Ontkoppelen?",
+    "connectedTo": "Gekoppeld aan {account}",
+    "broken": "Mollie aanvaardt de koppeling niet meer. Ontkoppel, en koppel daarna opnieuw.",
+    "chooseProfile": "Kies het Mollie-profiel dat de betalingen ontvangt.",
+    "notReady": "Mollie moet dit account nog goedkeuren. Vul daar je gegevens aan, en controleer daarna opnieuw.",
+    "ready": "Gasten kunnen betalen.",
+    "checkAgain": "Opnieuw controleren",
+    "connectFailed": "Het account is niet gekoppeld. Probeer het opnieuw.",
+    "actionFailed": "Dat is niet gelukt. Probeer het opnieuw.",
+    "noPayments": "Nog geen betalingen.",
+    "paymentNumber": "Betaling bij Mollie",
+    "amount": "Bedrag",
+    "date": "Datum",
+    "lostBooking": "Betaald, niet geboekt",
+    "lostText": "Betaald, niet geboekt: de boeking is geannuleerd, of de gast betaalde te laat. Je kunt de betaling terugbetalen in Mollie.",
+    "paymentStatuses": {
+      "open": "Open",
+      "pending": "In behandeling",
+      "paid": "Betaald",
+      "failed": "Mislukt",
+      "canceled": "Gestopt",
+      "expired": "Verlopen"
+    }
   }
 }

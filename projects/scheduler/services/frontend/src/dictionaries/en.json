@@ -41,19 +41,33 @@
   "name": "Name",
   "email": "Email",
   "phone": "Phone (optional)",
-  "payment": "You pay at the location when you arrive. Paying online is not possible yet.",
+  "payment": "You pay online, with Bancontact, iDEAL or a card. We keep this time for you while you pay.",
+  "free": "This is free, so you do not have to pay.",
+  "held": "We keep this time for you until {time}.",
+  "pay": "Pay {total}",
   "next": "Next",
   "back": "Back",
   "book": "Book",
   "booking": "Booking…",
   "bookedTitle": "See you {day}",
   "booked": "Your booking is confirmed. Write down the day and time: we do not send an email yet.",
+  "paid": {
+    "waitingTitle": "We are waiting for your payment",
+    "waiting": "This page updates itself. Do not pay again.",
+    "failedTitle": "You have not paid",
+    "failed": "The payment was stopped or refused, so nothing was booked.",
+    "lateTitle": "This time is no longer available",
+    "late": "You have paid, but the booking is cancelled or somebody else got this time. Contact {business} for your money or another time.",
+    "again": "Back to the booking page",
+    "date": "{day} at {time}"
+  },
   "errors": {
     "full": "This time has just been taken. Choose another time.",
     "notPossible": "You cannot book this time. Choose another day or time.",
     "details": "Please check your name, email address and phone number.",
     "tooOften": "You have tried too often. Please try again in an hour.",
-    "unknown": "Something went wrong and nothing was booked. Please try again."
+    "unknown": "Something went wrong. Please try again.",
+    "paymentDown": "Paying does not work right now. We still keep this time for you, so please try again in a moment."
   },
   "admin": {
     "title": "Admin",
@@ -89,6 +103,33 @@
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "lastPage": "Last page",
-    "toggleMenu": "Show or hide the menu"
+    "toggleMenu": "Show or hide the menu",
+    "payments": "Payments",
+    "paymentsText": "Guests pay online, straight to your own Mollie account. Until you connect it, they can only book free activities.",
+    "connect": "Connect Mollie",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Guests can then no longer book activities that cost money. Disconnect?",
+    "connectedTo": "Connected to {account}",
+    "broken": "Mollie no longer accepts the connection. Disconnect it, and connect again.",
+    "chooseProfile": "Choose the Mollie profile that receives the payments.",
+    "notReady": "Mollie still has to approve this account. Complete your details there, and then check again.",
+    "ready": "Guests can pay.",
+    "checkAgain": "Check again",
+    "connectFailed": "The account was not connected. Please try again.",
+    "actionFailed": "That did not work. Please try again.",
+    "noPayments": "No payments yet.",
+    "paymentNumber": "Payment at Mollie",
+    "amount": "Amount",
+    "date": "Date",
+    "lostBooking": "Paid, not booked",
+    "lostText": "Paid, not booked: the booking was cancelled, or the guest paid too late. You can refund the payment in Mollie.",
+    "paymentStatuses": {
+      "open": "Open",
+      "pending": "Pending",
+      "paid": "Paid",
+      "failed": "Failed",
+      "canceled": "Stopped",
+      "expired": "Expired"
+    }
   }
 }

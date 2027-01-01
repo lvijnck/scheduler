@@ -171,21 +171,39 @@ stages:
       method: POST
       url: "{tavern.env_vars.API_URL}/tenants/{company}/activities"
       headers: *manager
-      json: { name: 1 game, duration_minutes: 15, base_price: 20, price_per_person: 10 }
+      json:
+        {
+          name: 1 game,
+          duration_minutes: 15,
+          base_price: 20,
+          price_per_person: 10,
+        }
     response:
       status_code: 201
       save: { json: { one_game: id } }
   - name: Guests can play two games
     request:
       <<: *add_activity
-      json: { name: 2 games, duration_minutes: 45, base_price: 20, price_per_person: 18 }
+      json:
+        {
+          name: 2 games,
+          duration_minutes: 45,
+          base_price: 20,
+          price_per_person: 18,
+        }
     response:
       status_code: 201
       save: { json: { two_games: id } }
   - name: Guests can play three games
     request:
       <<: *add_activity
-      json: { name: 3 games, duration_minutes: 75, base_price: 20, price_per_person: 25 }
+      json:
+        {
+          name: 3 games,
+          duration_minutes: 75,
+          base_price: 20,
+          price_per_person: 25,
+        }
     response:
       status_code: 201
       save: { json: { three_games: id } }
@@ -293,7 +311,8 @@ stages:
     request:
       method: GET
       url: "{tavern.env_vars.API_URL}/tenants/{company}/activities/{two_games}"
-    response: { status_code: 200, json: { base_price: 20, price_per_person: 18 } }
+    response:
+      { status_code: 200, json: { base_price: 20, price_per_person: 18 } }
   - name: A guest sees what happens during two games
     request:
       method: GET
@@ -317,7 +336,11 @@ stages:
         function: tavern.helpers:validate_content
         extra_kwargs:
           comparisons:
-            - { jmespath: "contains(@, '{tuesday}')", operator: eq, expected: false }
+            - {
+                jmespath: "contains(@, '{tuesday}')",
+                operator: eq,
+                expected: false,
+              }
   - name: A guest finds no start times on Tuesday
     request:
       method: GET
@@ -335,58 +358,166 @@ stages:
         function: tavern.helpers:validate_content
         extra_kwargs:
           comparisons:
-            - { jmespath: "contains(@, '{tuesday}')", operator: eq, expected: true }
+            - {
+                jmespath: "contains(@, '{tuesday}')",
+                operator: eq,
+                expected: true,
+              }
 
-  # The API allows 10 of these requests per hour for each address.
-  - name: A guest books a game in Hasselt and gets the arena
-    request: &book_hasselt
+  # The API allows 30 of these requests per hour for each address.
+  - name: A guest cannot book yet, because the company has no payment account
+    request: &hold_hasselt
       method: POST
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}/bookings"
-      json: &booking
+      json: &choice
         activity_id: "{one_game}"
         starts_at: "{monday}T12:00:00Z"
         people: 20
-        name: Ada
-        email: ada@example.com
+    response:
+      status_code: 422
+      json: { detail: This company cannot receive payments yet }
+  - name: The manager cannot connect a payment account
+    request: &connect
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/payment_connections"
+      headers: *manager
+      json: { code: laser3000 }
+    response: { status_code: 403 }
+  - name: The owner connects the company's Mollie account
+    request: { <<: *connect, headers: *owner }
     response:
       status_code: 201
-      json: { resource_id: "{hasselt_arena}", price: 220 }
+      json: { account_name: Fake company laser3000, broken: false }
+
+  - name: A guest chooses a game in Hasselt, and the arena is held for them
+    request: *hold_hasselt
+    response:
+      status_code: 201
+      json:
+        { resource_id: "{hasselt_arena}", price: 220, status: held, name: null }
       save: { json: { booking: id } }
   - name: Another guest is too late
-    request: *book_hasselt
+    request: *hold_hasselt
     response: { status_code: 409 }
+  - name: The guest fills in their details
+    request: &complete
+      method: PATCH
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}/bookings/{booking}"
+      json: &ada { name: Ada, email: ada@example.com }
+    response: { status_code: 200, json: { status: held, name: Ada } }
+  - name: The guest starts to pay
+    request: &start_paying
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/payments"
+      json: { booking_id: "{booking}" }
+    response: &open_payment
+      status_code: 201
+      json: { payment_status: open, amount_cents: 22000 }
+      save: { json: { payment: id, mollie_payment: provider_payment_id } }
+  - name: The guest pays at Mollie
+    request: &pay
+      method: POST
+      url: "{tavern.env_vars.MOLLIE_URL}/checkout/{mollie_payment}/paid"
+      follow_redirects: false
+    response: { status_code: 303 }
+  - name: The guest returns, and the booking is confirmed
+    request: &return
+      method: POST
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/payments/{payment}/check"
+    response: &confirmed
+      status_code: 200
+      json: { payment_status: paid, booking_status: confirmed }
+  - name: The guest can no longer change it
+    request: *complete
+    response: { status_code: 410 }
+
   - name: The same group is too large for Leuven
-    request: &book_leuven
+    request: &hold_leuven
       method: POST
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{leuven}/bookings"
-      json: *booking
+      json: *choice
     response:
       status_code: 422
       json:
         detail: This activity is not possible here for this many people
   - name: A smaller group can play in Leuven at that time
     request:
-      <<: *book_leuven
-      json: { <<: *booking, people: 8 }
-    response: { status_code: 201 }
+      <<: *hold_leuven
+      json: { <<: *choice, people: 8 }
+    response:
+      status_code: 201
+      save: { json: { leuven_booking: id } }
+  - name: The smaller group fills in its details
+    request:
+      <<: *complete
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{leuven}/bookings/{leuven_booking}"
+    response: { status_code: 200 }
+  - name: The smaller group starts to pay
+    request: { <<: *start_paying, json: { booking_id: "{leuven_booking}" } }
+    response: { <<: *open_payment, json: { amount_cents: 10000 } }
+  - name: The smaller group pays at Mollie
+    request: *pay
+    response: { status_code: 303 }
+  - name: The smaller group returns, and its booking is confirmed
+    request: *return
+    response: *confirmed
   - name: A guest cannot book outside the opening hours
     request:
-      <<: *book_hasselt
-      json: { <<: *booking, starts_at: "{monday}T03:00:00Z" }
+      <<: *hold_hasselt
+      json: { <<: *choice, starts_at: "{monday}T03:00:00Z" }
     response: &not_open
       status_code: 422
       json:
         detail: The location is not open for the whole activity
   - name: A guest cannot book in the closing slot, although it is within the opening hours
     request:
-      <<: *book_hasselt
-      json: { <<: *booking, starts_at: "{monday}T14:00:00Z" }
+      <<: *hold_hasselt
+      json: { <<: *choice, starts_at: "{monday}T14:00:00Z" }
     response: *not_open
-  - name: A guest can book when the closing slot ends
+  - name: A guest can choose the time when the closing slot ends
+    request: &hold_evening
+      <<: *hold_hasselt
+      json: { <<: *choice, starts_at: "{monday}T16:00:00Z" }
+    response: &held_evening
+      status_code: 201
+      save: { json: { evening_booking: id } }
+  - name: That guest fills in their details
+    request: &complete_evening
+      <<: *complete
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}/bookings/{evening_booking}"
+    response: { status_code: 200 }
+  - name: That guest starts to pay
     request:
-      <<: *book_hasselt
-      json: { <<: *booking, starts_at: "{monday}T16:00:00Z" }
-    response: { status_code: 201 }
+      &pay_evening {
+        <<: *start_paying,
+        json: { booking_id: "{evening_booking}" },
+      }
+    response: *open_payment
+  - name: The payment fails
+    request:
+      <<: *pay
+      url: "{tavern.env_vars.MOLLIE_URL}/checkout/{mollie_payment}/failed"
+    response: { status_code: 303 }
+  - name: That guest returns, and the booking is cancelled
+    request: *return
+    response:
+      status_code: 200
+      json: { payment_status: failed, booking_status: cancelled }
+  - name: Another guest can choose that time now
+    request: *hold_evening
+    response: *held_evening
+  - name: The other guest fills in their details
+    request: *complete_evening
+    response: { status_code: 200 }
+  - name: The other guest starts to pay
+    request: *pay_evening
+    response: *open_payment
+  - name: The other guest pays at Mollie
+    request: *pay
+    response: { status_code: 303 }
+  - name: The other guest returns, and the booking is confirmed
+    request: *return
+    response: *confirmed
   - name: A guest cannot see who booked
     request:
       method: GET
@@ -405,17 +536,29 @@ stages:
       url: "{tavern.env_vars.API_URL}/tenants/{company}/locations/{hasselt}/bookings/{booking}"
       headers: *manager
     response: { status_code: 204 }
-  - name: Another guest can book that time now
-    request: *book_hasselt
+  - name: Another guest can choose that time now
+    request: *hold_hasselt
     response: { status_code: 201 }
-  - name: The owner lists the bookings of both locations
+  - name: The owner lists the confirmed bookings of both locations, with their payments
     request:
       method: GET
-      url: "{tavern.env_vars.API_URL}/tenants/{company}/bookings"
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/bookings?status=confirmed"
       headers: *owner
     response:
       status_code: 200
-      json: { total: 3 }
+      json:
+        total: 2
+        items:
+          - { payments: [{ payment_status: paid }] }
+          - { payments: [{ payment_status: paid }] }
+  - name: The manager sees the payment of the cancelled booking
+    request:
+      method: GET
+      url: "{tavern.env_vars.API_URL}/tenants/{company}/payments?booking_id={booking}"
+      headers: *manager
+    response:
+      status_code: 200
+      json: { items: [{ payment_status: paid, amount_cents: 22000 }] }
 
   - name: Another user cannot see the bookings
     request:
@@ -445,7 +588,8 @@ stages:
       headers: *owner
     response:
       status_code: 200
-      json: { total: 2, items: [{ name: LASER3000 }, { name: Paintball Hasselt }] }
+      json:
+        { total: 2, items: [{ name: LASER3000 }, { name: Paintball Hasselt }] }
   - name: The staff member only sees the company they work for
     request:
       <<: *list_companies

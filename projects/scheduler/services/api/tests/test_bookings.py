@@ -7,80 +7,23 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 
 from api.generated.models.closing_slot import ClosingSlot
 from api.generated.models.opening_slot import OpeningSlot
 from api.opening import is_open, start_times
 
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
-# The Monday after next, at midnight.
-MONDAY = datetime.now(AMSTERDAM).replace(hour=0, minute=0, second=0, microsecond=0)
-MONDAY += timedelta(days=14 - MONDAY.weekday())
-
-
-class Site:
-    """A location in Amsterdam, open from Monday to Friday evening, with one activity."""
-
-    def __init__(self, client: TestClient, headers: dict[str, str]):
-        self.client, self.headers = client, headers
-        tenant = self.add("/tenants", name="Escape Inc")
-        self.tenant = f"/tenants/{tenant}"
-        country = client.get("/countries").json()["items"][0]["id"]
-        zones = client.get("/timezones").json()["items"]
-        self.location = self.new_location(
-            country_id=country,
-            timezone_id=next(z["id"] for z in zones if z["name"] == "Europe/Amsterdam"),
-        )
-        self.activity = self.add(f"{self.tenant}/activities", name="Escape", duration_minutes=60)
-        opens = MONDAY - timedelta(weeks=2) + timedelta(hours=10)
-        closes = opens + timedelta(days=4, hours=12)
-        self.add(f"{self.location}/opening_slots",
-                 starts_at=opens.isoformat(), ends_at=closes.isoformat())  # fmt: skip
-
-    def add(self, url: str, **body) -> str:
-        response = self.client.post(url, json=body, headers=self.headers)
-        assert response.status_code == 201, response.text
-        return response.json()["id"]
-
-    def new_location(self, **body) -> str:
-        address = {"name": str(uuid4()), "street": "Dam 1", "postal_code": "1012", "city": "A"}
-        return f"{self.tenant}/locations/" + self.add(f"{self.tenant}/locations", **address, **body)
-
-    def add_room(
-        self, name: str, max_capacity: int = 6, min_capacity: int = 1, location: str = ""
-    ) -> str:
-        url = f"{location or self.location}/resources"
-        room = self.add(url, name=name, min_capacity=min_capacity, max_capacity=max_capacity)
-        self.add(f"{self.tenant}/activity_resources", activity_id=self.activity, resource_id=room)
-        return room
-
-    def book(self, hours: float = 12, people: int = 4, **change):
-        """Book as a guest, a number of hours after Monday 00:00, from a new IP address."""
-        guest = TestClient(self.client.app, client=(str(uuid4()), 1))
-        body = {
-            "activity_id": self.activity,
-            "starts_at": (MONDAY + timedelta(hours=hours)).isoformat(),
-            "people": people,
-            "name": "Ada",
-            "email": "ada@example.com",
-        }
-        return guest.post(f"{self.location}/bookings", json=body | change)
-
-
-@pytest.fixture
-def site(client, issuer) -> Site:
-    return Site(client, issuer.headers(f"owner-{uuid4()}"))
 
 
 def test_guest_gets_the_full_booking(site) -> None:
     room = site.add_room("Room 1")
     response = site.book()
-    assert response.status_code == 201, response.text
+    assert response.status_code == 200, response.text
     booking = response.json()
     assert booking["resource_id"] == room and booking["name"] == "Ada"
+    assert booking["status"] == "confirmed" and booking["held_until"] is None
     ends = datetime.fromisoformat(booking["ends_at"])
-    assert ends == MONDAY + timedelta(hours=13)
+    assert ends == site.monday + timedelta(hours=13)
 
 
 def test_identical_rooms_fill_up(site) -> None:
@@ -88,15 +31,15 @@ def test_identical_rooms_fill_up(site) -> None:
     assert {site.book().json()["resource_id"] for _ in rooms} == rooms
     assert site.book().status_code == 409
     assert site.book(hours=12.5).status_code == 409  # overlaps
-    assert site.book(hours=13).status_code == 201  # starts when the others end
-    assert site.book(hours=11).status_code == 201
+    assert site.book(hours=13).status_code == 200  # starts when the others end
+    assert site.book(hours=11).status_code == 200
 
 
 def test_cancelling_frees_the_room(site) -> None:
     site.add_room("Room 1")
     url = f"{site.location}/bookings/{site.book().json()['id']}"
     assert site.client.delete(url, headers=site.headers).status_code == 204
-    assert site.book().status_code == 201
+    assert site.book().status_code == 200
 
 
 def test_smallest_room_that_fits_is_used_first(site) -> None:
@@ -108,7 +51,7 @@ def test_smallest_room_that_fits_is_used_first(site) -> None:
 def test_group_can_be_too_small(site) -> None:
     site.add_room("Large", min_capacity=4, max_capacity=8)
     assert site.book(people=3).status_code == 422
-    assert site.book(people=4).status_code == 201
+    assert site.book(people=4).status_code == 200
 
 
 def test_only_linked_rooms_at_this_location_are_used(site) -> None:
@@ -119,7 +62,7 @@ def test_only_linked_rooms_at_this_location_are_used(site) -> None:
     assert site.book().status_code == 422
     site.add_room("Room 1", max_capacity=4)
     assert site.book(people=5).status_code == 422
-    assert site.book(people=4).status_code == 201
+    assert site.book(people=4).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -128,7 +71,7 @@ def test_only_linked_rooms_at_this_location_are_used(site) -> None:
         ({"hours": 9.5}, "not open"),
         ({"hours": 4 * 24 + 21.5}, "not open"),  # ends on Friday at 22:30
         ({"starts_at": "2020-01-06T12:00:00+01:00"}, "within the next 365 days"),
-        ({"starts_at": (MONDAY + timedelta(days=364)).isoformat()}, "within the next 365 days"),
+        ({"hours": 364 * 24}, "within the next 365 days"),
         ({"starts_at": "9999-12-31T23:30:00-10:00"}, "within the next 365 days"),
         ({"starts_at": "0001-01-01T00:00:00+10:00"}, "within the next 365 days"),
     ],
@@ -142,44 +85,25 @@ def test_refused_times(site, change, message) -> None:
 
 def test_tenant_sets_how_far_ahead(site) -> None:
     site.add_room("Room 1")
-    for days, status in ((1, 422), (30, 201)):
+    for days, status in ((1, 422), (30, 200)):
         change = {"max_days_ahead": days}
         assert site.client.patch(site.tenant, json=change, headers=site.headers).status_code == 200
         assert site.book().status_code == status
 
 
-def test_booking_keeps_its_price(site) -> None:
-    for i in range(4):
-        site.add_room(f"Room {i}")
-    activity = f"{site.tenant}/activities/{site.activity}"
-    assert site.book().json()["price"] is None
-    bookings = []
-    # 10.1 * 3 is 30.299999999999997
-    for prices, total in (
-        ({"price_per_person": 10.1}, 30.3),
-        ({"base_price": 25, "price_per_person": 20}, 85),
-        ({"price_per_person": None}, 25),
-    ):
-        change = site.client.patch(activity, json=prices, headers=site.headers)
-        assert change.status_code == 200
-        bookings.append((site.book(people=3).json()["id"], total))
-    for booking, total in bookings:
-        url = f"{site.location}/bookings/{booking}"
-        assert site.client.get(url, headers=site.headers).json()["price"] == total
-
-
 def test_phone_is_optional(site) -> None:
     site.add_room("Room 1")
-    assert site.book().json()["phone"] is None
-    assert site.book(hours=14, phone="+31 6 12345678").json()["phone"] == "+31 6 12345678"
+    booking = site.book().json()
+    assert booking["phone"] is None
+    assert site.change(booking["id"], phone="+31 6 12345678").status_code == 410  # confirmed
 
 
 def test_closing_slot(site) -> None:
     site.add_room("Room 1")
-    starts, ends = ((MONDAY + timedelta(hours=h)).isoformat() for h in (12, 15))
+    starts, ends = ((site.monday + timedelta(hours=h)).isoformat() for h in (12, 15))
     site.add(f"{site.location}/closing_slots", starts_at=starts, ends_at=ends)
     assert site.book(hours=11.5).status_code == 422
-    assert site.book(hours=11).status_code == site.book(hours=15).status_code == 201
+    assert site.book(hours=11).status_code == site.book(hours=15).status_code == 200
 
 
 def test_available_days_and_start_times(site) -> None:
@@ -189,18 +113,19 @@ def test_available_days_and_start_times(site) -> None:
         assert response.status_code == 200, response.text
         return response.json()
 
-    monday, tuesday, saturday = ((MONDAY + timedelta(days=d)).date().isoformat() for d in (0, 1, 5))
+    days = (site.monday + timedelta(days=d) for d in (0, 1, 5))
+    monday, tuesday, saturday = (day.date().isoformat() for day in days)
     assert get("start_times", day=monday) == []  # no room yet
     site.add_room("Room 1")
-    starts, ends = ((MONDAY + timedelta(hours=h)).isoformat() for h in (24, 48))
+    starts, ends = ((site.monday + timedelta(hours=h)).isoformat() for h in (24, 48))
     site.add(f"{site.location}/closing_slots", starts_at=starts, ends_at=ends)
 
     for day, bookable in ((monday, True), (tuesday, False), (saturday, False)):
         assert (day in get("available_days", month=day[:7])) is bookable
         assert bool(get("start_times", day=day)) is bookable
     times = get("start_times", day=monday)
-    assert datetime.fromisoformat(times[0]) == MONDAY + timedelta(hours=10)
-    assert site.book(starts_at=times[0]).status_code == 201
+    assert datetime.fromisoformat(times[0]) == site.monday + timedelta(hours=10)
+    assert site.book(starts_at=times[0]).status_code == 200
     for day in ("0001-01-01", "9999-12-31"):
         assert get("start_times", day=day) == []
 
@@ -211,16 +136,16 @@ def test_available_days_and_start_times(site) -> None:
 
 def test_repeating_closing_slot(site) -> None:
     site.add_room("Room 1")
-    noon = MONDAY - timedelta(weeks=1) + timedelta(hours=12)
+    noon = site.monday - timedelta(weeks=1) + timedelta(hours=12)
     body = {"starts_at": noon.isoformat(), "ends_at": (noon + timedelta(hours=1)).isoformat()}
     slots = f"{site.location}/closing_slots"
     slot = site.add(slots, **body, frequency="daily")  # a lunch break
     assert [site.book(hours=day * 24 + 12).status_code for day in range(3)] == [422] * 3
-    assert site.book(hours=13).status_code == 201
+    assert site.book(hours=13).status_code == 200
     change = {"frequency": "once"}
     changed = site.client.patch(f"{slots}/{slot}", json=change, headers=site.headers)
     assert changed.json()["frequency"] == "once"
-    assert site.book(hours=12).status_code == 201
+    assert site.book(hours=12).status_code == 200
     wrong = site.client.post(slots, json=body | {"frequency": "hourly"}, headers=site.headers)
     assert wrong.status_code == 422
 
@@ -249,7 +174,64 @@ def test_simultaneous_bookings_get_one_room(site) -> None:
     site.add_room("Room 1")
     with ThreadPoolExecutor(8) as pool:
         statuses = [r.status_code for r in pool.map(lambda _: site.book(), range(8))]
-    assert sorted(statuses) == [201] + [409] * 7
+    assert sorted(statuses) == [200] + [409] * 7
+
+
+def test_a_guest_who_changes_their_mind_moves_the_same_booking(site) -> None:
+    site.add_room("Room 1")
+    held = site.hold().json()
+    assert held["status"] == "held" and held["name"] is None
+    assert site.hold().status_code == 409
+    later = (site.monday + timedelta(hours=12.5)).isoformat()  # overlaps with their own
+    moved = site.change(held["id"], starts_at=later)
+    assert moved.status_code == 200 and moved.json()["status"] == "held"
+    assert site.change(held["id"], people=50).status_code == 422
+    assert site.hold(hours=11.5).status_code == 201  # ends when theirs starts
+    # The details alone confirm it, because it is free.
+    done = site.change(held["id"], name="Ada", email="ada@example.com").json()
+    assert done["status"] == "confirmed" and done["starts_at"] == moved.json()["starts_at"]
+
+
+def end_hold(site, booking: str) -> None:
+    site.sql(f"UPDATE bookings SET held_until = now() WHERE id = '{booking}'")
+
+
+def test_a_hold_ends(site) -> None:
+    site.add_room("Room 1")
+    first = site.hold().json()["id"]
+    end_hold(site, first)
+    # Nobody else wanted it, so the guest notices nothing.
+    assert site.change(first, name="Ada").json()["status"] == "held"
+    end_hold(site, first)
+    assert site.book().status_code == 200
+    bookings = site.client.get(f"{site.location}/bookings", headers=site.headers).json()["items"]
+    assert {b["id"]: b["status"] for b in bookings}[first] == "expired"
+    assert site.change(first, email="ada@example.com").status_code == 409
+    other = (site.monday + timedelta(hours=14)).isoformat()
+    again = site.change(first, starts_at=other, email="ada@example.com")
+    assert again.json()["status"] == "confirmed"
+
+
+def test_an_abandoned_hold_does_not_keep_the_link(site) -> None:
+    site.add_room("Room 1")
+    links = f"{site.tenant}/activity_resources"
+    link = f"{links}/{site.client.get(links).json()['items'][0]['id']}"
+    held = site.hold().json()["id"]
+    assert site.client.delete(link, headers=site.headers).status_code == 409
+    end_hold(site, held)
+    assert site.client.delete(link, headers=site.headers).status_code == 204
+
+
+def test_finishing_while_another_guest_takes_the_ended_hold(site) -> None:
+    site.add_room("Room 1")
+    for hour in range(11, 16):
+        held = site.hold(hours=hour).json()["id"]
+        end_hold(site, held)
+        with ThreadPoolExecutor(2) as pool:
+            mine = pool.submit(site.change, held, name="Ada", email="ada@example.com")
+            theirs = pool.submit(site.book, hours=hour)
+        statuses = sorted((mine.result().status_code, theirs.result().status_code))
+        assert statuses == [200, 409]
 
 
 def slot(opens_day: int, opens_at: int, closes_day: int, closes_at: int) -> OpeningSlot:

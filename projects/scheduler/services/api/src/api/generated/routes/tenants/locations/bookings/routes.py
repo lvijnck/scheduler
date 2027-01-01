@@ -16,13 +16,13 @@ from .....models.activity import Activity
 from .....models.booking import Booking
 from .....models.location import Location
 from .....scopes import TenantScope, tenant_scope
-from .schemas import BookingCreate, BookingRead
+from .schemas import BookingCreate, BookingRead, BookingUpdate
 
 router = APIRouter(prefix="/tenants/{tenant_id}/locations/{location_id}/bookings", tags=["bookings"])
 all_router = APIRouter(prefix="/tenants/{tenant_id}/bookings", tags=["bookings"])
 
 
-@router.post("", status_code=201, response_model=BookingRead, dependencies=[Depends(rate_limit(10, 3600))])
+@router.post("", status_code=201, response_model=BookingRead, dependencies=[Depends(rate_limit(30, 3600))])
 async def create_booking(
     location_id: UUID,
     body: BookingCreate,
@@ -50,6 +50,7 @@ async def list_bookings(
     params: Annotated[ListParams, Depends()],
     activity_id: UUID | None = None,
     resource_id: UUID | None = None,
+    status: Literal['cancelled', 'confirmed', 'expired', 'held'] | None = None,
     sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
     deleted: bool = False,
 ) -> Page[BookingRead]:
@@ -59,6 +60,8 @@ async def list_bookings(
         query = query.where(Booking.activity_id == activity_id)
     if resource_id is not None:
         query = query.where(Booking.resource_id == resource_id)
+    if status is not None:
+        query = query.where(Booking.status == status)
     return await apaginate(db, ordered(query, Booking, sort), params)
 
 
@@ -74,6 +77,7 @@ async def list_all_bookings(
     activity_id: UUID | None = None,
     location_id: UUID | None = None,
     resource_id: UUID | None = None,
+    status: Literal['cancelled', 'confirmed', 'expired', 'held'] | None = None,
     sort: Annotated[Literal["starts_at", "-starts_at"], Query()] = "starts_at",
     deleted: bool = False,
 ) -> Page[BookingRead]:
@@ -84,6 +88,8 @@ async def list_all_bookings(
         query = query.where(Booking.location_id == location_id)
     if resource_id is not None:
         query = query.where(Booking.resource_id == resource_id)
+    if status is not None:
+        query = query.where(Booking.status == status)
     return await apaginate(db, ordered(query, Booking, sort), params)
 
 
@@ -99,6 +105,27 @@ async def get_booking(
     return row
 
 
+@router.patch("/{booking_id}", response_model=BookingRead, dependencies=[Depends(rate_limit(30, 3600))])
+async def update_booking(
+    location_id: UUID,
+    booking_id: UUID,
+    body: BookingUpdate,
+    scope: Annotated[TenantScope, Depends(tenant_scope(["guest"]))],
+    db: Database,
+) -> Booking:
+    query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id, Booking.deleted.is_(False)).with_for_update()
+    row = await one_or_404(db, query)
+    if "activity_id" in body.model_fields_set:
+        await require_ref(db, Activity, body.activity_id, "activity_id", tenant_id=scope.tenant.id)
+    for name, value in body.model_dump(exclude_unset=True).items():
+        setattr(row, name, value)
+    with db.no_autoflush:
+        await api.bookings.change(db, row, activity=await db.get(Activity, row.activity_id), location=await db.get(Location, row.location_id), tenant=scope.tenant)
+    await save(db, row)
+    await db.commit()
+    return row
+
+
 @router.delete("/{booking_id}", status_code=204)
 async def delete_booking(
     location_id: UUID,
@@ -108,6 +135,7 @@ async def delete_booking(
 ) -> None:
     query = select(Booking).where(Booking.id == booking_id, Booking.tenant_id == scope.tenant.id, Booking.location_id == location_id, Booking.deleted.is_(False)).with_for_update()
     row = await one_or_404(db, query)
-    await db.delete(row)
+    await api.bookings.cancel(db, row, location=await db.get(Location, row.location_id), tenant=scope.tenant)
+    row.deleted = True
     await flush(db)
     await db.commit()

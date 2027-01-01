@@ -65,6 +65,7 @@ class FieldSpec(Strict):
     on_delete: Literal["restrict", "cascade"] | None = None
     optional: bool = False
     hidden: bool = False
+    secret: bool = False
     unique: bool = False
     default: Any = None
     min_length: int | None = Field(default=None, ge=0)
@@ -80,6 +81,11 @@ class FieldSpec(Strict):
     @property
     def required(self) -> bool:
         return not self.optional and not self.has_default
+
+    @property
+    def private(self) -> bool:
+        """Whether responses leave it out."""
+        return self.hidden or self.secret
 
     @property
     def rules(self) -> dict[str, Any]:
@@ -157,6 +163,7 @@ class Create(Operation):
 
 class Update(Operation):
     fields: list[str]
+    before_save: Hook | None = None
 
 
 class Get(Operation):
@@ -176,6 +183,7 @@ class List(Operation):
 
 class Delete(Operation):
     soft: bool = False
+    before_delete: Hook | None = None
 
 
 class Operations(Strict):
@@ -193,12 +201,26 @@ class Operations(Strict):
 Scalar = Literal["string", "integer", "float", "decimal", "boolean", "date", "datetime", "timezone"]
 
 
-class Query(Operation):
-    """An endpoint that only reads, and whose answer comes from a function of the service."""
+Shape = Annotated[dict[str, Scalar], Field(min_length=1)]
+
+
+class Action(Operation):
+    """A POST below one row, handled by a function of the service, which may change things."""
+
+    returns: Scalar | Shape | Annotated[list[Scalar | Shape], Field(min_length=1, max_length=1)]
+    call: Hook
+
+    @property
+    def shape(self) -> dict[str, str] | None:
+        """The fields of the answer, if it is an object or a list of them."""
+        answer = self.returns[0] if isinstance(self.returns, list) else self.returns
+        return answer if isinstance(answer, dict) else None
+
+
+class Query(Action):
+    """A GET below one row that only reads, and can have parameters."""
 
     params: dict[str, FieldSpec] = {}
-    returns: Scalar | Annotated[list[Scalar], Field(min_length=1, max_length=1)]
-    call: Hook
 
 
 class ResourceSpec(Strict):
@@ -207,6 +229,16 @@ class ResourceSpec(Strict):
     parent: str | None = None
     operations: Operations
     queries: dict[str, Query] = {}
+    actions: dict[str, Action] = {}
+
+    @property
+    def custom(self) -> list[tuple[str, str, Action]]:
+        """The endpoints that call a function, as (section, name, settings)."""
+        return [
+            (section, name, settings)
+            for section in ("queries", "actions")
+            for name, settings in getattr(self, section).items()
+        ]
 
 
 class Spec(Strict):
@@ -366,10 +398,15 @@ class _Checker:
             for name in getattr(self.spec, section):
                 identifier(name, section, name)
         for name, resource in self.spec.resources.items():
-            for query_name, query in resource.queries.items():
-                identifier(query_name, "resources", name, "queries", query_name)
-                for param in query.params:
-                    identifier(param, "resources", name, "queries", query_name, "params", param)
+            for section, custom_name, custom in resource.custom:
+                at = ("resources", name, section, custom_name)
+                identifier(custom_name, *at)
+                for param in getattr(custom, "params", {}):
+                    identifier(param, *at, "params", param)
+                for key in custom.shape or {}:
+                    identifier(key, *at, "returns", key)
+                    if hasattr(BaseModel, key) or key.startswith("model_"):
+                        self.add(*at, "returns", key, message=f"'{key}' is reserved")
         for name in {"routes", "schemas"} & self.spec.resources.keys():
             self.add("resources", name, message=f"'{name}' is reserved for a generated file")
         if "none" in self.spec.scopes:
@@ -400,11 +437,14 @@ class _Checker:
                     self.add(*at, "fields", field_name, "values", message=(
                         f"another model has '{field_name}' with other values, and they share a type"
                     ))  # fmt: skip
+            secrets = {n for n, field in model.fields.items() if field.secret}
             for key in ("unique", "index"):
                 for i, group in enumerate(getattr(model, key)):
                     if not group or len(set(group)) != len(group):
                         self.add(*at, key, i, message="must list different fields")
                     self.known(group, model, *at, key, i)
+                    if secrets & set(group):  # the same text is encrypted differently every time
+                        self.add(*at, key, i, message="not possible on a secret field")
 
     def relations(self) -> None:
         for name, model in self.spec.models.items():
@@ -448,6 +488,8 @@ class _Checker:
                 self.add(*at, "default", message="not possible on a reference")
         elif field.on_delete:
             self.add(*at, "on_delete", message="only possible on a reference")
+        if field.secret and (field.type != "string" or field.unique):
+            self.add(*at, "secret", message="only possible on a string that is not unique")
         for rule in set(field.rules) - RULES_BY_TYPE.get(field.type or "", set()):
             self.add(*at, rule, message=f"not possible on {field.type or 'a reference'}")
         if (field.type == "enum") != bool(field.values):
@@ -480,7 +522,10 @@ class _Checker:
             needs = [
                 name
                 for name, resource in spec.resources.items()
-                for op in (*dict(resource.operations.items()).values(), *resource.queries.values())
+                for op in (
+                    *dict(resource.operations.items()).values(),
+                    *(c for *_, c in resource.custom),
+                )
                 if GUEST not in op.access
             ]
             if spec.scopes or needs:
@@ -491,7 +536,7 @@ class _Checker:
             return self.add(*at, "model", message=f"unknown model '{user.model}'")
         fields = spec.models[user.model].fields
         for name in user.claims:
-            if name not in fields or fields[name].type != "string":
+            if name not in fields or fields[name].type != "string" or fields[name].secret:
                 return self.add(*at, "claims", name, message="must be a string field")
         subject = spec.auth.subject_field
         if subject is None or not fields[subject].unique or not fields[subject].required:
@@ -572,9 +617,9 @@ class _Checker:
                 used_paths = [(self.spec.base_path(name), at)]
                 if resource.operations.list_all and resource.parent:
                     used_paths.append((self.spec.all_path(name), at))
-                for query in resource.queries:
-                    path = f"{self.spec.item_path(name)}/{query}"
-                    used_paths.append((path, (*at, "queries", query)))
+                for section, custom_name, _ in resource.custom:
+                    path = f"{self.spec.item_path(name)}/{custom_name}"
+                    used_paths.append((path, (*at, section, custom_name)))
                 for path, loc in used_paths:
                     if path in paths:
                         self.add(*loc, message=f"path '{path}' is already used by '{paths[path]}'")
@@ -585,6 +630,9 @@ class _Checker:
                     self.operation(resource, operation, settings, *at, "operations", operation)
                 for query_name, query in resource.queries.items():
                     self.query(resource, query, *at, "queries", query_name)
+                for action_name, action in resource.actions.items():
+                    self.access(resource, "", action, *at, "actions", action_name, "access")
+                    self.guest_limit(action, *at, "actions", action_name)
 
     def resource_scope(self, resource: ResourceSpec, *at: Any) -> bool:
         spec, at = self.spec, (*at, "scope")
@@ -637,11 +685,8 @@ class _Checker:
 
         if name == "delete" and op.soft and spec.auth and resource.model == spec.auth.user.model:
             self.add(*at, "soft", message="not possible for users; they could still sign in")
-        if GUEST in op.access and name not in ("get", "list", "list_all") and op.rate_limit is None:
-            self.add(*at, message=(
-                "needs a 'rate_limit' because guests may use it, such as "
-                "{ requests: 10, seconds: 3600 }"
-            ))  # fmt: skip
+        if name not in ("get", "list", "list_all"):
+            self.guest_limit(op, *at)
 
         scope_field = spec.scope_field(resource)
         for key in ("fields", "filters", "sort"):
@@ -660,7 +705,7 @@ class _Checker:
                     self.add(*at, key, message=f"'{field_name}' is set by the scope")
                 elif field_name == resource.parent and name != "list_all":
                     self.add(*at, key, message=f"'{field_name}' is set by the path")
-                elif key != "fields" and field.hidden:
+                elif key != "fields" and field.private:
                     self.add(*at, key, message=f"'{field_name}' is hidden")
                 elif key == "filters" and field_name in RESERVED_PARAMS and not field.ref:
                     self.add(*at, key, message=f"'{field_name}' is reserved as a parameter")
@@ -674,6 +719,13 @@ class _Checker:
                     self.add(*at, "fields", message=f"required field '{field_name}' is missing")
             for i, extra in enumerate(op.also_create):
                 self.also_create(resource, op, extra, *at, "also_create", i)
+
+    def guest_limit(self, op: Operation, *at: Any) -> None:
+        if GUEST in op.access and op.rate_limit is None:
+            self.add(*at, message=(
+                "needs a 'rate_limit' because guests may use it, such as "
+                "{ requests: 10, seconds: 3600 }"
+            ))  # fmt: skip
 
     def query(self, resource: ResourceSpec, query: Query, *at: Any) -> None:
         spec = self.spec
@@ -691,7 +743,7 @@ class _Checker:
             if used := sorted(names & taken):
                 self.add(*loc, message=f"'{used[0]}' is reserved or in use")
             taken |= names
-            for option in {"hidden", "unique", "on_delete"} & field.model_fields_set:
+            for option in {"hidden", "secret", "unique", "on_delete"} & field.model_fields_set:
                 self.add(*loc, option, message="not possible on a parameter")
             self.field(field, *loc)
             if field.ref not in spec.models:

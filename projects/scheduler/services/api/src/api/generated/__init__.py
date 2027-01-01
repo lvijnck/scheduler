@@ -12,6 +12,8 @@ from .models.country import Country as Country
 from .models.location import Location as Location
 from .models.membership import Membership as Membership
 from .models.opening_slot import OpeningSlot as OpeningSlot
+from .models.payment import Payment as Payment
+from .models.payment_connection import PaymentConnection as PaymentConnection
 from .models.resource import Resource as Resource
 from .models.tenant import Tenant as Tenant
 from .models.timezone import Timezone as Timezone
@@ -26,6 +28,8 @@ from .routes.tenants.activities.items.routes import router as items_router
 from .routes.tenants.locations.routes import router as locations_router
 from .routes.tenants.memberships.routes import router as memberships_router
 from .routes.tenants.locations.opening_slots.routes import router as opening_slots_router
+from .routes.tenants.payment_connections.routes import router as payment_connections_router
+from .routes.tenants.payments.routes import router as payments_router
 from .routes.tenants.locations.resources.routes import router as resources_router
 from .routes.tenants.routes import router as tenants_router
 from .routes.timezones.routes import router as timezones_router
@@ -41,6 +45,8 @@ router.include_router(items_router)
 router.include_router(locations_router)
 router.include_router(memberships_router)
 router.include_router(opening_slots_router)
+router.include_router(payment_connections_router)
+router.include_router(payments_router)
 router.include_router(resources_router)
 router.include_router(tenants_router)
 router.include_router(timezones_router)

@@ -8,6 +8,7 @@ services:
     environment:
       API_URL: http://api:8000
       TOKEN_URL: http://keycloak:8080/realms/scheduler/protocol/openid-connect/token
+      MOLLIE_URL: http://mollie:8000 # where guests pay
     depends_on:
       api: { condition: service_healthy }
 
@@ -25,3 +26,8 @@ services:
     ports: !reset []
   keycloak:
     ports: !reset []
+  mollie:
+    image: scheduler-test-api
+    ports: !reset []
+    environment:
+      FAKE_MOLLIE_WEBSITE: "" # there is no website here, so no webhook either
