@@ -7,6 +7,7 @@ from typing import Any
 from fastendpoints.spec import (
     ADMIN,
     GUEST,
+    Action,
     FieldSpec,
     ModelSpec,
     Query,
@@ -162,6 +163,8 @@ def _model(spec: Spec, name: str) -> str:
                 args = [f'foreign_key="{table}.id"', *args, on_delete]
         if field.type == "integer":
             args.append("sa_type=BigInteger")  # SQLModel's own choice is only 32 bits
+        if field.secret:
+            args.append("sa_type=types.Encrypted")
         if field.type == "enum":  # the suffix avoids Postgres' own types, such as "interval"
             values = ", ".join(repr(value) for value in field.values)
             args.append(f'sa_type=Enum({values}, name="{field_name}_enum")')
@@ -233,6 +236,8 @@ from decimal import Decimal
 from uuid import UUID
 
 {SQLMODEL}
+
+from fastendpoints import types
 
 {_imports(imports)}
 
@@ -407,7 +412,7 @@ def _schemas(spec: Spec, name: str) -> str:
 
     lines = ["id: UUID", "created_at: datetime", "last_updated_at: datetime", "deleted: bool"]
     for field_name, field in _fields(model):
-        if not field.hidden:
+        if not field.private:
             python = "UUID" if field.ref else TYPES[field.type][0]
             if field.type == "enum":
                 python = _schema_type(field)
@@ -421,6 +426,10 @@ def _schemas(spec: Spec, name: str) -> str:
         lines.append(f"{relation_name}: {shown}")
     extra = f"\n{_imports(imports)}" if imports else ""
     add("Read", "from_attributes=True", lines)
+    for _, custom_name, custom in sorted(resource.custom, key=lambda c: c[1]):
+        if custom.shape:
+            shape = [f"{key}: {TYPES[kind][1]}" for key, kind in sorted(custom.shape.items())]
+            add(_result(custom_name), "from_attributes=True", shape)
     return f"""{HEADER}
 from datetime import date, datetime
 from decimal import Decimal
@@ -431,6 +440,11 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from fastendpoints import types
 {extra}{"".join(parts)}"""
+
+
+def _result(name: str) -> str:
+    """The end of the name of the schema for what a query or action returns."""
+    return "".join(part.capitalize() for part in name.split("_")) + "Result"
 
 
 class _Routes:
@@ -467,6 +481,7 @@ class _Routes:
     def render(self) -> str:
         parts = [getattr(self, name)(op) for name, op in self.resource.operations.items()]
         parts += [self.query(name, query) for name, query in self.resource.queries.items()]
+        parts += [self.action(name, action) for name, action in self.resource.actions.items()]
         # Not `from`: a module may be half loaded, because it imports generated models itself.
         hooks = "".join(f"import {module}\n" for module in sorted(self.hooks))
         hooks += "\n" if hooks else ""
@@ -478,6 +493,7 @@ class _Routes:
         ops = self.resource.operations
         names += [f"{self.model}{s}" for s, o in (("Create", ops.create), ("Update", ops.update))
                   if o]  # fmt: skip
+        names += [f"{self.model}{_result(n)}" for _, n, c in self.resource.custom if c.shape]
         self.imports.append((".schemas", ", ".join(sorted(names))))
         return f'''{HEADER}
 from datetime import date
@@ -574,6 +590,24 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
                 code += f"{guard}    {check}\n"
         return code
 
+    def hook(self, call: str) -> str:
+        module, function = call.split(":")
+        self.hooks.add(module)
+        return f"{module}.{function}"
+
+    def call_with_rows(self, call: str, fields: list[str]) -> str:
+        """A call with an existing row, and by name the rows that it refers to."""
+        rows = ""
+        for name in sorted(f for f in {*fields, self.resource.parent} - {None}
+                           if self.fields[f].ref):  # fmt: skip
+            field, key = self.fields[name], f"row.{name}_id"
+            self.import_model(field.ref)
+            guard = f"{key} and " if field.optional else ""
+            rows += f", {name}={guard}await db.get({field.ref}, {key})"
+        if self.scope_column:
+            rows += f", {self.scope_column.removesuffix('_id')}=scope.{self.scope}"
+        return f"await {self.hook(call)}(db, row{rows})\n"
+
     def create(self, op: Any) -> str:
         params = [
             *self.parent_params,
@@ -594,9 +628,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             rows = "".join(f", {f}={f}_row" for f in loaded)
             if self.scope_column:
                 rows += f", {self.scope_column.removesuffix('_id')}=scope.{self.scope}"
-            module, function = op.before_save.split(":")
-            self.hooks.add(module)
-            body += f"    await {module}.{function}(db, row{rows})\n"
+            body += f"    await {self.hook(op.before_save)}(db, row{rows})\n"
         body += "    await save(db, row)\n"
         for extra in op.also_create:
             fields = self.spec.models[extra.model].fields
@@ -692,8 +724,11 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
         body += (
             "    for name, value in body.model_dump(exclude_unset=True).items():\n"
             "        setattr(row, name, value)\n"
-            "    await save(db, row)\n    await db.commit()\n    return row\n"
         )
+        if op.before_save:  # as on create, queries of the function do not see the change yet
+            call = self.call_with_rows(op.before_save, op.fields)
+            body += f"    with db.no_autoflush:\n        {call}"
+        body += "    await save(db, row)\n    await db.commit()\n    return row\n"
         return self.function(
             op, f'patch("/{{{self.param}}}", response_model={self.model}Read)',
             f"update_{self.item}", params, self.model, body,
@@ -702,6 +737,8 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
     def delete(self, op: Any) -> str:
         params = [*self.item_params(), *self.access(op), "db: Database"]
         body = self.one(lock=True)
+        if op.before_delete:
+            body += f"    {self.call_with_rows(op.before_delete, [])}"
         delete = "row.deleted = True" if op.soft else "await db.delete(row)"
         body += f"    {delete}\n    await flush(db)\n    await db.commit()\n"
         return self.function(
@@ -732,11 +769,7 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
                 found = f"await one_or_404(db, select({field.ref}).where({where}))"
                 missing = f"None if {col} is None else " if field.optional else ""
                 load += f"    {param}_row = {missing}{found}\n"
-        module, function = query.call.split(":")
-        self.hooks.add(module)
-        many = isinstance(query.returns, list)
-        returns = TYPES[query.returns[0] if many else query.returns][1]
-        returns = f"list[{returns}]" if many else returns
+        returns = self.returns(name, query)
         params = [
             *self.item_params(),
             *self.access(query),
@@ -745,10 +778,33 @@ router = APIRouter(prefix="{self.spec.base_path(self.name)}", tags=["{self.name}
             *optional,
         ]
         body = f"{self.one(lock=False)}{load}"
-        body += f"    return await {module}.{function}(db, {', '.join(passed)})\n"
+        body += f"    return await {self.hook(query.call)}(db, {', '.join(passed)})\n"
         return self.function(
             query, f'get("/{{{self.param}}}/{name}", response_model={returns})',
             f"get_{self.item}_{name}", params, returns, body,
+        )  # fmt: skip
+
+    def returns(self, name: str, op: Action) -> str:
+        many = isinstance(op.returns, list)
+        if op.shape:
+            returns = f"{self.model}{_result(name)}"
+        else:
+            returns = TYPES[op.returns[0] if many else op.returns][1]
+        return f"list[{returns}]" if many else returns
+
+    def action(self, name: str, action: Action) -> str:
+        """A POST below one row. A function of the service does the work."""
+        passed = f"{self.item}=row"
+        if self.scope_column:
+            passed += f", {self.scope_column.removesuffix('_id')}=scope.{self.scope}"
+        returns = self.returns(name, action)
+        body = self.one(lock=True)
+        body += f"    result = await {self.hook(action.call)}(db, {passed})\n"
+        body += "    await flush(db)\n    await db.commit()\n    return result\n"
+        return self.function(
+            action, f'post("/{{{self.param}}}/{name}", response_model={returns})',
+            f"post_{self.item}_{name}", [*self.item_params(), *self.access(action), "db: Database"],
+            returns, body,
         )  # fmt: skip
 
 

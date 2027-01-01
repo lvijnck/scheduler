@@ -2,6 +2,7 @@
 
 import asyncio
 import importlib
+import os
 import sys
 import time
 import uuid
@@ -10,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -46,6 +48,24 @@ async def free_days(db, item, team, tag, first, code, amount) -> list[date]:
     return [first + timedelta(days=n) for n in range(amount)]
 
 
+async def cancel(db, visit: Visit, item, team) -> None:
+    assert item.id == visit.item_id and team.id == visit.team_id
+    if visit.summary == "Paint keep":
+        raise HTTPException(409, "Keep it")
+    visit.summary = "Cancelled"
+
+
+async def people(db, item, team) -> list[dict]:
+    return [{"name": item.title, "age": 7, "extra": "not in the YAML"}]
+
+
+async def finish(db, item, team) -> dict:
+    if item.status == "done":
+        raise HTTPException(409, "Already done")
+    item.status = "done"
+    return {"status": item.status, "token": item.token or "-"}
+
+
 async def team_summary(db, team) -> str:
     return f"Team {team.name}"
 """
@@ -53,6 +73,7 @@ async def team_summary(db, team) -> str:
 
 @pytest.fixture(scope="module")
 def client(new_database, issuer, tmp_path_factory) -> Iterator[TestClient]:
+    os.environ["SECRET_FIELDS_KEY"] = Fernet.generate_key().decode()
     root = tmp_path_factory.mktemp("generated")
     for path, content in render(load(Path(__file__).with_name("sample.yaml"))).items():
         (root / "sample_api" / path).parent.mkdir(parents=True, exist_ok=True)
@@ -391,6 +412,66 @@ def test_before_save(client, visitor, items, boss) -> None:
         visitor.post(f"{item}/visits", json={"starts": "2027-01-02T23:00:00Z"}).status_code == 500
     )
     assert client.get(f"{item}/visits", headers=boss).json()["total"] == 1
+
+
+def test_before_save_on_update(client, visitor, items, boss) -> None:
+    item, tag = add_item(client, items, "red", boss)
+    visit = visitor.post(f"{item}/visits", json={"starts": "2027-01-02T10:00:00Z"}).json()
+    url = f"{item}/visits/{visit['id']}"
+    assert client.patch(url, json={"tag_id": tag}, headers=boss).json()["summary"] == "Paint red"
+    # It also gets the rows that this request does not mention.
+    later = client.patch(url, json={"starts": "2027-01-02T11:00:00Z"}, headers=boss).json()
+    assert later["summary"] == "Paint red"
+    early = {"starts": "2027-01-02T05:00:00Z", "tag_id": None}
+    assert client.patch(url, json=early, headers=boss).status_code == 422
+    assert client.get(url, headers=boss).json() == later
+
+
+def test_before_delete(client, visitor, items, boss) -> None:
+    item, tag = add_item(client, items, "keep", boss)
+    body = {"starts": "2027-01-02T10:00:00Z"}
+    visit = visitor.post(f"{item}/visits", json=body).json()["id"]
+    kept = visitor.post(f"{item}/visits", json={**body, "tag_id": tag}).json()["id"]
+    assert client.delete(f"{item}/visits/{visit}", headers=boss).status_code == 204
+    assert client.delete(f"{item}/visits/{kept}", headers=boss).status_code == 409
+    deleted = client.get(f"{item}/visits", params={"deleted": True}, headers=boss).json()["items"]
+    assert [(v["id"], v["summary"]) for v in deleted] == [(visit, "Cancelled")]
+    assert client.get(f"{item}/visits/{kept}", headers=boss).status_code == 200
+
+
+def test_action(client, items, boss) -> None:
+    item, _ = add_item(client, items)
+    assert client.post(f"{item}/finish").json() == {"status": "done", "token": "-"}
+    assert client.get(item, headers=boss).json()["status"] == "done"
+    assert client.post(f"{item}/finish").status_code == 409
+    assert client.get(f"{item}/finish").status_code == 405
+    other = client.post("/teams", json={"name": "Other"}, headers=boss).json()["id"]
+    elsewhere = f"/teams/{other}/items/{item.rsplit('/', 1)[1]}/finish"
+    assert client.post(elsewhere).status_code == 404
+
+
+def test_query_returns_objects(client, items, boss) -> None:
+    item, _ = add_item(client, items)
+    people = client.get(f"{item}/people", headers=boss).json()
+    assert people == [{"name": "Paint", "age": 7}]
+
+
+def test_secret_fields_are_encrypted_and_never_shown(client, items, boss) -> None:
+    created = client.post(items, json={"title": "Paint", "token": "s3cret"})
+    url = f"{items}/{created.json()['id']}"
+    changed = client.patch(url, json={"count": 2}, headers=boss)
+    for response in (created, changed, client.get(items, headers=boss)):
+        assert response.is_success and "token" not in response.text
+
+    async def stored() -> str:
+        engine = client.app.state.fastendpoints.engine
+        async with engine.connect() as connection:
+            query = text("SELECT token FROM items WHERE id = :id")
+            return (await connection.execute(query, {"id": created.json()["id"]})).scalar_one()
+
+    value = asyncio.run(stored())
+    assert value and "s3cret" not in value
+    assert client.post(f"{url}/finish").json()["token"] == "s3cret"  # the service can read it
 
 
 def test_query(client, visitor, items, boss) -> None:

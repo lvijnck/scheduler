@@ -86,6 +86,15 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   name, including the scope: `schedule(db, booking, tenant, location, activity)`. It may fill fields or raise an `HTTPException`. The
   generator no longer reports required fields missing from `fields`; if your function forgets one, the
   request fails with a 500.
+- `before_save` on an `update` works the same. The row already has the new values, and the function also gets
+  the rows that the request did not mention. Its queries still find the old values in the database.
+- `before_delete: my_service.bookings:cancel` on a `delete` calls your function before the row is deleted, or
+  marked as deleted. It gets the session, the row, its parent and its scope, and may refuse or change them.
+- `secret: true` on a `string` field encrypts it in the database, and leaves it out of every response, like
+  `hidden`. Your own code reads and sets it as normal text. The key is the environment variable
+  `SECRET_FIELDS_KEY`, made with `Fernet.generate_key()` from `cryptography`. Without that key the values are
+  lost. A secret field cannot be unique, indexed, filtered or sorted. Alembic writes its type as
+  `fastendpoints.types.Encrypted()`; change that to `sa.String()` in the migration.
 - `queries` on a resource add endpoints that only read, below one of its rows. Your async function makes the
   answer, such as for `GET /tenants/{tenant_id}/locations/{location_id}/start_times?activity_id=&day=`:
 
@@ -109,6 +118,25 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
   scope and the parameters: `start_times(db, location, tenant, activity, day)`. It may raise an
   `HTTPException`. Lists are not paged, so keep them short.
 
+  For an answer with several values, name them: `returns: { id: string, name: string }`, or
+  `returns: [{ id: string, name: string }]` for a list. Anything else that the function returns is left out.
+
+- `actions` on a resource are for what is not creating, updating or deleting a row. Each is a `POST` below one
+  row, such as `POST /tenants/{tenant_id}/payments/{payment_id}/check`:
+
+  ```yaml
+  payments:
+    actions:
+      check:
+        access: [guest]
+        rate_limit: { requests: 60, seconds: 3600 }
+        returns: string # the same options as in `queries`
+        call: my_service.payments:check
+  ```
+
+  The function gets the session, and by name the row and its scope: `check(db, payment, tenant)`. The row is
+  locked until the function is done, and its changes are saved. An action has no input yet.
+
 - Every model has a `deleted` column, which responses include. Generated endpoints leave out rows where it
   is set: they give a 404 and cannot be referred to. Lists have a filter for it, which is `false` by
   default: `?deleted=true` shows only deleted rows, to everyone who may use the list.
@@ -119,7 +147,7 @@ Handwritten routes can use the generated `CurrentUser` and scope dependencies, s
 
 ## Not supported yet
 
-- `json` fields, the audit log, and custom logic in generated endpoints other than `before_save` and
-  `queries`.
+- `json` fields, the audit log, and custom logic in generated endpoints other than `before_save`,
+  `before_delete`, `queries` and `actions`.
 
 `fastendpoints.testing.TokenIssuer` is a small sign-in provider for tests.

@@ -29,7 +29,7 @@ We want to declare that work once and generate the rest.
 
 **Non-goals for the first version**
 
-- Custom logic in generated endpoints, except one function before a new row is saved (`before_save`), or one that answers a read-only `query`
+- Custom logic in generated endpoints, except a function of the service before a row is saved (`before_save`) or deleted (`before_delete`), or one that answers a read-only `query` or does an `action`
 - Conditions, arithmetic, loops or templates in YAML
 - Computed fields, and joins other than `relations`
 - A PyPI release
@@ -171,7 +171,7 @@ models:
 - **Types:** `string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `timezone` (an IANA name such as `Europe/Amsterdam`), `enum` and `json`.
 - **References:** `project: { ref: Project }` creates an indexed `project_id` column with a foreign key. `on_delete` is `restrict` by default.
 - **Automatic fields:** every model gets `id` (UUID), `created_at`, `last_updated_at` and `deleted`. Clients cannot set them. Endpoints leave out rows marked as deleted, except lists with `?deleted=true`, and `soft: true` on a `delete` marks a row instead of removing it.
-- **Hidden fields:** `hidden: true` leaves a field out of every response.
+- **Hidden fields:** `hidden: true` leaves a field out of every response. `secret: true` also encrypts it in the database.
 - **Validation rules** use Pydantic's own names (`min_length`, `max_length`, `ge`, `le`, `pattern`) and are checked by Pydantic, not by database constraints.
 - **Datetimes** always become `timestamptz` columns and must include an offset in requests. Postgres stores these as a UTC number, so they take the same 8 bytes as epoch values but keep date functions and readable output.
 
@@ -194,7 +194,7 @@ OpenAPI is therefore an **output**: FastAPI produces it from the generated route
 
 We could put our settings in OpenAPI through `x-` extensions. We would then write every path and response by hand, plus the extensions, and still need our own generator.
 
-To keep the format from growing into a second OpenAPI or a programming language, it never describes paths, status codes or response shapes, and never contains logic. An endpoint that needs those is a handwritten route.
+To keep the format from growing into a second OpenAPI or a programming language, it never describes paths or status codes, and never contains logic. It describes a response only where a `query` or `action` returns something that is not a row, as a flat list of names and types. An endpoint that needs those is a handwritten route.
 
 ### 5. Resources
 
@@ -355,7 +355,7 @@ With `scope: none` there is no membership, so only the built-in roles are possib
 Two things to know about operations for guests:
 
 - A `get` or `list` for guests shows all of that tenant's rows in the resource, with the same fields staff see, except hidden ones.
-- A `create`, `update` or `delete` for guests must have a `rate_limit`. It counts per IP address in the memory of each process. Other spam protection is not part of this library.
+- A `create`, `update`, `delete` or `action` for guests must have a `rate_limit`. It counts per IP address in the memory of each process. Other spam protection is not part of this library.
 
 > [!IMPORTANT]
 > The scope is the only row filter in the first version. "Only my own rows" is not supported yet, so signed-in customers cannot be limited to their own records by YAML alone.

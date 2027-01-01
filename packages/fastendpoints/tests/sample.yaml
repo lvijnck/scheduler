@@ -35,6 +35,7 @@ models:
       due_at: { type: datetime, optional: true }
       zone: { type: timezone, optional: true }
       secret: { type: string, optional: true, hidden: true }
+      token: { type: string, optional: true, secret: true }
     relations:
       country: { model: Country }
       tags: { model: Tag, through: ItemTag }
@@ -135,6 +136,7 @@ resources:
             due_at,
             zone,
             secret,
+            token,
             country,
           ]
       update: { access: [boss], fields: [title, count, price, secret, country] }
@@ -156,6 +158,16 @@ resources:
           amount: { type: integer, default: 2, ge: 1 }
         returns: [date]
         call: sample_hooks:free_days
+      people:
+        access: [boss]
+        returns: [{ name: string, age: integer }]
+        call: sample_hooks:people
+    actions:
+      finish:
+        access: [guest]
+        rate_limit: { requests: 100000, seconds: 3600 }
+        returns: { status: string, token: string }
+        call: sample_hooks:finish
   tags:
     model: Tag
     scope: team
@@ -180,11 +192,17 @@ resources:
         rate_limit: { requests: 3, seconds: 86400 }
         fields: [tag, starts]
         before_save: sample_hooks:summarise
-      update: { access: [boss], fields: [tag, starts] }
+      update:
+        access: [boss]
+        fields: [tag, starts]
+        before_save: sample_hooks:summarise
       get: { access: [boss] }
       list: { access: [boss], filters: [tag] }
       list_all: { access: [boss], filters: [item], sort: [starts] }
-      delete: { access: [boss], soft: true }
+      delete:
+        access: [boss]
+        soft: true
+        before_delete: sample_hooks:cancel
   launches:
     model: Launch
     scope: none
