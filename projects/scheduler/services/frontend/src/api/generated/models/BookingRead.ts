@@ -13,6 +13,14 @@
  */
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import type { PaymentRead } from './PaymentRead';
+import {
+    PaymentReadFromJSON,
+    PaymentReadFromJSONTyped,
+    PaymentReadToJSON,
+    PaymentReadToJSONTyped,
+} from './PaymentRead';
+
 /**
  * 
  * @export
@@ -42,7 +50,7 @@ export interface BookingRead {
     /**
      * 
      */
-    email: string;
+    email: string | null;
     /**
      * 
      */
@@ -50,11 +58,15 @@ export interface BookingRead {
     /**
      * 
      */
+    heldUntil: Date | null;
+    /**
+     * 
+     */
     locationId: string;
     /**
      * 
      */
-    name: string;
+    name: string | null;
     /**
      * 
      */
@@ -78,8 +90,29 @@ export interface BookingRead {
     /**
      * 
      */
+    status: BookingReadStatusEnum;
+    /**
+     * 
+     */
     tenantId: string;
+    /**
+     * 
+     */
+    payments: Array<PaymentRead>;
 }
+
+
+/**
+ * @export
+ */
+export const BookingReadStatusEnum = {
+    Cancelled: 'cancelled',
+    Confirmed: 'confirmed',
+    Expired: 'expired',
+    Held: 'held',
+} as const;
+export type BookingReadStatusEnum = typeof BookingReadStatusEnum[keyof typeof BookingReadStatusEnum];
+
 
 /**
  * Check if a given object implements the BookingRead interface.
@@ -92,6 +125,7 @@ export function instanceOfBookingRead(value: object): value is BookingRead {
     if ((!('activityId' in (value as Record<string, any>)) && !('activity_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['activityId'] === undefined && (value as Record<string, any>)['activity_id'] === undefined)) return false;
     if (!('email' in value) || value['email'] === undefined) return false;
     if ((!('endsAt' in (value as Record<string, any>)) && !('ends_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['endsAt'] === undefined && (value as Record<string, any>)['ends_at'] === undefined)) return false;
+    if ((!('heldUntil' in (value as Record<string, any>)) && !('held_until' in (value as Record<string, any>))) || ((value as Record<string, any>)['heldUntil'] === undefined && (value as Record<string, any>)['held_until'] === undefined)) return false;
     if ((!('locationId' in (value as Record<string, any>)) && !('location_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['locationId'] === undefined && (value as Record<string, any>)['location_id'] === undefined)) return false;
     if (!('name' in value) || value['name'] === undefined) return false;
     if (!('people' in value) || value['people'] === undefined) return false;
@@ -99,7 +133,9 @@ export function instanceOfBookingRead(value: object): value is BookingRead {
     if (!('price' in value) || value['price'] === undefined) return false;
     if ((!('resourceId' in (value as Record<string, any>)) && !('resource_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['resourceId'] === undefined && (value as Record<string, any>)['resource_id'] === undefined)) return false;
     if ((!('startsAt' in (value as Record<string, any>)) && !('starts_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['startsAt'] === undefined && (value as Record<string, any>)['starts_at'] === undefined)) return false;
+    if (!('status' in value) || value['status'] === undefined) return false;
     if ((!('tenantId' in (value as Record<string, any>)) && !('tenant_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['tenantId'] === undefined && (value as Record<string, any>)['tenant_id'] === undefined)) return false;
+    if (!('payments' in value) || value['payments'] === undefined) return false;
     return true;
 }
 
@@ -120,6 +156,7 @@ export function BookingReadFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'activityId': json['activity_id'],
         'email': json['email'],
         'endsAt': (json['ends_at'] == null ? json['ends_at'] : parseDateTime(json['ends_at'])),
+        'heldUntil': (json['held_until'] == null ? null : parseDateTime(json['held_until'])),
         'locationId': json['location_id'],
         'name': json['name'],
         'people': json['people'],
@@ -127,7 +164,9 @@ export function BookingReadFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'price': json['price'],
         'resourceId': json['resource_id'],
         'startsAt': (json['starts_at'] == null ? json['starts_at'] : parseDateTime(json['starts_at'])),
+        'status': json['status'],
         'tenantId': json['tenant_id'],
+        'payments': ((json['payments'] as Array<any>).map(PaymentReadFromJSON)),
     };
 }
 
@@ -149,6 +188,7 @@ export function BookingReadToJSONTyped(value?: BookingRead | null, ignoreDiscrim
         'activity_id': value['activityId'],
         'email': value['email'],
         'ends_at': value['endsAt'] == null ? value['endsAt'] : serializeDateTime(value['endsAt']),
+        'held_until': value['heldUntil'] == null ? value['heldUntil'] : serializeDateTime(value['heldUntil']),
         'location_id': value['locationId'],
         'name': value['name'],
         'people': value['people'],
@@ -156,7 +196,9 @@ export function BookingReadToJSONTyped(value?: BookingRead | null, ignoreDiscrim
         'price': value['price'],
         'resource_id': value['resourceId'],
         'starts_at': value['startsAt'] == null ? value['startsAt'] : serializeDateTime(value['startsAt']),
+        'status': value['status'],
         'tenant_id': value['tenantId'],
+        'payments': ((value['payments'] as Array<any>).map(PaymentReadToJSON)),
     };
 }
 

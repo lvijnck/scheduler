@@ -9,6 +9,8 @@ apis/ItemsApi.ts
 apis/LocationsApi.ts
 apis/MembershipsApi.ts
 apis/OpeningSlotsApi.ts
+apis/PaymentConnectionsApi.ts
+apis/PaymentsApi.ts
 apis/ResourcesApi.ts
 apis/TenantsApi.ts
 apis/TimezonesApi.ts
@@ -25,6 +27,7 @@ models/ActivityResourceRead.ts
 models/ActivityUpdate.ts
 models/BookingCreate.ts
 models/BookingRead.ts
+models/BookingUpdate.ts
 models/ClosingSlotCreate.ts
 models/ClosingSlotRead.ts
 models/ClosingSlotUpdate.ts
@@ -50,9 +53,18 @@ models/PageCountryRead.ts
 models/PageLocationRead.ts
 models/PageMembershipRead.ts
 models/PageOpeningSlotRead.ts
+models/PagePaymentConnectionRead.ts
+models/PagePaymentRead.ts
 models/PageResourceRead.ts
 models/PageTenantRead.ts
 models/PageTimezoneRead.ts
+models/PaymentCheckResult.ts
+models/PaymentConnectionCreate.ts
+models/PaymentConnectionProfilesResult.ts
+models/PaymentConnectionRead.ts
+models/PaymentConnectionUpdate.ts
+models/PaymentCreate.ts
+models/PaymentRead.ts
 models/ResourceCreate.ts
 models/ResourceRead.ts
 models/ResourceUpdate.ts

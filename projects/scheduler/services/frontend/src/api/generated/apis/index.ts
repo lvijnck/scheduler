@@ -10,6 +10,8 @@ export * from './ItemsApi';
 export * from './LocationsApi';
 export * from './MembershipsApi';
 export * from './OpeningSlotsApi';
+export * from './PaymentConnectionsApi';
+export * from './PaymentsApi';
 export * from './ResourcesApi';
 export * from './TenantsApi';
 export * from './TimezonesApi';

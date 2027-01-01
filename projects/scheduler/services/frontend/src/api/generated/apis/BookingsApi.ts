@@ -24,6 +24,11 @@ import {
     BookingReadToJSON,
 } from '../models/BookingRead';
 import {
+    type BookingUpdate,
+    BookingUpdateFromJSON,
+    BookingUpdateToJSON,
+} from '../models/BookingUpdate';
+import {
     type HTTPValidationError,
     HTTPValidationErrorFromJSON,
     HTTPValidationErrorToJSON,
@@ -99,6 +104,10 @@ export interface ListAllBookingsRequest {
     /**
      * 
      */
+    status?: ListAllBookingsStatusEnum | undefined;
+    /**
+     * 
+     */
     sort?: ListAllBookingsSortEnum | undefined;
     /**
      * 
@@ -134,6 +143,10 @@ export interface ListBookingsRequest {
     /**
      * 
      */
+    status?: ListBookingsStatusEnum | undefined;
+    /**
+     * 
+     */
     sort?: ListBookingsSortEnum | undefined;
     /**
      * 
@@ -147,6 +160,25 @@ export interface ListBookingsRequest {
      * 
      */
     size?: number | undefined;
+}
+
+export interface UpdateBookingRequest {
+    /**
+     * 
+     */
+    locationId: string;
+    /**
+     * 
+     */
+    bookingId: string;
+    /**
+     * 
+     */
+    tenantId: string;
+    /**
+     * 
+     */
+    bookingUpdate: BookingUpdate;
 }
 
 /**
@@ -379,6 +411,10 @@ export class BookingsApi extends runtime.BaseAPI {
             queryParameters['resource_id'] = requestParameters['resourceId'];
         }
 
+        if (requestParameters['status'] != null) {
+            queryParameters['status'] = requestParameters['status'];
+        }
+
         if (requestParameters['sort'] != null) {
             queryParameters['sort'] = requestParameters['sort'];
         }
@@ -463,6 +499,10 @@ export class BookingsApi extends runtime.BaseAPI {
             queryParameters['resource_id'] = requestParameters['resourceId'];
         }
 
+        if (requestParameters['status'] != null) {
+            queryParameters['status'] = requestParameters['status'];
+        }
+
         if (requestParameters['sort'] != null) {
             queryParameters['sort'] = requestParameters['sort'];
         }
@@ -520,8 +560,89 @@ export class BookingsApi extends runtime.BaseAPI {
         return await response.value();
     }
 
+    /**
+     * Creates request options for updateBooking without sending the request
+     */
+    async updateBookingRequestOpts(requestParameters: UpdateBookingRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['locationId'] == null) {
+            throw new runtime.RequiredError(
+                'locationId',
+                'Required parameter "locationId" was null or undefined when calling updateBooking().'
+            );
+        }
+
+        if (requestParameters['bookingId'] == null) {
+            throw new runtime.RequiredError(
+                'bookingId',
+                'Required parameter "bookingId" was null or undefined when calling updateBooking().'
+            );
+        }
+
+        if (requestParameters['tenantId'] == null) {
+            throw new runtime.RequiredError(
+                'tenantId',
+                'Required parameter "tenantId" was null or undefined when calling updateBooking().'
+            );
+        }
+
+        if (requestParameters['bookingUpdate'] == null) {
+            throw new runtime.RequiredError(
+                'bookingUpdate',
+                'Required parameter "bookingUpdate" was null or undefined when calling updateBooking().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/tenants/{tenant_id}/locations/{location_id}/bookings/{booking_id}`;
+        urlPath = urlPath.replace('{location_id}', encodeURIComponent(String(requestParameters['locationId'])));
+        urlPath = urlPath.replace('{booking_id}', encodeURIComponent(String(requestParameters['bookingId'])));
+        urlPath = urlPath.replace('{tenant_id}', encodeURIComponent(String(requestParameters['tenantId'])));
+
+        return {
+            path: urlPath,
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+            body: BookingUpdateToJSON(requestParameters['bookingUpdate']),
+        };
+    }
+
+    /**
+     * Update Booking
+     */
+    async updateBookingRaw(requestParameters: UpdateBookingRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<BookingRead>> {
+        const requestOptions = await this.updateBookingRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => BookingReadFromJSON(jsonValue));
+    }
+
+    /**
+     * Update Booking
+     */
+    async updateBooking(requestParameters: UpdateBookingRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<BookingRead> {
+        const response = await this.updateBookingRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
 }
 
+/**
+ * @export
+ */
+export const ListAllBookingsStatusEnum = {
+    Cancelled: 'cancelled',
+    Confirmed: 'confirmed',
+    Expired: 'expired',
+    Held: 'held',
+} as const;
+export type ListAllBookingsStatusEnum = typeof ListAllBookingsStatusEnum[keyof typeof ListAllBookingsStatusEnum];
 /**
  * @export
  */
@@ -530,6 +651,16 @@ export const ListAllBookingsSortEnum = {
     StartsAt2: '-starts_at',
 } as const;
 export type ListAllBookingsSortEnum = typeof ListAllBookingsSortEnum[keyof typeof ListAllBookingsSortEnum];
+/**
+ * @export
+ */
+export const ListBookingsStatusEnum = {
+    Cancelled: 'cancelled',
+    Confirmed: 'confirmed',
+    Expired: 'expired',
+    Held: 'held',
+} as const;
+export type ListBookingsStatusEnum = typeof ListBookingsStatusEnum[keyof typeof ListBookingsStatusEnum];
 /**
  * @export
  */

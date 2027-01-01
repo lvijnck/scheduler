@@ -26,19 +26,7 @@ export interface BookingCreate {
     /**
      * 
      */
-    email: string;
-    /**
-     * 
-     */
-    name: string;
-    /**
-     * 
-     */
     people: number;
-    /**
-     * 
-     */
-    phone?: string | null | undefined;
     /**
      * 
      */
@@ -50,8 +38,6 @@ export interface BookingCreate {
  */
 export function instanceOfBookingCreate(value: object): value is BookingCreate {
     if ((!('activityId' in (value as Record<string, any>)) && !('activity_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['activityId'] === undefined && (value as Record<string, any>)['activity_id'] === undefined)) return false;
-    if (!('email' in value) || value['email'] === undefined) return false;
-    if (!('name' in value) || value['name'] === undefined) return false;
     if (!('people' in value) || value['people'] === undefined) return false;
     if ((!('startsAt' in (value as Record<string, any>)) && !('starts_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['startsAt'] === undefined && (value as Record<string, any>)['starts_at'] === undefined)) return false;
     return true;
@@ -68,10 +54,7 @@ export function BookingCreateFromJSONTyped(json: any, ignoreDiscriminator: boole
     return {
         
         'activityId': json['activity_id'],
-        'email': json['email'],
-        'name': json['name'],
         'people': json['people'],
-        'phone': json['phone'] === undefined ? undefined : json['phone'] === null ? null : json['phone'],
         'startsAt': (json['starts_at'] == null ? json['starts_at'] : parseDateTime(json['starts_at'])),
     };
 }
@@ -88,10 +71,7 @@ export function BookingCreateToJSONTyped(value?: BookingCreate | null, ignoreDis
     return {
         
         'activity_id': value['activityId'],
-        'email': value['email'],
-        'name': value['name'],
         'people': value['people'],
-        'phone': value['phone'],
         'starts_at': value['startsAt'] == null ? value['startsAt'] : serializeDateTime(value['startsAt']),
     };
 }

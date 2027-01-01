@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { enGB, nlBE } from "react-day-picker/locale";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -22,7 +28,7 @@ import type { Color } from "@/lib/colors";
 import type { Dictionary } from "@/lib/dictionary";
 import { LANGUAGES } from "@/lib/languages";
 import { cn } from "@/lib/utils";
-import { book, type Result } from "./actions";
+import { book, hold, type Result } from "./actions";
 import { ColorPicker } from "./color-picker";
 import { iso, nearestDay } from "./days";
 import { Dropdown } from "./dropdown";
@@ -37,7 +43,6 @@ type Activity = {
   /** In euros: a group pays the base price plus the price per person for everyone. */
   basePrice: number;
   pricePerPerson: number;
-  hasPrice: boolean;
   groups: { locationId: string; min: number; max: number }[];
 };
 type Props = {
@@ -94,6 +99,12 @@ export function BookingForm({
   const [chosenPeople, setPeople] = useState(2);
   const [needsTime, setNeedsTime] = useState(false);
   const [detailsValid, setDetailsValid] = useState(false);
+  const [heldUntil, setHeldUntil] = useState<Date>();
+  const [notHeld, setNotHeld] = useState<{
+    choice: string;
+    error: keyof Dictionary["errors"];
+  }>();
+  const [holding, startHolding] = useTransition();
   const panel = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const dayPicker = useRef<HTMLDivElement>(null);
@@ -168,13 +179,12 @@ export function BookingForm({
 
   const euros = (amount: number) =>
     amount.toLocaleString(t.locale, { style: "currency", currency: "EUR" });
-  const total =
-    activity.hasPrice &&
-    euros(activity.basePrice + activity.pricePerPerson * people);
+  const price = activity.basePrice + activity.pricePerPerson * people;
+  const total = euros(price);
   /** Leaves out what is zero, unless the activity is free. */
-  const prices = ({ basePrice, pricePerPerson, hasPrice }: Activity) =>
+  const prices = ({ basePrice, pricePerPerson }: Activity) =>
     [
-      (basePrice || (hasPrice && !pricePerPerson)) && euros(basePrice),
+      (basePrice || !pricePerPerson) && euros(basePrice),
       pricePerPerson && `${euros(pricePerPerson)} ${t.perPerson}`,
     ]
       .filter(Boolean)
@@ -189,14 +199,16 @@ export function BookingForm({
       .map((part) => part.join(" "))
       .join(" ");
 
+  const choice = {
+    tenantId,
+    locationId: location.id,
+    activityId: activity.id,
+    startsAt: start?.toISOString() ?? "",
+    people,
+  };
+  const choiceKey = JSON.stringify(choice);
   const [result, submit, pending] = useActionState<Result, FormData>(
-    book.bind(null, {
-      tenantId,
-      locationId: location.id,
-      activityId: activity.id,
-      startsAt: start?.toISOString() ?? "",
-      people,
-    }),
+    book.bind(null, choice),
     { status: "new" },
   );
   const refused =
@@ -227,9 +239,20 @@ export function BookingForm({
     document.cookie = `color=${next}; path=/; max-age=31536000; samesite=lax`;
   }
 
-  // The panel changes: start at the top again, with the focus on its new title.
   function go(to: number) {
     if (to > 0 && !start) return setNeedsTime(true);
+    if (step > 0) return show(to);
+    startHolding(async () => {
+      const { error, heldUntil } = await hold(choice);
+      setNotHeld(error && { choice: choiceKey, error });
+      if (error) return;
+      setHeldUntil(heldUntil ?? undefined);
+      show(to);
+    });
+  }
+
+  // The panel changes: start at the top again, with the focus on its new title.
+  function show(to: number) {
     const incomplete = to === 2 && !form.current?.checkValidity();
     const next = incomplete ? 1 : to;
     flushSync(() => {
@@ -254,7 +277,7 @@ export function BookingForm({
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg [&::-webkit-details-marker]:hidden">
         <strong className="font-medium">
-          {total ? `${t.total}: ${total}` : when}
+          {t.total}: {total}
         </strong>
         <span className="flex items-center gap-2">
           {t.details}
@@ -568,10 +591,16 @@ export function BookingForm({
                   )}
                 </div>
                 <div className="flex flex-none items-center justify-between gap-5">
-                  <p role="alert">{needsTime && !start && t.chooseTime}</p>
+                  <p role="alert">
+                    {needsTime && !start && t.chooseTime}
+                    {notHeld?.choice === choiceKey &&
+                      !holding &&
+                      t.errors[notHeld.error]}
+                  </p>
                   <Button
                     variant="ghost"
                     className={cn(textButton, "group")}
+                    disabled={holding}
                     // Not `disabled`: a click says what is missing.
                     aria-disabled={!start}
                     onClick={() => go(1)}
@@ -611,6 +640,17 @@ export function BookingForm({
                   <h1 className="sr-only" tabIndex={-1}>
                     {t.step2Title}
                   </h1>
+                  {heldUntil && (
+                    <p>
+                      {t.held.replace(
+                        "{time}",
+                        // On the guest's own clock.
+                        heldUntil.toLocaleTimeString(t.locale, {
+                          timeStyle: "short",
+                        }),
+                      )}
+                    </p>
+                  )}
                   <Input
                     name="name"
                     placeholder={t.name}
@@ -680,7 +720,7 @@ export function BookingForm({
                   <h1 className="font-medium outline-none" tabIndex={-1}>
                     {t.step3Title}
                   </h1>
-                  <p>{t.payment}</p>
+                  <p>{price ? t.payment : t.free}</p>
                   <p role="alert" className="min-h-6">
                     {refused &&
                       !pending &&
@@ -706,7 +746,11 @@ export function BookingForm({
                       className={cn(textButton, "group")}
                       disabled={pending || !start}
                     >
-                      {pending ? t.booking : t.book}
+                      {pending
+                        ? t.booking
+                        : price
+                          ? t.pay.replace("{total}", total)
+                          : t.book}
                       <ArrowRight
                         className="size-[1.15em] transition-transform group-hover:translate-x-1"
                         aria-hidden="true"
