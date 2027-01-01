@@ -47,7 +47,7 @@ We ask for these permissions, and no others: `organizations.read`, `profiles.rea
 
 A new Mollie account cannot receive money until Mollie has checked the company. The admin panel shows this. Guests can only book activities that cost money once Mollie reports `canReceivePayments`; until then the booking page says that booking is not possible yet.
 
-**Disconnecting** stops new paid bookings, deletes the tokens, and revokes them at Mollie unless another tenant uses the same Mollie account. Old payments stay in our database, but refunds then have to be done in Mollie's own dashboard. If an owner revokes our app at Mollie instead, we notice when a token no longer works, and mark the connection as broken.
+**Disconnecting** stops new paid bookings, deletes the tokens, and revokes them at Mollie unless another tenant uses the same Mollie account. Old payments stay in our database, but refunds then have to be done in Mollie's own dashboard. If an owner revokes our app at Mollie instead, we notice when a token no longer works, and mark the connection as `broken`.
 
 | Alternative                                | Why not                                                                                                                            |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,14 +71,14 @@ An access token lasts an hour, and the refresh token does not expire. The API re
 
 ## Models
 
-Both belong to a tenant.
+Both belong to a tenant. The exact fields and access rules of everything below are in [`api.yaml`](../../../services/api/api.yaml).
 
-| Model               | Fields                                                                                                                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PaymentConnection` | provider: `mollie`, account_id, account_name, profile_id, status: `active` or `broken`, and hidden: refresh_token, access_token, access_token_expires_at. One per tenant |
-| `Payment`           | booking, provider: `mollie`, provider_payment_id, amount_cents, status, checkout_url, refund_id and refund_status (optional)                                             |
+| Model               | Fields                                                                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PaymentConnection` | provider: `mollie`, account_id, account_name, profile_id, broken, and hidden: refresh_token, access_token, access_token_expires_at. One per tenant             |
+| `Payment`           | booking, provider: `mollie`, provider_payment_id, amount_cents, payment_status, checkout_url (hidden), refund_id and refund_status (optional). One per booking |
 
-`Payment.status` uses Mollie's words: `open`, `pending`, `paid`, `failed`, `canceled` or `expired`.
+`payment_status` uses Mollie's words: `open`, `pending`, `paid`, `failed`, `canceled` or `expired`. It is not called `status`, because `fastendpoints` makes one database type per field name, and a booking's `status` has other values.
 
 **Why `Payment` is not part of `Booking`.** A booking says who comes when; a payment says what happened to the money. Apart, a booking does not get seven fields that only matter to the provider, and a deposit or second attempt can be added later. You still find it through the booking, as `booking.payments`.
 
@@ -109,9 +109,10 @@ All paths start with `/tenants/{tenant_id}`:
 | `POST /payments/{payment_id}/refund`     | Refund everything                                    | Owners and managers             |
 | `POST /payments/{payment_id}/check`      | Request the status from Mollie, and return only that | Guests, with a rate limit       |
 | `POST /payments/{payment_id}/webhook`    | Mollie tells us that something changed               | Everyone                        |
-| `/payment_connection`                    | See, connect, choose a profile and disconnect        | Owners                          |
+| `GET /payment_connections`               | See the connection                                   | Owners                          |
+| `/payment_connections`, other methods    | Connect, choose a profile and disconnect             | Owners                          |
 
-Holding a time and the list of payments are generated. The others do more than read or save a row, so they are handwritten like `/me`, with the generated access checks. They live in `api/bookings.py` and `api/payments.py`, and `api/mollie.py` is the only file that talks to Mollie.
+Holding a time and the two lists (`GET`) are generated. The others do more than read or save a row, so they are handwritten like `/me`, with the generated access checks. They live in `api/bookings.py` and `api/payments.py`, and `api/mollie.py` is the only file that talks to Mollie.
 
 ## What happens when someone books
 
@@ -177,24 +178,7 @@ The answer is always `200`, also for an unknown payment, so that strangers learn
 
 ## Changes in `api.yaml`
 
-`fastendpoints` needs nothing new. Holding a time is today's `create` with fewer fields, and `schedule` stays its `before_save`:
-
-```yaml
-bookings:
-  operations:
-    create:
-      access: [guest]
-      rate_limit: { requests: 30, seconds: 3600 }
-      fields: [activity, starts_at, people] # the name, email and phone come with `finish`
-      before_save: api.bookings:schedule # also sets the status and held_until
-payments:
-  model: Payment
-  scope: tenant
-  operations:
-    list:
-      access: [owner, manager, staff]
-      filters: [booking, status]
-```
+`fastendpoints` needs nothing new. Holding a time is today's `create` with fewer fields, and `schedule` stays its `before_save`. The pull request of this ADR already contains the new [`api.yaml`](../../../services/api/api.yaml), to review. Its comments list the handwritten endpoints.
 
 A guest proves nothing but knowing the booking's ID, which is random and only given to whoever made it. With it they can finish or give up a booking that is still `held`, and nothing else. No response to a guest contains a name, email or phone number.
 

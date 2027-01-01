@@ -21,6 +21,10 @@ models:
       max_days_ahead: { type: integer, default: 365, ge: 1, le: 3650 }
       # The colours of the booking page. The frontend has their values, in globals.css.
       theme: { type: enum, values: [sand, white, brown, navy], default: sand }
+      # Whether cancelling a paid booking also refunds it.
+      refund_on_cancel: { type: boolean, default: false }
+      # Only set by our own code, from what Mollie says. Without it, guests cannot book what costs money.
+      can_receive_payments: { type: boolean, default: false }
 
   Membership:
     table: memberships
@@ -157,12 +161,68 @@ models:
       people: { type: integer, ge: 1 }
       # For the whole group, in euros. Stays the same when the activity's prices change.
       price: { type: float, optional: true, ge: 0 }
-      name: { type: string, min_length: 1, max_length: 200 }
-      email: { type: string, max_length: 320, pattern: '^[^@\s]+@[^@\s]+$' }
+      # `held` while the guest fills in their details and pays. Only `confirmed`, and `held` until
+      # `held_until`, keep the time taken.
+      status:
+        type: enum
+        values: [held, confirmed, cancelled, expired]
+        default: held
+      held_until: { type: datetime, optional: true }
+      # Empty while the booking is held. api/bookings.py never confirms one without a name and email.
+      name: { type: string, optional: true, min_length: 1, max_length: 200 }
+      email:
+        {
+          type: string,
+          optional: true,
+          max_length: 320,
+          pattern: '^[^@\s]+@[^@\s]+$',
+        }
       phone: { type: string, optional: true, min_length: 1, max_length: 50 }
+    relations:
+      payments: { model: Payment }
     index:
       - [location, ends_at] # to find overlapping bookings without reading past ones
       - [tenant, starts_at] # to list all bookings of a tenant
+
+  # The tenant's own account at the payment provider. Guests pay straight to it.
+  PaymentConnection:
+    table: payment_connections
+    fields:
+      tenant: { ref: Tenant, unique: true }
+      provider: { type: enum, values: [mollie], default: mollie }
+      account_id: { type: string }
+      account_name: { type: string }
+      # Empty until the owner has chosen one, if the account has several.
+      profile_id: { type: string, optional: true }
+      # The provider no longer accepts our tokens, so the owner has to connect again.
+      broken: { type: boolean, default: false }
+      # Encrypted with PAYMENT_TOKEN_KEY.
+      refresh_token: { type: string, hidden: true }
+      access_token: { type: string, hidden: true }
+      access_token_expires_at: { type: datetime, hidden: true }
+
+  Payment:
+    table: payments
+    fields:
+      tenant: { ref: Tenant }
+      # One per booking, so nobody pays twice.
+      booking: { ref: Booking, on_delete: restrict, unique: true }
+      provider: { type: enum, values: [mollie], default: mollie }
+      provider_payment_id: { type: string }
+      amount_cents: { type: integer, ge: 1 }
+      # In Mollie's words. Not called `status`, because that is the type of a booking's status.
+      payment_status:
+        type: enum
+        values: [open, pending, paid, failed, canceled, expired]
+        default: open
+      checkout_url: { type: string, optional: true, hidden: true }
+      refund_id: { type: string, optional: true }
+      refund_status:
+        type: enum
+        values: [queued, pending, processing, refunded, failed, canceled]
+        optional: true
+    unique:
+      - [provider, provider_payment_id]
 
 auth:
   user: { model: User, claims: { subject: sub, email: email }, admin: is_admin }
@@ -184,7 +244,9 @@ resources:
         also_create:
           - model: Membership
             set: { user: $user, tenant: $created, role: owner }
-      update: { access: [owner], fields: [name, max_days_ahead, theme] }
+      update:
+        access: [owner]
+        fields: [name, max_days_ahead, theme, refund_on_cancel]
       get: { access: [guest] } # the booking page needs all of it
       list: { access: [user], sort: [name] }
 
@@ -337,7 +399,12 @@ resources:
       delete: { access: [owner, manager] }
       list: { access: [guest], sort: [starts_at] }
 
-  # No update: cancel (delete) and book again, so the rules in api/bookings.py always apply.
+  # Creating a booking holds the time. The rest is handwritten in api/bookings.py, below
+  # /tenants/{tenant_id}/bookings/{booking_id}:
+  #   POST /finish    guest, rate limited      saves the name, email and phone, then confirms or starts paying
+  #   POST /release   guest, only while held   gives up the time
+  #   POST /cancel    owner, manager, staff    cancels, and refunds if the tenant wants that
+  # No update: cancel and book again, so the rules in api/bookings.py always apply.
   bookings:
     model: Booking
     scope: tenant
@@ -345,16 +412,40 @@ resources:
     operations:
       create:
         access: [guest]
-        rate_limit: { requests: 10, seconds: 3600 }
-        fields: [activity, starts_at, people, name, email, phone]
-        before_save: api.bookings:schedule # fills resource, activity_resource, ends_at and price
-      delete: { access: [owner, manager, staff] }
+        rate_limit: { requests: 30, seconds: 3600 }
+        fields: [activity, starts_at, people]
+        # Fills resource, activity_resource, ends_at, price, status and held_until.
+        before_save: api.bookings:schedule
       get: { access: [owner, manager, staff] }
       list:
         access: [owner, manager, staff]
-        filters: [activity, resource]
+        filters: [activity, resource, status]
         sort: [starts_at]
       list_all:
         access: [owner]
-        filters: [location, activity, resource]
+        filters: [location, activity, resource, status]
         sort: [starts_at]
+
+  # Handwritten in api/payments.py, below /tenants/{tenant_id}/payments/{payment_id}:
+  #   POST /refund    owner, manager           refunds everything
+  #   POST /check     guest, rate limited      asks Mollie for the status, and returns only that
+  #   POST /webhook   guest                    Mollie says that something changed, so we ask for the status
+  payments:
+    model: Payment
+    scope: tenant
+    operations:
+      list:
+        access: [owner, manager, staff]
+        filters: [booking, payment_status]
+        sort: [created_at]
+
+  # Handwritten in api/payments.py, for owners, below /tenants/{tenant_id}/payment_connections:
+  #   POST /            connects, with the code from Mollie
+  #   GET /profiles     the profiles to choose from
+  #   PUT /profile      chooses one
+  #   DELETE /          disconnects, and revokes the tokens at Mollie
+  payment_connections:
+    model: PaymentConnection
+    scope: tenant
+    operations:
+      list: { access: [owner] } # at most one
