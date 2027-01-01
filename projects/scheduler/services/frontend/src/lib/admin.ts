@@ -61,13 +61,14 @@ export const getLocations = cache(async (tenantId: string) => {
   const oldest = items
     .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .map(({ id }) => id);
-  return items.map(({ id, name, timezone, openingSlots }) => ({
+  return items.map(({ id, name, timezone, openingSlots, closingSlots }) => ({
     id,
     name,
     // shortcut: six colours, then they repeat. Let companies choose them when one has more locations.
     color: `var(--location-${(oldest.indexOf(id) % 6) + 1})`,
     timezone: timezone.name,
     openingSlots,
+    closingSlots,
   }));
 });
 

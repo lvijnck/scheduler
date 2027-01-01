@@ -127,7 +127,8 @@
       "notLinked": "De rest is opgeslagen, maar niet alle resources zijn aangepast. Een resource met boekingen kun je niet loskoppelen.",
       "details": "Kijk de velden na. Er klopt iets niet.",
       "notAllowed": "Je hebt geen rechten om dit te wijzigen.",
-      "unknown": "Dat is niet gelukt. Probeer het opnieuw."
+      "unknown": "Dat is niet gelukt. Probeer het opnieuw.",
+      "period": "Het einde moet na het begin liggen. Bij een herhaling moet de ene sluiting gedaan zijn voor de volgende begint."
     },
     "details": "Details",
     "actions": "Acties",
@@ -149,7 +150,7 @@
     "next": "Volgende",
     "perPage": "{count} per pagina",
     "general": "Algemeen",
-    "generalText": "Openingsuren per locatie.",
+    "generalText": "Wanneer locaties open en gesloten zijn.",
     "noHours": "Nog geen openingsuren",
     "newHours": "Nieuwe openingsuren",
     "when": "Wanneer",
@@ -167,6 +168,20 @@
     "bookingPage": "Boekingspagina",
     "bookingPageText": "Voor alle locaties samen.",
     "maxDaysAhead": "Hoeveel dagen vooruit gasten kunnen boeken",
-    "saved": "Opgeslagen"
+    "saved": "Opgeslagen",
+    "open": "Open",
+    "closed": "Gesloten",
+    "noClosing": "Nog geen sluitingen",
+    "newClosing": "Nieuwe sluiting",
+    "repeat": "Herhaling",
+    "frequencies": {
+      "once": "Eenmalig",
+      "daily": "Elke dag",
+      "weekly": "Elke week",
+      "monthly": "Elke maand",
+      "yearly": "Elk jaar"
+    },
+    "closingText": "Gasten kunnen dan niet boeken, ook niet tijdens de openingsuren. Bestaande boekingen blijven staan.",
+    "removeClosingText": "Gasten kunnen dan weer boeken tijdens de openingsuren."
   }
 }

@@ -9,20 +9,29 @@ import { getDictionary } from "@/lib/dictionary";
 import { priceText } from "@/lib/prices";
 import { PageHeader } from "../page-header";
 import { DataTable } from "../data-table";
+import { dayOf } from "../days";
 import { LocationTag } from "../location-tag";
 import {
   deleteActivity,
+  deleteClosingHours,
   deleteOpeningHours,
   deleteResource,
   saveActivity,
   saveBookingPage,
+  saveClosingHours,
   saveOpeningHours,
   saveResource,
 } from "./actions";
 import { BookingPageForm } from "./booking-page-form";
 import { AddDialog, RowActions } from "./dialogs";
-import { ActivityFields, OpeningHoursFields, ResourceFields } from "./fields";
-import { formValues } from "./opening-hours";
+import {
+  ActivityFields,
+  ClosingHoursFields,
+  OpeningHoursFields,
+  ResourceFields,
+} from "./fields";
+import { HoursTable } from "./hours-table";
+import { closingFormValues, formValues } from "./opening-hours";
 
 type Location = Awaited<ReturnType<typeof getLocations>>[number];
 type Props = {
@@ -106,6 +115,51 @@ export async function ConfigurationPanel({
       }),
     )
     .sort((a, b) => days.indexOf(a.day) - days.indexOf(b.day));
+  const today = dayOf(
+    new Date(),
+    (location ?? locations[0])?.timezone ?? "UTC",
+  );
+  const closingHours = (location ? [location] : locations)
+    .flatMap((location) =>
+      location.closingSlots.map(({ id, startsAt, endsAt, frequency }) => {
+        const text = (options: Intl.DateTimeFormatOptions) =>
+          new Intl.DateTimeFormat(locale, {
+            ...options,
+            timeZone: location.timezone,
+          });
+        return {
+          id,
+          location,
+          startsAt,
+          values: closingFormValues(
+            { startsAt, endsAt, frequency },
+            location.timezone,
+          ),
+          name: t.repeats[frequency]
+            .replace("{day}", text({ weekday: "long" }).format(startsAt))
+            .replace("{date}", text({ dateStyle: "medium" }).format(startsAt)),
+          from: text({ dateStyle: "medium", timeStyle: "short" }).format(
+            startsAt,
+          ),
+          until: text({ dateStyle: "medium", timeStyle: "short" }).format(
+            endsAt,
+          ),
+          // With the dates when it lasts for more than one day.
+          hours: text(
+            dayOf(startsAt, location.timezone) ===
+              dayOf(endsAt, location.timezone)
+              ? { timeStyle: "short" }
+              : {
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                },
+          ).formatRange(startsAt, endsAt),
+        };
+      }),
+    )
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   return (
     <>
       <PageHeader
@@ -113,7 +167,7 @@ export async function ConfigurationPanel({
         location={location}
         title={t.configuration}
       />
-      <div className="grid items-start gap-3 xl:grid-cols-2">
+      <div className="grid gap-3 xl:grid-cols-2">
         <DataTable
           t={t}
           title={t.resources}
@@ -282,15 +336,15 @@ export async function ConfigurationPanel({
             };
           })}
         />
-        <DataTable
+        <HoursTable
           t={t}
           title={t.general}
           text={t.generalText}
           columns={[t.when, t.location, t.hours]}
           sortBy={{ column: 1, desc: false }}
-          empty={t.noHours}
-          add={
-            locations.length > 0 && (
+          open={{
+            empty: t.noHours,
+            add: locations.length > 0 && (
               <AddDialog
                 t={t}
                 title={t.newHours}
@@ -303,48 +357,123 @@ export async function ConfigurationPanel({
                   locationId={(location ?? locations[0]).id}
                 />
               </AddDialog>
-            )
-          }
-          rows={openingHours.map(({ id, location, values, date, day }) => {
-            const hours = `${values.from}–${values.until}`;
-            return {
-              id,
-              name: day.name,
-              search: `${day.name} ${location.name} ${hours}`,
-              cells: [
-                {
-                  show: (
-                    <LocationTag name={location.name} color={location.color} />
-                  ),
-                  sort: location.name,
-                },
-                { show: hours, sort: hours },
-              ],
-              details: [{ label: t.startsOn, value: date }],
-              actions: (
-                <RowActions
-                  t={t}
-                  title={`${day.name} · ${location.name}`}
-                  save={saveOpeningHours.bind(null, tenantId, {
-                    id,
-                    locationId: location.id,
-                  })}
-                  remove={deleteOpeningHours.bind(
-                    null,
-                    tenantId,
-                    location.id,
-                    id,
-                  )}
-                >
-                  <OpeningHoursFields
+            ),
+            rows: openingHours.map(({ id, location, values, date, day }) => {
+              const hours = `${values.from}–${values.until}`;
+              return {
+                id,
+                name: day.name,
+                search: `${day.name} ${location.name} ${hours}`,
+                cells: [
+                  {
+                    show: (
+                      <LocationTag
+                        name={location.name}
+                        color={location.color}
+                      />
+                    ),
+                    sort: location.name,
+                  },
+                  { show: hours, sort: hours },
+                ],
+                details: [{ label: t.startsOn, value: date }],
+                actions: (
+                  <RowActions
                     t={t}
-                    days={days.includes(day) ? days : [day, ...days]}
-                    slot={values}
-                  />
-                </RowActions>
-              ),
-            };
-          })}
+                    title={`${day.name} · ${location.name}`}
+                    save={saveOpeningHours.bind(null, tenantId, {
+                      id,
+                      locationId: location.id,
+                    })}
+                    remove={deleteOpeningHours.bind(
+                      null,
+                      tenantId,
+                      location.id,
+                      id,
+                    )}
+                  >
+                    <OpeningHoursFields
+                      t={t}
+                      days={days.includes(day) ? days : [day, ...days]}
+                      slot={values}
+                    />
+                  </RowActions>
+                ),
+              };
+            }),
+          }}
+          closed={{
+            empty: t.noClosing,
+            add: locations.length > 0 && (
+              <AddDialog
+                t={t}
+                title={t.newClosing}
+                save={saveClosingHours.bind(null, tenantId, null)}
+              >
+                <ClosingHoursFields
+                  t={t}
+                  slot={{
+                    frequency: "once",
+                    from: `${today}T00:00`,
+                    until: `${today}T23:59`,
+                  }}
+                  locations={locations.map(({ id, name }) => ({ id, name }))}
+                  locationId={(location ?? locations[0]).id}
+                />
+              </AddDialog>
+            ),
+            rows: closingHours.map(
+              ({
+                id,
+                location,
+                values,
+                name,
+                hours,
+                startsAt,
+                from,
+                until,
+              }) => ({
+                id,
+                name,
+                search: `${name} ${location.name} ${hours}`,
+                cells: [
+                  {
+                    show: (
+                      <LocationTag
+                        name={location.name}
+                        color={location.color}
+                      />
+                    ),
+                    sort: location.name,
+                  },
+                  { show: hours, sort: startsAt.getTime() },
+                ],
+                details: [
+                  { label: t.from, value: from },
+                  { label: t.until, value: until },
+                ],
+                actions: (
+                  <RowActions
+                    t={t}
+                    title={`${name} · ${location.name}`}
+                    save={saveClosingHours.bind(null, tenantId, {
+                      id,
+                      locationId: location.id,
+                    })}
+                    remove={deleteClosingHours.bind(
+                      null,
+                      tenantId,
+                      location.id,
+                      id,
+                    )}
+                    removeText={t.removeClosingText}
+                  >
+                    <ClosingHoursFields t={t} slot={values} />
+                  </RowActions>
+                ),
+              }),
+            ),
+          }}
         />
         <Card className="min-w-0 gap-5 rounded-lg p-6 ring-0">
           <div>

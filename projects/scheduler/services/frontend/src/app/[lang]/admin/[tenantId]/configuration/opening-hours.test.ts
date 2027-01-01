@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formValues, readOpeningSlot } from "./opening-hours.ts";
+import {
+  closingFormValues,
+  formValues,
+  readClosingSlot,
+  readOpeningSlot,
+} from "./opening-hours.ts";
 
 const ZONE = "Europe/Brussels";
 const read = (
@@ -63,4 +68,43 @@ test("a slot that the form cannot make keeps its date and frequency", () => {
     "yearly",
   ]);
   assert.equal(read("daily", "10:00", "12:00", yearly)[2], "daily");
+});
+
+const close = (frequency: string, from: string, until: string) => {
+  const form = new FormData();
+  form.set("frequency", frequency);
+  form.set("from", from);
+  form.set("until", until);
+  return readClosingSlot(form, ZONE);
+};
+
+test("closes for several days, in the time zone of the location", () => {
+  const slot = close("once", "2027-03-27T00:00", "2027-03-29T23:59");
+  // The clock changes on 28 March.
+  assert.deepEqual(slot, {
+    startsAt: new Date("2027-03-26T23:00Z"),
+    endsAt: new Date("2027-03-29T21:59Z"),
+    frequency: "once",
+  });
+  assert.deepEqual(closingFormValues(slot!, ZONE), {
+    frequency: "once",
+    from: "2027-03-27T00:00",
+    until: "2027-03-29T23:59",
+  });
+});
+
+test("refuses to close backwards, or forever", () => {
+  assert.equal(
+    close("once", "2027-01-04T17:00", "2027-01-04T15:00"),
+    undefined,
+  );
+  assert.equal(
+    close("daily", "2027-07-01T00:00", "2027-07-15T23:59"),
+    undefined,
+  );
+  assert.equal(
+    close("wrong", "2027-07-01T00:00", "2027-07-01T23:59"),
+    undefined,
+  );
+  assert.ok(close("yearly", "2027-07-01T00:00", "2027-07-15T23:59"));
 });

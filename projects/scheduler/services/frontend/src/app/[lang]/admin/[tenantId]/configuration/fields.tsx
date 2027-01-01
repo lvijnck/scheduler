@@ -1,14 +1,8 @@
 import { type ComponentProps, useId } from "react";
 import type { ActivityRead, ResourceRead } from "@/api/generated";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { Dictionary } from "@/lib/dictionary";
+import { Choice } from "../choice";
 
 type Named = { id: string; name: string };
 type Props = { t: Dictionary["admin"] };
@@ -19,17 +13,16 @@ export function Field({
 }: { label: string } & ComponentProps<typeof Input>) {
   return (
     <label className="grid gap-1.5">
-      {label}
+      <span className="font-medium">{label}</span>
       <Input
-        className="h-10 focus-visible:border-foreground/25 focus-visible:ring-foreground/8"
+        className="h-10 border-0 bg-panel px-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         {...input}
       />
     </label>
   );
 }
 
-/** A list to choose one from. */
-function Choice({
+function ChoiceField({
   label,
   name,
   options,
@@ -44,19 +37,16 @@ function Choice({
   const id = useId();
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id}>{label}</label>
-      <Select name={name} defaultValue={value}>
-        <SelectTrigger id={id} className="w-full data-[size=default]:h-10">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(({ id, name }) => (
-            <SelectItem key={id} value={id}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <Choice
+        name={name}
+        defaultValue={value}
+        options={options}
+        trigger={{ id }}
+        className="w-full"
+      />
     </div>
   );
 }
@@ -110,7 +100,7 @@ export function ActivityFields({
         />
       </div>
       <fieldset>
-        <legend className="mb-1.5">{t.resources}</legend>
+        <legend className="mb-1.5 font-medium">{t.resources}</legend>
         {resources.length === 0 && t.noResources}
         {resources.map(({ id, name, location }) => (
           <label key={id} className="flex min-h-10 items-center gap-3">
@@ -145,7 +135,7 @@ export function ResourceFields({
       <Name t={t} name={resource?.name} />
       {/* The API cannot move a resource. */}
       {!resource && (
-        <Choice
+        <ChoiceField
           label={t.location}
           name="location"
           options={locations}
@@ -191,14 +181,14 @@ export function OpeningHoursFields({
   return (
     <>
       {locations && (
-        <Choice
+        <ChoiceField
           label={t.location}
           name="location"
           options={locations}
           value={locationId}
         />
       )}
-      <Choice
+      <ChoiceField
         label={t.when}
         name="when"
         options={days}
@@ -220,6 +210,56 @@ export function OpeningHoursFields({
           required
         />
       </div>
+    </>
+  );
+}
+
+export function ClosingHoursFields({
+  t,
+  slot,
+  locations,
+  locationId,
+}: Props & {
+  /** What the form shows at first. */
+  slot: { frequency: string; from: string; until: string };
+  /** To choose from, for a new one. */
+  locations?: Named[];
+  locationId?: string;
+}) {
+  return (
+    <>
+      {locations && (
+        <ChoiceField
+          label={t.location}
+          name="location"
+          options={locations}
+          value={locationId}
+        />
+      )}
+      <Field
+        label={t.from}
+        name="from"
+        type="datetime-local"
+        defaultValue={slot.from}
+        required
+      />
+      <Field
+        label={t.until}
+        name="until"
+        type="datetime-local"
+        defaultValue={slot.until}
+        required
+      />
+      <ChoiceField
+        label={t.repeat}
+        name="frequency"
+        options={Object.entries(t.frequencies).map(([id, name]) => ({
+          id,
+          name,
+        }))}
+        value={slot.frequency}
+      />
+      <p className="text-muted-foreground">{t.closingText}</p>
     </>
   );
 }

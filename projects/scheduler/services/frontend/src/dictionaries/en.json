@@ -127,7 +127,8 @@
       "notLinked": "The rest is saved, but not all resources were changed. You cannot unlink a resource that has bookings.",
       "details": "Check the fields. Something is not right.",
       "notAllowed": "You are not allowed to change this.",
-      "unknown": "That did not work. Try again."
+      "unknown": "That did not work. Try again.",
+      "period": "The end must be after the start. When it repeats, one closure must end before the next one starts."
     },
     "details": "Details",
     "actions": "Actions",
@@ -149,7 +150,7 @@
     "next": "Next",
     "perPage": "{count} per page",
     "general": "General",
-    "generalText": "Opening hours per location.",
+    "generalText": "When locations are open and closed.",
     "noHours": "No opening hours yet",
     "newHours": "New opening hours",
     "when": "When",
@@ -167,6 +168,20 @@
     "bookingPage": "Booking page",
     "bookingPageText": "For all locations together.",
     "maxDaysAhead": "How many days ahead guests can book",
-    "saved": "Saved"
+    "saved": "Saved",
+    "open": "Open",
+    "closed": "Closed",
+    "noClosing": "No closures yet",
+    "newClosing": "New closure",
+    "repeat": "Repeat",
+    "frequencies": {
+      "once": "Once",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "yearly": "Every year"
+    },
+    "closingText": "Guests cannot book then, also not during opening hours. Existing bookings stay.",
+    "removeClosingText": "Guests can then book again during opening hours."
   }
 }

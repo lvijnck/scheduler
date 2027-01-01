@@ -1,5 +1,9 @@
 import { Temporal } from "temporal-polyfill";
-import type { OpeningSlotCreate, OpeningSlotRead } from "@/api/generated";
+import type {
+  ClosingSlotCreate,
+  OpeningSlotCreate,
+  OpeningSlotRead,
+} from "@/api/generated";
 
 type Slot = Pick<OpeningSlotRead, "startsAt" | "endsAt" | "frequency">;
 
@@ -56,4 +60,41 @@ export function readOpeningSlot(
         ? existing.frequency
         : "daily",
   };
+}
+
+/** What the form shows for a period that a location is closed: local times, such as 2027-01-04T15:00. */
+export const closingFormValues = (slot: Slot, timeZone: string) => {
+  const time = (date: Date) =>
+    local(date, timeZone)
+      .toPlainDateTime()
+      .toString({ smallestUnit: "minute" });
+  return {
+    frequency: slot.frequency,
+    from: time(slot.startsAt),
+    until: time(slot.endsAt),
+  };
+};
+
+/** The most days that a period can last before it starts again. */
+const LONGEST = {
+  once: Infinity,
+  daily: 1,
+  weekly: 7,
+  monthly: 28,
+  yearly: 365,
+};
+
+/** Undefined when it ends before it starts, or repeats before it ends: then the location would never open again. */
+export function readClosingSlot(
+  form: FormData,
+  timeZone: string,
+): Required<ClosingSlotCreate> | undefined {
+  const frequency = String(form.get("frequency")) as keyof typeof LONGEST;
+  const from = Temporal.PlainDateTime.from(String(form.get("from")));
+  const until = Temporal.PlainDateTime.from(String(form.get("until")));
+  const days = from.until(until).total("days");
+  if (!(days > 0 && days < LONGEST[frequency])) return;
+  const at = (time: Temporal.PlainDateTime) =>
+    new Date(time.toZonedDateTime(timeZone).epochMilliseconds);
+  return { startsAt: at(from), endsAt: at(until), frequency };
 }

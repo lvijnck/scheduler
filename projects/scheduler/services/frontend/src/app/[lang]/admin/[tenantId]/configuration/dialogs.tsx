@@ -68,8 +68,13 @@ export function RowActions({
   title,
   save,
   remove,
+  removeText = t.removeText,
   children,
-}: Props & { remove: () => Promise<Problem> }) {
+}: Props & {
+  remove: () => Promise<Problem>;
+  /** What happens then. */
+  removeText?: string;
+}) {
   const [open, setOpen] = useState<"edit" | "remove">();
   const close = () => setOpen(undefined);
   return (
@@ -103,7 +108,7 @@ export function RowActions({
       <Dialog open={open === "remove"} onOpenChange={close}>
         <Content title={t.removeTitle.replace("{name}", title)}>
           <ChangeForm t={t} change={remove} submit={t.remove} close={close}>
-            <DialogDescription>{t.removeText}</DialogDescription>
+            <DialogDescription>{removeText}</DialogDescription>
           </ChangeForm>
         </Content>
       </Dialog>

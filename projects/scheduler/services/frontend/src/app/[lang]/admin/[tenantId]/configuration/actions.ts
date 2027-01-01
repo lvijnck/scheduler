@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import {
   ActivitiesApi,
   ActivityResourcesApi,
+  ClosingSlotsApi,
   OpeningSlotsApi,
   ResourcesApi,
   ResponseError,
@@ -12,7 +13,7 @@ import {
 import { getCompanyAdmin, getLocationAdmin } from "@/lib/admin";
 import type { Dictionary } from "@/lib/dictionary";
 import { readActivity, readResource } from "./forms";
-import { readOpeningSlot } from "./opening-hours";
+import { readClosingSlot, readOpeningSlot } from "./opening-hours";
 
 /** Undefined when it worked. */
 export type Problem = keyof Dictionary["admin"]["problems"] | undefined;
@@ -163,6 +164,49 @@ export async function deleteOpeningHours(
       tenantId,
       locationId,
       openingSlotId,
+    }),
+  );
+}
+
+/** Creates a period that a location is closed without an id, at the location from the form. */
+export async function saveClosingHours(
+  tenantId: string,
+  existing: { id: string; locationId: string } | null,
+  form: FormData,
+): Promise<Problem> {
+  const locationId = existing?.locationId ?? String(form.get("location"));
+  const { api, location } = await getLocationAdmin(tenantId, locationId);
+  const slots = new ClosingSlotsApi(api);
+  return attempt(async () => {
+    const fields = readClosingSlot(form, location.timezone);
+    if (!fields) return "period";
+    if (existing)
+      await slots.updateClosingSlot({
+        tenantId,
+        locationId,
+        closingSlotId: existing.id,
+        closingSlotUpdate: fields,
+      });
+    else
+      await slots.createClosingSlot({
+        tenantId,
+        locationId,
+        closingSlotCreate: fields,
+      });
+  });
+}
+
+export async function deleteClosingHours(
+  tenantId: string,
+  locationId: string,
+  closingSlotId: string,
+): Promise<Problem> {
+  const { api } = await getCompanyAdmin(tenantId);
+  return attempt(() =>
+    new ClosingSlotsApi(api).deleteClosingSlot({
+      tenantId,
+      locationId,
+      closingSlotId,
     }),
   );
 }

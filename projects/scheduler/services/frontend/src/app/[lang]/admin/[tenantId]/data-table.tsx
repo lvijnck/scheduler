@@ -27,13 +27,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Table,
   TableBody,
   TableCell,
@@ -42,6 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Dictionary } from "@/lib/dictionary";
+import { Choice } from "./choice";
 import { ExpandableRow } from "./expandable-row";
 
 /** No lines, soft headers in a very light bar that line up with the names after the arrows, and only the first column in the full text colour. */
@@ -73,6 +67,8 @@ type Props = {
   empty: string;
   /** The button to add something. */
   add?: ReactNode;
+  /** Between the search and the filter. */
+  toggle?: ReactNode;
   /** What the groups are. Without it, there is no filter. */
   filter?: string;
   /** A menu to hide columns. */
@@ -100,6 +96,7 @@ export function DataTable({
   rows,
   empty,
   add,
+  toggle,
   filter,
   withColumnMenu,
   sortBy = { column: 0, desc: false },
@@ -162,31 +159,21 @@ export function DataTable({
               onChange={(event) => table.setGlobalFilter(event.target.value)}
             />
           </div>
+          {toggle}
           {filter && (
-            <Select
+            <Choice
               value={(group?.getFilterValue() as string) ?? ALL}
               onValueChange={(value) =>
                 group?.setFilterValue(value === ALL ? undefined : value)
               }
-            >
-              <SelectTrigger
-                aria-label={filter}
-                className="border-transparent bg-panel px-3 hover:bg-muted data-[size=default]:h-10"
-              >
-                <span className="font-medium">{filter}</span>
-                <span className="text-muted-foreground">
-                  <SelectValue />
-                </span>
-              </SelectTrigger>
-              <SelectContent position="popper" align="end">
-                <SelectItem value={ALL}>{t.all}</SelectItem>
-                {groups.map((name) => (
-                  <SelectItem key={name} value={name}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              trigger={{ "aria-label": filter }}
+              prefix={<span className="font-medium">{filter}</span>}
+              align="end"
+              options={[
+                { id: ALL, name: t.all },
+                ...groups.map((name) => ({ id: name, name })),
+              ]}
+            />
           )}
           {withColumnMenu && (
             <DropdownMenu>
@@ -298,7 +285,7 @@ export function DataTable({
       </div>
 
       {!limit && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           <Button
             variant="ghost"
             className="h-10 bg-panel bg-clip-border px-3"
@@ -320,24 +307,18 @@ export function DataTable({
               .replace("{current}", String(pageIndex + 1))
               .replace("{total}", String(Math.max(table.getPageCount(), 1)))}
           </p>
-          <Select
+          <Choice
             value={String(pageSize)}
             onValueChange={(value) => table.setPageSize(Number(value))}
-          >
-            <SelectTrigger
-              aria-label={t.rowsPerPage}
-              className="border-transparent bg-panel px-3 hover:bg-muted max-sm:hidden data-[size=default]:h-10"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent side="top">
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} value={String(size)}>
-                  {t.perPage.replace("{count}", String(size))}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            trigger={{ "aria-label": t.rowsPerPage }}
+            className="max-sm:hidden"
+            align="end"
+            side="top"
+            options={[10, 20, 50].map((size) => ({
+              id: String(size),
+              name: t.perPage.replace("{count}", String(size)),
+            }))}
+          />
         </div>
       )}
     </Card>
