@@ -33,6 +33,8 @@ Next.js (App Router), TypeScript, Tailwind. The reasons are in `adr/frontend/000
 
 - Use shadcn components from `src/components/ui`; add one with `npx shadcn@latest add <name>`. Leave those
   files as they come, and style them where they are used.
+- In the admin panel, use `AssetTable` to manage something from the API, `Panel` for a card with a title, and
+  `SaveForm` for a form. They are in `src/app/[lang]/admin/[tenantId]`.
 - Colours come from the variables in `src/app/globals.css`. Never write a colour in a component.
 
 - The visitor chooses the colours (`src/lib/colors.ts`). They are saved in a cookie, so that the server

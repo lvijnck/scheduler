@@ -23,7 +23,7 @@ function useOpen(company: string) {
   return { scope, page: usePathname().slice(scope.length) };
 }
 
-function Pills({
+export function Pills({
   label,
   links,
   quiet,

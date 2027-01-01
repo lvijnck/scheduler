@@ -309,7 +309,6 @@ export async function Dashboard({ api, tenantId, locations, location }: Props) {
             withLocation={!location}
             bookings={upcoming}
             soonestFirst
-            limit={6}
           />
         </div>
       </div>

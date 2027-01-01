@@ -148,6 +148,12 @@
     "newBooking": "Nieuwe boeking",
     "previous": "Vorige",
     "next": "Volgende",
+    "period": "Periode",
+    "periods": {
+      "timeGridWeek": "Week",
+      "dayGridMonth": "Maand",
+      "timeGridDay": "Dag"
+    },
     "perPage": "{count} per pagina",
     "general": "Algemeen",
     "generalText": "Wanneer locaties open en gesloten zijn.",
@@ -182,6 +188,7 @@
       "yearly": "Elk jaar"
     },
     "closingText": "Gasten kunnen dan niet boeken, ook niet tijdens de openingsuren. Bestaande boekingen blijven staan.",
-    "removeClosingText": "Gasten kunnen dan weer boeken tijdens de openingsuren."
+    "removeClosingText": "Gasten kunnen dan weer boeken tijdens de openingsuren.",
+    "removeBookingText": "De boeking verdwijnt voorgoed en het tijdstip komt weer vrij. De gast krijgt hiervan geen bericht."
   }
 }

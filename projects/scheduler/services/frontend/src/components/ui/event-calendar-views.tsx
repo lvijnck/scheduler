@@ -24,14 +24,6 @@ const getNormalDayHeaderBorderClass = (info: DayHeaderInfo) =>
         ? "border border-foreground/20"
         : !info.isNarrow && "border"),
   );
-const getMutedDayHeaderBorderClass = (info: DayHeaderInfo) =>
-  cn(
-    !info.inPopover &&
-      (info.isMajor
-        ? "border border-foreground/20"
-        : !info.isNarrow && "border"),
-  );
-
 const getNormalDayCellBorderColorClass = (info: DayCellInfo) =>
   cn(info.isMajor && "border-foreground/20");
 const getMutedDayCellBorderColorClass = (info: DayCellInfo) =>
@@ -147,12 +139,12 @@ export function EventCalendarViews({
       blockEventTimeClass={(info) =>
         cn(
           "whitespace-nowrap overflow-hidden",
-          info.isShort ? "order-1 shrink-100" : "shrink-1",
+          info.isShort ? "hidden" : "shrink-1",
         )
       }
       blockEventTitleClass={(info) =>
         cn(
-          "whitespace-nowrap overflow-hidden",
+          "whitespace-nowrap overflow-hidden text-ellipsis",
           info.isShort ? "shrink-1" : "shrink-100",
         )
       }
@@ -206,14 +198,8 @@ export function EventCalendarViews({
       columnEventClass={(info) =>
         cn(
           "border-x ring ring-background",
-          info.isStart && [
-            "border-t rounded-t-lg",
-            info.isNarrow ? "mt-px" : "mt-1",
-          ],
-          info.isEnd && [
-            "border-b rounded-b-lg",
-            info.isNarrow ? "mb-px" : "mb-1",
-          ],
+          info.isStart && ["mt-px border-t rounded-t-lg"],
+          info.isEnd && ["mb-px border-b rounded-b-lg"],
         )
       }
       columnEventBeforeClass={(info) =>
@@ -282,10 +268,8 @@ export function EventCalendarViews({
           "flex flex-row items-center",
           !info.dayNumberText && !info.inPopover
             ? [
-                "py-1 rounded-sm text-xs",
-                info.isNarrow
-                  ? "px-1 m-1 text-muted-foreground"
-                  : "px-1.5 m-2 font-semibold",
+                "py-1 rounded-sm text-sm text-muted-foreground",
+                info.isNarrow ? "px-1 m-1" : "px-1.5 m-2",
                 info.hasNavLink && mutedHoverButtonClass,
               ]
             : info.isToday && info.dayNumberText && !info.inPopover
@@ -385,16 +369,14 @@ export function EventCalendarViews({
       ----------------------------------------------------------------------------------------- */
 
       dayLaneClass={(info) =>
-        cn(
-          "border",
-          info.isMajor && "border-foreground/20",
-          info.isDisabled && "bg-foreground/3",
-        )
+        cn("border", info.isDisabled && "bg-foreground/3")
       }
       dayLaneInnerClass={(info) =>
         cn(info.isStack ? "m-1" : info.isNarrow ? "mx-px" : "mx-1")
       }
-      slotLaneClass={(info) => cn("border", info.isMinor && "border-dotted")}
+      slotLaneClass={(info) =>
+        cn("border", info.isMinor && "border-transparent")
+      }
 
       /* List Day
       ----------------------------------------------------------------------------------------- */
@@ -452,11 +434,11 @@ export function EventCalendarViews({
 
       fillerClass="border"
       dayNarrowWidth={100}
-      dayHeaderRowClass="border"
+      dayHeaderRowClass="border border-transparent"
       dayRowClass="border"
       slotHeaderRowClass="border"
       slotHeaderInnerClass="text-muted-foreground uppercase"
-      tableHeaderClass="bg-background"
+      tableHeaderClass="rounded-lg bg-panel"
 
       /* Misc Content
       ----------------------------------------------------------------------------------------- */
@@ -481,8 +463,7 @@ export function EventCalendarViews({
         ...userViews,
         dayGrid: {
           ...dayRowCommonClasses,
-          dayHeaderClass: getNormalDayHeaderBorderClass,
-          dayHeaderDividerClass: "border-b border-foreground/20",
+          dayHeaderClass: "border border-transparent",
           dayCellClass: getNormalDayCellBorderColorClass,
           dayCellBottomClass: getShortDayCellBottomClass,
           backgroundEventInnerClass: "flex flex-row justify-end",
@@ -507,13 +488,7 @@ export function EventCalendarViews({
         },
         timeGrid: {
           ...dayRowCommonClasses,
-          dayHeaderClass: getMutedDayHeaderBorderClass,
-          dayHeaderDividerClass: (info) =>
-            cn(
-              "border-b",
-              !info.options.allDaySlot &&
-                "border-foreground/20 not-print:shadow-sm",
-            ),
+          dayHeaderClass: "border border-transparent",
           dayCellClass: getMutedDayCellBorderColorClass,
           dayCellBottomClass: tallDayCellBottomClass,
 
@@ -550,7 +525,7 @@ export function EventCalendarViews({
               info.isNarrow ? `-top-3.5 ${xxsTextClass}` : "-top-4 text-xs",
               info.isFirst && "hidden",
             ),
-          slotHeaderDividerClass: "border-e",
+          slotHeaderDividerClass: "border-e border-transparent",
 
           ...userViews?.timeGrid,
         },

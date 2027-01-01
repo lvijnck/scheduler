@@ -49,6 +49,7 @@ export async function BookingsPanel({
         empty={t.noBookings}
         withLocation={!location}
         withColumnMenu
+        manage
         bookings={bookings}
       />
     </>

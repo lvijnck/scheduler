@@ -1,22 +1,18 @@
 "use server";
 
-import { refresh } from "next/cache";
 import {
   ActivitiesApi,
   ActivityResourcesApi,
   ClosingSlotsApi,
   OpeningSlotsApi,
   ResourcesApi,
-  ResponseError,
   TenantsApi,
 } from "@/api/generated";
 import { getCompanyAdmin, getLocationAdmin } from "@/lib/admin";
-import type { Dictionary } from "@/lib/dictionary";
+import { attempt } from "../attempt";
+import type { Problem } from "../save-form";
 import { readActivity, readResource } from "./forms";
 import { readClosingSlot, readOpeningSlot } from "./opening-hours";
-
-/** Undefined when it worked. */
-export type Problem = keyof Dictionary["admin"]["problems"] | undefined;
 
 /** Creates an activity without an id. `linked` are the resources that the form showed as chosen. */
 export async function saveActivity(
@@ -223,22 +219,4 @@ export async function saveBookingPage(
       tenantUpdate: { maxDaysAhead: Number(form.get("maxDaysAhead")) },
     });
   });
-}
-
-/** Also loads the page again when it failed, because a part may be saved. */
-async function attempt(change: () => Promise<Problem | void>) {
-  try {
-    return (await change()) ?? undefined;
-  } catch (error) {
-    if (error instanceof ResponseError) {
-      const { status } = error.response;
-      if (status === 403) return "notAllowed";
-      if (status === 409) return "nameTaken";
-      if (status === 422) return "details";
-    }
-    console.error(error);
-    return "unknown";
-  } finally {
-    refresh();
-  }
 }

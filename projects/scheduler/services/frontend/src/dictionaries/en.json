@@ -148,6 +148,12 @@
     "newBooking": "New booking",
     "previous": "Previous",
     "next": "Next",
+    "period": "Period",
+    "periods": {
+      "timeGridWeek": "Week",
+      "dayGridMonth": "Month",
+      "timeGridDay": "Day"
+    },
     "perPage": "{count} per page",
     "general": "General",
     "generalText": "When locations are open and closed.",
@@ -182,6 +188,7 @@
       "yearly": "Every year"
     },
     "closingText": "Guests cannot book then, also not during opening hours. Existing bookings stay.",
-    "removeClosingText": "Guests can then book again during opening hours."
+    "removeClosingText": "Guests can then book again during opening hours.",
+    "removeBookingText": "The booking is gone for good and its time becomes free again. The guest does not get a message about this."
   }
 }

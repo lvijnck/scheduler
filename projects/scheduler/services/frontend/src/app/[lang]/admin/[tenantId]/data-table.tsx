@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { type ComponentProps, type ReactNode, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -35,12 +34,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Dictionary } from "@/lib/dictionary";
+import { cn } from "@/lib/utils";
 import { Choice } from "./choice";
 import { ExpandableRow } from "./expandable-row";
+import { Panel } from "./panel";
 
-/** No lines, soft headers in a very light bar that line up with the names after the arrows, and only the first column in the full text colour. */
+/** No lines, soft headers in a very light bar, and only the first column in the full text colour. */
 const TABLE =
-  "tabular-nums [&_tr]:border-0! [&_thead_tr]:bg-transparent! [&_th]:bg-panel [&_th]:text-muted-foreground [&_th:first-child]:rounded-l-lg [&_th:first-child]:pl-9.5 [&_th:last-child]:rounded-r-lg [&_tbody_tr:hover]:bg-panel/60 [&_td]:h-14 [&_td]:text-muted-foreground [&_td:first-child]:rounded-l-lg [&_td:last-child]:rounded-r-lg [&_td:first-child]:font-medium [&_td:first-child]:text-foreground";
+  "tabular-nums [&_tr]:border-0! [&_thead_tr]:bg-transparent! [&_th]:bg-panel [&_th]:text-muted-foreground [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tbody_tr:hover]:bg-panel/60 [&_td]:h-14 [&_td]:text-muted-foreground [&_td:first-child]:rounded-l-lg [&_td:last-child]:rounded-r-lg [&_td:first-child]:font-medium [&_td:first-child]:text-foreground";
 
 /** What a cell shows, and what to sort it by. Without a value it comes last. */
 type Cell = { show: ReactNode; sort?: string | number };
@@ -51,7 +52,8 @@ export type Row = {
   cells: Cell[];
   /** Everything that the search looks at. */
   search: string;
-  details: ComponentProps<typeof ExpandableRow>["details"];
+  /** What you see after opening the row. Without it, the row does not open. */
+  details?: ComponentProps<typeof ExpandableRow>["details"];
   /** For the filter. */
   group?: string;
   /** The menu at the end. */
@@ -75,8 +77,6 @@ type Props = {
   withColumnMenu?: boolean;
   /** The number of the column to sort by at first. */
   sortBy?: { column: number; desc: boolean };
-  /** Shows only this many, without a way to see more. */
-  limit?: number;
 };
 
 const SORT = {
@@ -100,7 +100,6 @@ export function DataTable({
   filter,
   withColumnMenu,
   sortBy = { column: 0, desc: false },
-  limit,
 }: Props) {
   const withActions = rows.some(({ actions }) => actions);
   // eslint-disable-next-line react-hooks/incompatible-library -- we do not use the React Compiler
@@ -132,20 +131,18 @@ export function DataTable({
     initialState: {
       sorting: [{ id: String(sortBy.column), desc: sortBy.desc }],
       columnVisibility: { group: false },
-      pagination: { pageSize: limit ?? 10 },
+      pagination: { pageSize: 10 },
     },
   });
   const { pageIndex, pageSize } = table.getState().pagination;
   const group = table.getColumn("group");
   const groups = [...new Set(rows.map((row) => row.group ?? ""))].sort();
   return (
-    <Card className="min-w-0 gap-5 rounded-lg p-6 ring-0">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div className="mr-auto">
-          <h2 className="text-base font-medium">{title}</h2>
-          <p className="mt-0.5 text-muted-foreground">{text}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:w-full">
+    <Panel
+      title={title}
+      text={text}
+      actions={
+        <>
           <div className="relative w-44 max-sm:grow">
             <Search
               aria-hidden
@@ -205,12 +202,18 @@ export function DataTable({
             </DropdownMenu>
           )}
           {add}
-        </div>
-      </div>
-
+        </>
+      }
+    >
       {/* The text of the table lines up with the rest of the card. */}
       <div className="-mx-2">
-        <Table className={TABLE}>
+        <Table
+          className={cn(
+            TABLE,
+            // In line with the names after the arrows.
+            rows.some(({ details }) => details) && "[&_th:first-child]:pl-9.5",
+          )}
+        >
           <TableHeader>
             {table.getHeaderGroups().map((headers) => (
               <TableRow key={headers.id}>
@@ -254,73 +257,78 @@ export function DataTable({
                 </TableCell>
               </TableRow>
             )}
-            {table.getRowModel().rows.map((row) => (
-              <ExpandableRow
-                key={row.id}
-                name={row.original.name}
-                label={t.details}
-                details={row.original.details}
-              >
-                {/* The first one is the name. */}
-                {row
-                  .getVisibleCells()
-                  .slice(1)
-                  .map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </TableCell>
-                  ))}
-                {withActions && (
-                  <TableCell className="text-right">
-                    {row.original.actions}
+            {table.getRowModel().rows.map((row) => {
+              const { name, details, actions } = row.original;
+              // The first one is the name.
+              const cells = row
+                .getVisibleCells()
+                .slice(1)
+                .map((cell) => (
+                  <TableCell key={cell.id}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
-                )}
-              </ExpandableRow>
-            ))}
+                ));
+              if (withActions)
+                cells.push(
+                  <TableCell key="actions" className="text-right">
+                    {actions}
+                  </TableCell>,
+                );
+              return details ? (
+                <ExpandableRow
+                  key={row.id}
+                  name={name}
+                  label={t.details}
+                  details={details}
+                >
+                  {cells}
+                </ExpandableRow>
+              ) : (
+                <TableRow key={row.id}>
+                  <TableCell>{name}</TableCell>
+                  {cells}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
 
-      {!limit && (
-        <div className="mt-auto flex flex-wrap items-center gap-2">
-          <Button
-            variant="ghost"
-            className="h-10 bg-panel bg-clip-border px-3"
-            disabled={!table.getCanPreviousPage()}
-            onClick={() => table.previousPage()}
-          >
-            {t.previous}
-          </Button>
-          <Button
-            variant="ghost"
-            className="h-10 bg-panel bg-clip-border px-3"
-            disabled={!table.getCanNextPage()}
-            onClick={() => table.nextPage()}
-          >
-            {t.next}
-          </Button>
-          <p className="mr-auto ml-2">
-            {t.pageOf
-              .replace("{current}", String(pageIndex + 1))
-              .replace("{total}", String(Math.max(table.getPageCount(), 1)))}
-          </p>
-          <Choice
-            value={String(pageSize)}
-            onValueChange={(value) => table.setPageSize(Number(value))}
-            trigger={{ "aria-label": t.rowsPerPage }}
-            className="max-sm:hidden"
-            align="end"
-            side="top"
-            options={[10, 20, 50].map((size) => ({
-              id: String(size),
-              name: t.perPage.replace("{count}", String(size)),
-            }))}
-          />
-        </div>
-      )}
-    </Card>
+      <div className="mt-auto flex flex-wrap items-center gap-2">
+        <Button
+          variant="ghost"
+          className="h-10 bg-panel bg-clip-border px-3"
+          disabled={!table.getCanPreviousPage()}
+          onClick={() => table.previousPage()}
+        >
+          {t.previous}
+        </Button>
+        <Button
+          variant="ghost"
+          className="h-10 bg-panel bg-clip-border px-3"
+          disabled={!table.getCanNextPage()}
+          onClick={() => table.nextPage()}
+        >
+          {t.next}
+        </Button>
+        <p className="mr-auto ml-2">
+          {t.pageOf
+            .replace("{current}", String(pageIndex + 1))
+            .replace("{total}", String(Math.max(table.getPageCount(), 1)))}
+        </p>
+        <Choice
+          value={String(pageSize)}
+          onValueChange={(value) => table.setPageSize(Number(value))}
+          trigger={{ "aria-label": t.rowsPerPage }}
+          className="max-sm:hidden"
+          align="end"
+          side="top"
+          options={[10, 20, 50].map((size) => ({
+            id: String(size),
+            name: t.perPage.replace("{count}", String(size)),
+          }))}
+        />
+      </div>
+    </Panel>
   );
 }
